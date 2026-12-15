@@ -590,7 +590,8 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
   useEffect(() => {
     let cancelled = false;
     const connections = new Map();
-      connectionsRef.current = connections;
+    const iceQueues = new Map();
+    connectionsRef.current = connections;
     let socket;
 
     function updateTiles() {
