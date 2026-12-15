@@ -1001,6 +1001,66 @@ function AdminSortHeader({ label, column, sort, onSort, align = "left" }) {
   );
 }
 
+function AdminActionIcon({ name }) {
+  const common = {
+    viewBox: "0 0 16 16",
+    width: 14,
+    height: 14,
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.6,
+    strokeLinecap: "round",
+    strokeLinejoin: "round",
+    "aria-hidden": true
+  };
+  if (name === "eye") {
+    return (
+      <svg {...common}>
+        <path d="M1.6 8s2.3-4.1 6.4-4.1S14.4 8 14.4 8s-2.3 4.1-6.4 4.1S1.6 8 1.6 8Z" />
+        <circle cx="8" cy="8" r="2" />
+      </svg>
+    );
+  }
+  if (name === "link") {
+    return (
+      <svg {...common}>
+        <path d="M6.6 9.4l2.8-2.8" />
+        <path d="M5.3 11.6l-.9.9a2.2 2.2 0 0 1-3.1-3.1l2-2a2.2 2.2 0 0 1 3.1 0" />
+        <path d="M10.7 4.4l.9-.9a2.2 2.2 0 0 1 3.1 3.1l-2 2a2.2 2.2 0 0 1-3.1 0" />
+      </svg>
+    );
+  }
+  if (name === "trash") {
+    return (
+      <svg {...common}>
+        <path d="M2.5 4.5h11" />
+        <path d="M6.1 4.5V3h3.8v1.5" />
+        <path d="M4.2 4.5l.6 8.3h6.4l.6-8.3" />
+        <path d="M6.5 7v3.8" />
+        <path d="M9.5 7v3.8" />
+      </svg>
+    );
+  }
+  return null;
+}
+
+function AdminIconButton({ tone = "green", label, icon, onClick }) {
+  return (
+    <button
+      type="button"
+      className={`admin-icon-btn admin-icon-btn--${tone}`}
+      aria-label={label}
+      title={label}
+      onClick={(event) => {
+        event.stopPropagation();
+        onClick?.(event);
+      }}
+    >
+      <AdminActionIcon name={icon} />
+    </button>
+  );
+}
+
 const MEET_PRODUCT = "Junnu";
 const ADMIN_TABLE_PAGE_SIZE = 20;
 
@@ -4298,6 +4358,7 @@ function App() {
                                           <AdminSortHeader label="Accounts records" column="accountRecords" sort={adminPeopleSort} onSort={sortAdminPeople} align="number" />
                                           <AdminSortHeader label="Mapping" column="mapping" sort={adminPeopleSort} onSort={sortAdminPeople} />
                                           <AdminSortHeader label="Login status" column="status" sort={adminPeopleSort} onSort={sortAdminPeople} />
+                                          <th>Action</th>
                                         </tr>
                                       </thead>
                                       <tbody>
@@ -4366,10 +4427,41 @@ function App() {
                                                     <span className={`admin-badge admin-badge--${person.status}`}>{person.status}</span>
                                                   )}
                                                 </td>
+                                                <td className="admin-action-cell">
+                                                  <div className="admin-action-stack">
+                                                    <button
+                                                      className="admin-action-classes"
+                                                      type="button"
+                                                      title="Open scheduled classes for this person"
+                                                      onClick={(event) => {
+                                                        event.stopPropagation();
+                                                        openAdminPersonClasses(person);
+                                                      }}
+                                                    >
+                                                      Classes ({person.scheduledClasses})
+                                                    </button>
+                                                    <div className="admin-action-icon-row">
+                                                      <AdminIconButton
+                                                        tone="yellow"
+                                                        label={`Open details for ${person.fullName}`}
+                                                        icon="eye"
+                                                        onClick={() => toggleAdminPersonDetails(person.key)}
+                                                      />
+                                                      {person.mappingNames.length ? (
+                                                        <AdminIconButton
+                                                          tone="green"
+                                                          label={`View mappings for ${person.fullName}`}
+                                                          icon="link"
+                                                          onClick={() => openAdminPersonMappings(person)}
+                                                        />
+                                                      ) : null}
+                                                    </div>
+                                                  </div>
+                                                </td>
                                               </tr>
                                               {isExpanded ? (
                                                 <tr className="admin-detail-row">
-                                                  <td colSpan={9}>
+                                                  <td colSpan={10}>
                                                     <div className="admin-detail-panel">
                                                       <div className="admin-detail-grid">
                                                         <div className="admin-detail-item">
@@ -4588,21 +4680,29 @@ function App() {
                                                 <td>
                                                   <span className={`admin-badge admin-badge--class-${state.key}`}>{statusLabel}</span>
                                                 </td>
-                                                <td>
-                                                  {state.canJoin ? (
-                                                    <button
-                                                      className="admin-btn admin-btn--success admin-btn--small"
-                                                      type="button"
-                                                      onClick={(event) => {
-                                                        event.stopPropagation();
-                                                        joinScheduledClass(session);
-                                                      }}
-                                                    >
-                                                      {state.key === "upcoming" ? "Start early" : "Join"}
-                                                    </button>
-                                                  ) : (
-                                                    <span className="admin-cell-muted">—</span>
-                                                  )}
+                                                <td className="admin-action-cell">
+                                                  <div className="admin-action-stack">
+                                                    {state.canJoin ? (
+                                                      <button
+                                                        className="admin-action-join"
+                                                        type="button"
+                                                        onClick={(event) => {
+                                                          event.stopPropagation();
+                                                          joinScheduledClass(session);
+                                                        }}
+                                                      >
+                                                        {state.key === "upcoming" ? "Start early" : "Join"}
+                                                      </button>
+                                                    ) : null}
+                                                    <div className="admin-action-icon-row">
+                                                      <AdminIconButton
+                                                        tone="yellow"
+                                                        label={`Open details for ${classTitle}`}
+                                                        icon="eye"
+                                                        onClick={() => toggleAdminClassDetails(classKey)}
+                                                      />
+                                                    </div>
+                                                  </div>
                                                 </td>
                                               </tr>
                                               {isExpanded ? (
@@ -4758,9 +4858,12 @@ function App() {
                                               </td>
                                               <td className="admin-table-number">{pairClasses}</td>
                                               <td>
-                                                <button className="admin-btn admin-btn--danger admin-btn--small" type="button" onClick={() => handleRemoveAssignment(item.id)}>
-                                                  Remove
-                                                </button>
+                                                <AdminIconButton
+                                                  tone="red"
+                                                  label={`Remove mapping between ${item.student?.full_name || "student"} and ${item.teacher?.full_name || "educator"}`}
+                                                  icon="trash"
+                                                  onClick={() => handleRemoveAssignment(item.id)}
+                                                />
                                               </td>
                                             </tr>
                                           );

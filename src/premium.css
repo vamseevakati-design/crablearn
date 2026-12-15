@@ -4305,3 +4305,173 @@ img {
     padding: 0.75rem;
   }
 }
+
+/* --------------------------------------------------------------------------
+   Reference-style grid tables and colored action buttons
+   -------------------------------------------------------------------------- */
+
+.admin-table {
+  font-size: 0.77rem;
+}
+
+.admin-table thead th {
+  padding: 0.7rem 0.6rem;
+  border: 1px solid #d9dfe6;
+  background: #e9edf2;
+  color: #36414c;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.28;
+  text-align: center;
+  vertical-align: middle;
+  white-space: normal;
+}
+
+.admin-table thead th .admin-sort-btn {
+  justify-content: center;
+  width: auto;
+  text-align: center;
+  white-space: normal;
+}
+
+.admin-table tbody td {
+  padding: 0.7rem 0.6rem;
+  border: 1px solid #e3e8ed;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.admin-table tbody tr:last-child td {
+  border-bottom: 1px solid #e3e8ed;
+}
+
+.admin-table tbody tr.admin-detail-row td {
+  border-top: 0 !important;
+  border-left: 0 !important;
+  border-right: 0 !important;
+  border-bottom: 1px solid #d6e1ef !important;
+}
+
+.admin-detail-panel {
+  text-align: left;
+}
+
+.admin-name-cell.admin-row-trigger,
+.admin-class-trigger.admin-row-trigger {
+  justify-content: center;
+}
+
+.admin-name-cell .admin-row-chevron,
+.admin-class-trigger .admin-row-chevron {
+  margin-left: 0.35rem;
+}
+
+.admin-contact-cell {
+  justify-items: center;
+  text-align: center;
+}
+
+.admin-mapping-cell {
+  text-align: center;
+}
+
+.admin-table--people {
+  min-width: 67rem;
+}
+
+.admin-action-cell {
+  width: 7rem;
+  white-space: normal;
+}
+
+.admin-action-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+}
+
+.admin-action-icon-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.28rem;
+}
+
+.admin-action-classes,
+.admin-action-join {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 5.7rem;
+  min-height: 1.65rem;
+  padding: 0.28rem 0.55rem;
+  border: 0;
+  border-radius: 0.22rem;
+  color: #ffffff;
+  font: inherit;
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.14);
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+
+.admin-action-classes {
+  background: linear-gradient(180deg, #2da8ef 0%, #1d8ed9 100%);
+}
+
+.admin-action-join {
+  background: linear-gradient(180deg, #52c56d 0%, #33a856 100%);
+}
+
+.admin-action-classes:hover,
+.admin-action-join:hover {
+  filter: brightness(0.96);
+  transform: translateY(-1px);
+}
+
+.admin-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 1.65rem;
+  height: 1.65rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.22rem;
+  color: #ffffff;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.14);
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+
+.admin-icon-btn:hover {
+  filter: brightness(0.94);
+  transform: translateY(-1px);
+}
+
+.admin-icon-btn--yellow {
+  background: linear-gradient(180deg, #ffd83d 0%, #e7b70d 100%);
+  color: #3b2d00;
+}
+
+.admin-icon-btn--green {
+  background: linear-gradient(180deg, #5bc86c 0%, #3ba851 100%);
+  color: #ffffff;
+}
+
+.admin-icon-btn--red {
+  background: linear-gradient(180deg, #ef6a63 0%, #d6453d 100%);
+  color: #ffffff;
+}
+
+.admin-icon-btn svg {
+  display: block;
+}
+
+.admin-table tbody td.admin-action-cell {
+  padding-top: 0.55rem;
+  padding-bottom: 0.55rem;
+}
