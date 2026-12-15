@@ -243,6 +243,7 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
   const virtualStreamRef = useRef(null);
   const videoBackgroundRef = useRef("none");
   const shareModeRef = useRef("camera");
+  const presenterRef = useRef(null);
   const sendBoardRef = useRef(async () => {});
   const sendControlRef = useRef(async () => {});
   const sendChatRef = useRef(async () => {});
@@ -283,6 +284,10 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
     canRedo: false,
     background: "white"
   });
+  function applyPresenter(nextPresenter) {
+    presenterRef.current = nextPresenter;
+    setPresenter(nextPresenter);
+  }
   const initials = String(displayName || "J").trim().split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase();
   const inviteLink = String(invite?.link || "").trim();
   const invitePhoneDigits = String(invite?.phone || "").replace(/\D/g, "");
@@ -518,7 +523,7 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
       screenStreamRef.current = null;
       shareModeRef.current = "camera";
       setShareMode("camera");
-      setPresenter(null);
+      applyPresenter(null);
       sendControlRef.current({ active: false });
       if (localVideoRef.current) {
         localVideoRef.current.srcObject = virtualStreamRef.current || streamRef.current || null;
@@ -527,8 +532,9 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
       setStatus("Camera is back on. Whiteboard remains live.");
       return;
     }
-    if (presenter && presenter.peerId !== peerIdRef.current) {
-      setStatus(`${presenter.name || "Someone else"} is already presenting. Stop their share before sharing your screen.`);
+    const currentPresenter = presenterRef.current;
+    if (currentPresenter && currentPresenter.peerId !== peerIdRef.current) {
+      setStatus(`${currentPresenter.name || "Someone else"} is already presenting. Stop their share before sharing your screen.`);
       return;
     }
     try {
@@ -562,6 +568,12 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
         setStatus("Screen share stopped: you selected this Junnu window. Choose another window or tab so the class is not mirrored.");
         return;
       }
+      const remotePresenter = presenterRef.current;
+      if (remotePresenter && remotePresenter.peerId !== peerIdRef.current) {
+        capture.getTracks().forEach((track) => track.stop());
+        setStatus(`${remotePresenter.name || "Someone else"} started presenting. Choose another time to share your screen.`);
+        return;
+      }
       videoTrack.onended = () => {
         if (screenStreamRef.current === capture) {
           toggleScreenShare();
@@ -570,7 +582,7 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
       screenStreamRef.current = capture;
       shareModeRef.current = "screen";
       setShareMode("screen");
-      setPresenter({ peerId: peerIdRef.current, name: displayName });
+      applyPresenter({ peerId: peerIdRef.current, name: displayName });
       sendControlRef.current({ active: true, name: displayName });
       if (localVideoRef.current) {
         localVideoRef.current.srcObject = capture;
@@ -757,20 +769,22 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
           // Both sides started sharing around the same time. Keep exactly one
           // share by using a stable peer-id tie-break.
           if (String(peerIdRef.current) < String(message.from)) {
-            setPresenter({ peerId: peerIdRef.current, name: displayName });
+            applyPresenter({ peerId: peerIdRef.current, name: displayName });
             sendControlRef.current({ active: true, name: displayName });
             return;
           }
           toggleScreenShare();
-          setPresenter(incomingPresenter);
+          applyPresenter(incomingPresenter);
           setStatus(`${incomingPresenter.name} is presenting. Your screen share was stopped to avoid mirroring.`);
           return;
         }
         if (!incomingActive) {
-          setPresenter((current) => current?.peerId === message.from ? null : current);
+          if (presenterRef.current?.peerId === message.from) {
+            applyPresenter(null);
+          }
           return;
         }
-        setPresenter(incomingPresenter);
+        applyPresenter(incomingPresenter);
         return;
       }
       if (message.type === "board") {
@@ -927,7 +941,7 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
       afterRef.current = joined.after || 0;
       boardStateRef.current = normalizeBoard(joined.board);
       setSnapshots(joined.snapshots || []);
-      setPresenter(joined.presenter || null);
+      applyPresenter(joined.presenter || null);
       setChatMessages(joined.chat || []);
       setSharedFiles(joined.files || []);
       redraw();
@@ -954,7 +968,7 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
             setSnapshots(snapshot.snapshots);
           }
           if (Object.prototype.hasOwnProperty.call(snapshot, "presenter")) {
-            setPresenter(snapshot.presenter || null);
+            applyPresenter(snapshot.presenter || null);
           }
           await syncPeers(snapshot.peers || []);
           if (!wsReadyRef.current) {
@@ -1015,7 +1029,7 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
       screenStreamRef.current = null;
       shareModeRef.current = "camera";
       setShareMode("camera");
-      setPresenter(null);
+      applyPresenter(null);
       streamRef.current?.getTracks().forEach((track) => track.stop());
     };
   }, [apiBaseUrl, roomId, displayName, identifier, password]);
