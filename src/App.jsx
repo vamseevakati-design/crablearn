@@ -461,6 +461,15 @@ function readPortalSession() {
   }
 }
 
+function readPendingDirectRoom() {
+  try {
+    const room = String(new URLSearchParams(window.location.search).get("room") || "").trim();
+    return /^Direct-\d+$/i.test(room) ? room : "";
+  } catch (_error) {
+    return "";
+  }
+}
+
 function isEducatorJoinPath(pathname) {
   const normalizedPath = decodeURIComponent(String(pathname || "")).trim().toLowerCase().replace(/\/+$/, "");
   return normalizedPath.endsWith("become educator") || normalizedPath.endsWith("become-educator");
@@ -649,7 +658,7 @@ function SessionJoinControls({ session, onJoin, joinLabel = "Join", role = "", n
 }
 
 function junnuRoomId(session) {
-  return `${MEET_PRODUCT}-${session?.meeting_id || session?.id}`;
+  return String(session?.room_id || `${MEET_PRODUCT}-${session?.meeting_id || session?.id}`);
 }
 
 function downloadCalendarEvent(session) {
@@ -695,9 +704,13 @@ function App() {
   const [signInMenuOpen, setSignInMenuOpen] = useState(false);
   const [activeCategory, setActiveCategory] = useState(defaultCategory);
   const [portalScreen, setPortalScreen] = useState(() => getPublicScreenFromPath(window.location.pathname));
-  const [signInRole, setSignInRole] = useState(() => (
-    isEducatorAuthPath(window.location.pathname) ? "teacher" : "student"
-  ));
+  const [signInRole, setSignInRole] = useState(() => {
+    if (isEducatorAuthPath(window.location.pathname)) {
+      return "teacher";
+    }
+    const routeRoleFromUrl = getRoleFromPathname(window.location.pathname);
+    return routeRoleFromUrl && signInProfiles[routeRoleFromUrl] ? routeRoleFromUrl : "student";
+  });
   const [routeRole, setRouteRole] = useState(() => getRoleFromPathname(window.location.pathname));
   const [loginIdentifier, setLoginIdentifier] = useState("");
   const signInMenuRef = useRef(null);
@@ -719,6 +732,9 @@ function App() {
   const historyMonths = [...new Set(classHistory.map((session) => session.month_key).filter(Boolean))];
   const [historyMonth, setHistoryMonth] = useState("");
   const [activeMeeting, setActiveMeeting] = useState(null);
+  const [instantAssignmentId, setInstantAssignmentId] = useState("");
+  const [instantClassMessage, setInstantClassMessage] = useState("");
+  const [pendingDirectRoom, setPendingDirectRoom] = useState(() => readPendingDirectRoom());
   const [meetingKind, setMeetingKind] = useState("o2o");
   const [meetingTitle, setMeetingTitle] = useState("");
   const [meetingStart, setMeetingStart] = useState("");
@@ -785,6 +801,22 @@ function App() {
   const canScheduleClasses = ["student", "teacher"].includes(currentUserRole) || isAdmin;
   const learnerName = currentUser?.full_name || currentUser?.name || "Learner";
   const roleLabel = formatPortalRoleLabel(currentUserRole || activePortalRole);
+  const instantClassOptions = useMemo(() => {
+    if (!currentUser) {
+      return [];
+    }
+    const role = String(currentUser.role || "").trim().toLowerCase();
+    if (!["student", "teacher"].includes(role)) {
+      return [];
+    }
+    return (mappedRoster || [])
+      .filter((assignment) => assignment?.student && assignment?.teacher)
+      .map((assignment) => ({
+        assignment,
+        counterpart: role === "student" ? assignment.teacher : assignment.student
+      }));
+  }, [currentUser, mappedRoster]);
+  const instantCounterpartLabel = currentUserRole === "student" ? "educator" : "student";
   const isAccountsPortal = activePortalRole === "accounts";
   const canAccessAccountsPage = canViewAccounts(currentUserRole);
   const accountsAccessDenied = Boolean(currentUser) && isAccountsPortal && !canAccessAccountsPage;
@@ -949,6 +981,44 @@ function App() {
   }, [historyMonth, historyMonths.join(",")]);
 
   useEffect(() => {
+    if (!instantClassOptions.length) {
+      if (instantAssignmentId) {
+        setInstantAssignmentId("");
+      }
+      return;
+    }
+    if (!instantClassOptions.some(({ assignment }) => String(assignment.id) === String(instantAssignmentId))) {
+      setInstantAssignmentId(String(instantClassOptions[0].assignment.id));
+    }
+  }, [instantAssignmentId, instantClassOptions]);
+
+  useEffect(() => {
+    if (!pendingDirectRoom || !currentUser) {
+      return;
+    }
+    const match = /^Direct-(\d+)$/i.exec(String(pendingDirectRoom));
+    if (!match) {
+      setPendingDirectRoom("");
+      return;
+    }
+    const assignment = (mappedRoster || []).find((item) => Number(item.id) === Number(match[1]));
+    if (!assignment) {
+      return;
+    }
+    setPendingDirectRoom("");
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has("room")) {
+        url.searchParams.delete("room");
+        window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
+      }
+    } catch (_error) {
+      // The room still opens even if the URL cannot be cleaned up.
+    }
+    openDirectRoom(assignment);
+  }, [pendingDirectRoom, currentUser, mappedRoster]);
+
+  useEffect(() => {
     if (portalScreen !== "meet" || !activeMeeting) {
       return;
     }
@@ -1010,6 +1080,65 @@ function App() {
     } catch (_error) {
       // Keep the class list from login when the refresh call is unavailable.
     }
+  }
+
+  function openDirectRoom(assignment) {
+    if (!assignment || !assignment.id) {
+      return;
+    }
+    const now = new Date().toISOString();
+    setActiveMeeting({
+      id: assignment.id,
+      room_id: `Direct-${assignment.id}`,
+      kind: "o2o",
+      subject: "Instant live class",
+      platform: MEET_PRODUCT,
+      starts_at: now,
+      duration_min: 60,
+      status: "live",
+      started_at: now,
+      student_id: assignment.student_id,
+      teacher_id: assignment.teacher_id,
+      student: assignment.student,
+      teacher: assignment.teacher,
+      mode_label: "1 to 1",
+      month_key: now.slice(0, 7)
+    });
+    setPortalScreen("meet");
+    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+  }
+
+  function handleStartInstantClass() {
+    if (!instantClassOptions.length) {
+      setInstantClassMessage(`No ${instantCounterpartLabel} is mapped to your account yet. Ask the admin to map you first.`);
+      return;
+    }
+    const selected = instantClassOptions.find(({ assignment }) => String(assignment.id) === String(instantAssignmentId))
+      || instantClassOptions[0];
+    if (!selected) {
+      return;
+    }
+    setInstantClassMessage("");
+    openDirectRoom(selected.assignment);
+  }
+
+  function directInviteFor(session) {
+    if (!session?.room_id || !/^Direct-\d+$/i.test(String(session.room_id))) {
+      return null;
+    }
+    const viewerRole = String(currentUser?.role || "").trim().toLowerCase();
+    const counterpart = viewerRole === "student" ? session.teacher : session.student;
+    if (!counterpart) {
+      return null;
+    }
+    const counterpartRole = String(counterpart.role || (viewerRole === "student" ? "teacher" : "student")).trim().toLowerCase();
+    const portalPath = counterpartRole === "student" ? "/Student%20portal" : "/Teacher%20portal";
+    return {
+      link: `${window.location.origin}${portalPath}?room=${encodeURIComponent(session.room_id)}`,
+      name: counterpart.full_name || "the other participant",
+      phone: counterpart.phone || "",
+      email: counterpart.email || ""
+    };
   }
 
   function joinScheduledClass(session) {
@@ -2993,6 +3122,7 @@ function App() {
                   password={sessionPasswordRef.current || ""}
                   title={meetingDisplayTitle(activeMeeting)}
                   waitingFor={activeMeeting.kind === "m2m" ? "other participants" : sessionPeopleLabel(activeMeeting)}
+                  invite={directInviteFor(activeMeeting)}
                   userRole={currentUser?.role}
                   onLeave={leaveMeeting}
                 />
@@ -3220,7 +3350,14 @@ function App() {
                       <span className="badge success">Scheduled classes</span>
                     </div>
                     {!classPack.sessions?.length ? (
-                      <p>No classes are scheduled yet. {Number(classPack.pending) || 0} pending of {Number(classPack.eligible) || 0} eligible this month.</p>
+                      <>
+                        <p>No classes are scheduled yet. {Number(classPack.pending) || 0} pending of {Number(classPack.eligible) || 0} eligible this month.</p>
+                        {["student", "teacher"].includes(currentUserRole) ? (
+                          <button className="button portal-button green instant-entry-button" type="button" onClick={() => setPortalScreen("live")}>
+                            Join or start an instant class
+                          </button>
+                        ) : null}
+                      </>
                     ) : (
                       <ul className="roster-list">
                         {classPack.sessions.map((session) => (
@@ -3281,6 +3418,48 @@ function App() {
                         </article>
                       ))
                     )}
+                    {["student", "teacher"].includes(currentUserRole) ? (
+                      <article className="mobile-card live-card instant-class-card">
+                        <div className="card-header-line">
+                          <span className="badge gold">Instant live class</span>
+                        </div>
+                        <h3>Start a live room now</h3>
+                        <p>Open a live class immediately and wait for your {instantCounterpartLabel}. You can share the room link on WhatsApp or by email while you wait.</p>
+                        {instantClassOptions.length ? (
+                          <>
+                            {instantClassOptions.length > 1 ? (
+                              <>
+                                <label htmlFor="instantClassPartner">{`Choose ${instantCounterpartLabel}`}</label>
+                                <select
+                                  id="instantClassPartner"
+                                  value={instantAssignmentId}
+                                  onChange={(event) => setInstantAssignmentId(event.target.value)}
+                                >
+                                  {instantClassOptions.map(({ assignment, counterpart }) => (
+                                    <option key={assignment.id} value={assignment.id}>
+                                      {`${counterpart.full_name}${counterpart.phone ? ` · ${counterpart.phone}` : ""}`}
+                                    </option>
+                                  ))}
+                                </select>
+                              </>
+                            ) : (
+                              <p className="instant-partner-line">
+                                <strong>{instantClassOptions[0].counterpart.full_name}</strong>
+                                {instantClassOptions[0].counterpart.phone ? ` · ${instantClassOptions[0].counterpart.phone}` : ""}
+                              </p>
+                            )}
+                            {instantClassMessage ? <p className="instant-class-message" role="status">{instantClassMessage}</p> : null}
+                            <button className="button portal-button green" type="button" onClick={handleStartInstantClass}>
+                              Start instant live class
+                            </button>
+                          </>
+                        ) : (
+                          <p className="instant-class-message">
+                            No {instantCounterpartLabel} is mapped to your account yet. Ask the admin to map you, then try again.
+                          </p>
+                        )}
+                      </article>
+                    ) : null}
                   </div>
                   <div className="bottom-nav">
                     <button className="bottom-link" type="button" onClick={() => setPortalScreen("dashboard")}>Classes</button>

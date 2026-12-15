@@ -231,7 +231,7 @@ async function applyCrystalSenders(pc) {
   }
 }
 
-export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier, password, title, waitingFor, userRole, onLeave }) {
+export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier, password, title, waitingFor, userRole, invite = null, onLeave }) {
   const localVideoRef = useRef(null);
   const boardRef = useRef(null);
   const peerIdRef = useRef(`p-${typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`}`);
@@ -273,6 +273,7 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
   const [replyTo, setReplyTo] = useState(null);
   const [chatOpen, setChatOpen] = useState(false);
   const [sharedFiles, setSharedFiles] = useState([]);
+  const [inviteCopied, setInviteCopied] = useState(false);
   const [presenter, setPresenter] = useState(null);
   const [boardMeta, setBoardMeta] = useState({
     pageIndex: 0,
@@ -282,6 +283,29 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
     background: "white"
   });
   const initials = String(displayName || "J").trim().split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase();
+  const inviteLink = String(invite?.link || "").trim();
+  const invitePhoneDigits = String(invite?.phone || "").replace(/\D/g, "");
+  const inviteWhatsAppNumber = invitePhoneDigits.length === 10 ? `91${invitePhoneDigits}` : invitePhoneDigits;
+  const inviteMessage = inviteLink ? `Join my Crab Learn live class: ${inviteLink}` : "";
+  const inviteWhatsAppHref = inviteLink
+    ? `https://wa.me/${inviteWhatsAppNumber}?text=${encodeURIComponent(inviteMessage)}`
+    : "";
+  const inviteEmailHref = inviteLink
+    ? `mailto:${String(invite?.email || "")}?subject=${encodeURIComponent("Crab Learn live class")}&body=${encodeURIComponent(inviteMessage)}`
+    : "";
+
+  async function copyInviteLink() {
+    if (!inviteLink) {
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(inviteLink);
+      setInviteCopied(true);
+      window.setTimeout(() => setInviteCopied(false), 2000);
+    } catch (_error) {
+      setInviteCopied(false);
+    }
+  }
 
   function syncLocalSenders(pc) {
     const cameraStream = streamRef.current;
@@ -581,7 +605,7 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
       const response = await fetch(`${apiBaseUrl}${path}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body)
+        body: JSON.stringify({ ...body, role: userRole })
       });
       const contentType = response.headers.get("content-type") || "";
       if (!contentType.includes("application/json")) {
@@ -1191,7 +1215,29 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
               <figcaption>{tile.name}{presenter?.peerId === tile.peerId ? <span className="junnu-presenter-badge">Presenter</span> : null}</figcaption>
             </figure>
           )) : (
-            <div className="junnu-waiting-state"><span>{initials}</span><strong>{`Waiting for ${waitingFor || "the other participant"} to join...`}</strong></div>
+            <div className="junnu-waiting-state">
+              <span>{initials}</span>
+              <strong>{`Waiting for ${waitingFor || "the other participant"} to join...`}</strong>
+              {invite?.link ? (
+                <div className="junnu-waiting-invite">
+                  <p>{`Share the room link with ${invite.name || "the other participant"} while you wait.`}</p>
+                  <div className="junnu-waiting-actions">
+                    <a
+                      className="junnu-share-btn junnu-share-btn--whatsapp"
+                      href={inviteWhatsAppHref}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      WhatsApp
+                    </a>
+                    <a className="junnu-share-btn" href={inviteEmailHref}>Email</a>
+                    <button className="junnu-share-btn" type="button" onClick={copyInviteLink}>
+                      {inviteCopied ? "Link copied" : "Copy link"}
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+            </div>
           )}
           <figure className="junnu-self-preview">
             <video ref={localVideoRef} autoPlay muted playsInline />
