@@ -783,7 +783,7 @@ function App() {
   const [adminClasses, setAdminClasses] = useState([]);
   const [adminPeopleFilter, setAdminPeopleFilter] = useState("all");
   const [adminPeopleSearch, setAdminPeopleSearch] = useState("");
-  const [adminClassFilter, setAdminClassFilter] = useState("upcoming");
+  const [adminClassFilter, setAdminClassFilter] = useState("all");
   const [passwordChangeRequests, setPasswordChangeRequests] = useState([]);
   const [auditFilter, setAuditFilter] = useState("all");
   const [approvalContacts, setApprovalContacts] = useState({
