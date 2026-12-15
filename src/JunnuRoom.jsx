@@ -19,6 +19,7 @@ const VIDEO_CONSTRAINTS = {
 };
 
 const BOARD_COLORS = ["#111827", "#dc2626", "#2563eb", "#059669", "#d97706"];
+const JUNNU_CAPTURE_HANDLE = "crablearn-junnu-room";
 
 function shouldOffer(localId, remoteId) {
   return String(localId) < String(remoteId);
@@ -520,20 +521,46 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
       setPresenter(null);
       sendControlRef.current({ active: false });
       if (localVideoRef.current) {
-        localVideoRef.current.srcObject = streamRef.current || null;
+        localVideoRef.current.srcObject = virtualStreamRef.current || streamRef.current || null;
       }
       connectionsRef.current.forEach((item) => syncLocalSenders(item.pc));
       setStatus("Camera is back on. Whiteboard remains live.");
       return;
     }
+    if (presenter && presenter.peerId !== peerIdRef.current) {
+      setStatus(`${presenter.name || "Someone else"} is already presenting. Stop their share before sharing your screen.`);
+      return;
+    }
     try {
+      try {
+        navigator.mediaDevices?.setCaptureHandleConfig?.({
+          handle: JUNNU_CAPTURE_HANDLE,
+          exposeOrigin: false,
+          permittedOrigins: ["*"]
+        });
+      } catch (_error) {
+        // Capture-handle detection is a Chromium enhancement; ignore if unavailable.
+      }
       const capture = await navigator.mediaDevices.getDisplayMedia({
         video: { frameRate: 30 },
-        audio: false
+        audio: false,
+        preferCurrentTab: false,
+        selfBrowserSurface: "exclude"
       });
       const videoTrack = capture.getVideoTracks()[0];
       if (!videoTrack) {
         throw new Error("No display video track was captured.");
+      }
+      let capturedHandle = null;
+      try {
+        capturedHandle = videoTrack.getCaptureHandle?.() || null;
+      } catch (_error) {
+        capturedHandle = null;
+      }
+      if (capturedHandle?.handle === JUNNU_CAPTURE_HANDLE) {
+        capture.getTracks().forEach((track) => track.stop());
+        setStatus("Screen share stopped: you selected this Junnu window. Choose another window or tab so the class is not mirrored.");
+        return;
       }
       videoTrack.onended = () => {
         if (screenStreamRef.current === capture) {
@@ -549,7 +576,7 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
         localVideoRef.current.srcObject = capture;
       }
       connectionsRef.current.forEach((item) => syncLocalSenders(item.pc));
-      setStatus("Screen share is live. You can switch back to your camera anytime.");
+      setStatus("Screen share is live. Camera preview is hidden while presenting; click Share again to stop.");
     } catch (_error) {
       setStatus("Screen share was blocked. Your camera remains active.");
     }
@@ -1230,7 +1257,7 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
         <section className="junnu-video-canvas" aria-label="Live cameras">
           {remoteTiles.length ? remoteTiles.map((tile) => (
             <figure key={tile.peerId} className="junnu-main-video">
-              <video id={`junnu-remote-${tile.peerId}`} autoPlay playsInline />
+              <video id={`junnu-remote-${tile.peerId}`} autoPlay playsInline disablePictureInPicture />
               <figcaption>{tile.name}{presenter?.peerId === tile.peerId ? <span className="junnu-presenter-badge">Presenter</span> : null}</figcaption>
             </figure>
           )) : (
@@ -1258,8 +1285,8 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
               ) : null}
             </div>
           )}
-          <figure className="junnu-self-preview">
-            <video ref={localVideoRef} autoPlay muted playsInline />
+          <figure className={`junnu-self-preview${presenter || shareMode === "screen" ? " is-hidden" : ""}`}>
+            <video ref={localVideoRef} autoPlay muted playsInline disablePictureInPicture />
             <figcaption>You · {displayName}</figcaption>
           </figure>
           <div className="junnu-media-dock">

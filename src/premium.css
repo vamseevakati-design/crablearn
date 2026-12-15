@@ -4542,3 +4542,7 @@ img {
 .admin-code {
   white-space: nowrap;
 }
+
+.junnu-self-preview.is-hidden {
+  display: none !important;
+}
