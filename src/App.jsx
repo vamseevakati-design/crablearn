@@ -3813,7 +3813,7 @@ function App() {
           </section>
         ) : (
           <>
-        {showPrivilegedWorkspaceTabs ? (
+        {showPrivilegedWorkspaceTabs && portalScreen !== "admin-dashboard" ? (
           <div className="workspace-switcher" role="navigation" aria-label="Supervisor workspaces">
             <button className={`portal-tab${activePortalRole === "student" && portalScreen !== "admin-dashboard" ? " active" : ""}`} type="button" onClick={() => openWorkspace("student")}>Student</button>
             <button className={`portal-tab${activePortalRole === "teacher" && portalScreen !== "admin-dashboard" ? " active" : ""}`} type="button" onClick={() => openWorkspace("teacher")}>Educator</button>
@@ -4251,6 +4251,25 @@ function App() {
                             ) : null}
                           </button>
                         ))}
+                        <span className="admin-sidebar-divider" aria-hidden="true" />
+                        <button
+                          type="button"
+                          className="admin-sidebar-item admin-sidebar-item--external"
+                          title="Open Accounts workspace"
+                          onClick={() => openWorkspace("accounts")}
+                        >
+                          <span>Accounts</span>
+                          <span className="admin-sidebar-arrow" aria-hidden="true">↗</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="admin-sidebar-item admin-sidebar-item--external"
+                          title="Open Requests workspace"
+                          onClick={() => openWorkspace("requests")}
+                        >
+                          <span>Requests</span>
+                          <span className="admin-sidebar-arrow" aria-hidden="true">↗</span>
+                        </button>
                       </nav>
                       <div className="admin-sidebar-account">
                         <span>Signed in as</span>
