@@ -231,9 +231,9 @@ async function requireJunnuActor(req, res) {
       actor = await authenticateAccount(loginId, String(password), requestedRole);
     } catch (error) {
       console.error("PostgreSQL authentication failed, falling back to local account store:", error.message);
-      actor = authenticateStudent(loginId, String(password));
     }
-  } else {
+  }
+  if (!actor) {
     actor = authenticateStudent(loginId, String(password));
   }
   if (!actor) {
@@ -388,7 +388,11 @@ async function ensureSchema() {
 app.get("/api/health", (_req, res) => {
   try {
     const result = query("SELECT CURRENT_TIMESTAMP AS server_time");
-    res.json({ ok: true, serverTime: result.rows[0]?.server_time || new Date().toISOString() });
+    res.json({
+      ok: true,
+      serverTime: result.rows[0]?.server_time || new Date().toISOString(),
+      authStorage: isAuthDbConfigured() ? "postgres" : "json-fallback"
+    });
   } catch (error) {
     res.status(500).json({ ok: false, message: "Database connection failed." });
   }
@@ -406,11 +410,9 @@ app.post("/api/auth/login", async (req, res) => {
     const requestedRole = String(role || "").trim().toLowerCase();
     if (["student", "teacher"].includes(requestedRole) && isAuthDbConfigured()) {
       let account = null;
-      let authDbFailed = false;
       try {
         account = await authenticateAccount(loginId, String(password), requestedRole);
       } catch (error) {
-        authDbFailed = true;
         console.error("PostgreSQL login error, falling back to local account store:", error);
       }
       if (account) {
@@ -424,9 +426,6 @@ app.post("/api/auth/login", async (req, res) => {
           assignments: getAssignmentsForUser(account),
           classes: getClassesForUser(account)
         });
-      }
-      if (!authDbFailed) {
-        return res.status(401).json({ ok: false, message: "Invalid login credentials." });
       }
     }
     console.log("Login attempt with identifier:", loginId);
