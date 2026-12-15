@@ -914,6 +914,14 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
               await handleMessage(message);
             }
           }
+          const hasRemoteStream = [...connections.values()].some((item) => Boolean(item.stream));
+          if (hasRemoteStream) {
+            setStatus("Junnu HD connected");
+          } else if ((snapshot.peers || []).length) {
+            setStatus("Connecting Junnu HD…");
+          } else {
+            setStatus("Waiting for the other person to join Junnu…");
+          }
         } catch (_error) {
           if (!cancelled) {
             setStatus("Junnu lost the class connection. Rejoining…");
