@@ -861,6 +861,7 @@ function buildAdminPeopleRows({ users, roster, classes, assignments }) {
 }
 
 const MEET_PRODUCT = "Junnu";
+const ADMIN_TABLE_PAGE_SIZE = 20;
 
 function SessionJoinControls({ session, onJoin, joinLabel = "Join", role = "", now = Date.now() }) {
   const state = classJoinState(session, now, role);
@@ -997,8 +998,13 @@ function App() {
   const [adminClasses, setAdminClasses] = useState([]);
   const [adminRoster, setAdminRoster] = useState({ students: [], teachers: [], mappings: [] });
   const [adminPeopleFilter, setAdminPeopleFilter] = useState("all");
+  const [adminPeopleStatusFilter, setAdminPeopleStatusFilter] = useState("all");
   const [adminPeopleSearch, setAdminPeopleSearch] = useState("");
+  const [adminPeoplePage, setAdminPeoplePage] = useState(1);
   const [adminClassFilter, setAdminClassFilter] = useState("all");
+  const [adminWorkspaceTab, setAdminWorkspaceTab] = useState("people");
+  const [adminRosterMappingSearch, setAdminRosterMappingSearch] = useState("");
+  const [adminRosterMappingPage, setAdminRosterMappingPage] = useState(1);
   const [passwordChangeRequests, setPasswordChangeRequests] = useState([]);
   const [auditFilter, setAuditFilter] = useState("all");
   const [approvalContacts, setApprovalContacts] = useState({
@@ -1089,12 +1095,21 @@ function App() {
       if (adminPeopleFilter === "staff" && ["student", "teacher"].includes(person.role)) {
         return false;
       }
+      if (adminPeopleStatusFilter !== "all" && person.status !== adminPeopleStatusFilter) {
+        return false;
+      }
       if (!adminPeopleQuery) {
         return true;
       }
-      return [person.fullName, person.phone, person.email, person.role, person.status, person.identifier, ...(person.mappingNames || [])]
+      return [person.fullName, person.phone, person.email, person.role, person.status, person.identifier]
         .some((value) => String(value || "").toLowerCase().includes(adminPeopleQuery));
     });
+  const adminPeoplePageCount = Math.max(1, Math.ceil(adminFilteredPeople.length / ADMIN_TABLE_PAGE_SIZE));
+  const adminPeoplePageSafe = Math.min(Math.max(adminPeoplePage, 1), adminPeoplePageCount);
+  const adminVisiblePeople = adminFilteredPeople.slice(
+    (adminPeoplePageSafe - 1) * ADMIN_TABLE_PAGE_SIZE,
+    adminPeoplePageSafe * ADMIN_TABLE_PAGE_SIZE
+  );
   const adminUpcomingClasses = adminClasses.filter((session) => (
     !["cancelled", "ended", "expired"].includes(classJoinState(session, nowTick, currentUserRole).key)
   ));
@@ -1105,6 +1120,53 @@ function App() {
       const right = new Date(b.starts_at).getTime() || 0;
       return adminClassFilter === "upcoming" ? left - right : right - left;
     });
+  const adminRosterMappingQuery = adminRosterMappingSearch.trim().toLowerCase();
+  const adminFilteredRosterMappings = adminRoster.mappings.filter((mapping) => {
+    if (!adminRosterMappingQuery) {
+      return true;
+    }
+    return [mapping.student_name, mapping.student_id, mapping.teacher_name, mapping.clt_id]
+      .some((value) => String(value || "").toLowerCase().includes(adminRosterMappingQuery));
+  });
+  const adminRosterMappingPageCount = Math.max(1, Math.ceil(adminFilteredRosterMappings.length / ADMIN_TABLE_PAGE_SIZE));
+  const adminRosterMappingPageSafe = Math.min(Math.max(adminRosterMappingPage, 1), adminRosterMappingPageCount);
+  const adminVisibleRosterMappings = adminFilteredRosterMappings.slice(
+    (adminRosterMappingPageSafe - 1) * ADMIN_TABLE_PAGE_SIZE,
+    adminRosterMappingPageSafe * ADMIN_TABLE_PAGE_SIZE
+  );
+  const adminNavItems = [
+    {
+      id: "people",
+      label: "People",
+      description: "Students, educators, and staff from login accounts and the Accounts roster.",
+      count: adminPeopleRows.length
+    },
+    {
+      id: "classes",
+      label: "Classes",
+      description: "Every scheduled 1-to-1 and group class across the team.",
+      count: adminClasses.length
+    },
+    {
+      id: "mappings",
+      label: "Mappings",
+      description: "Live-class assignments and read-only Accounts roster pairings.",
+      count: mappedRoster.length + adminRoster.mappings.length
+    },
+    {
+      id: "approvals",
+      label: "Approvals",
+      description: "Review new account requests before access is granted.",
+      count: adminPendingTotal
+    },
+    {
+      id: "tools",
+      label: "Tools",
+      description: "Admin verification, scheduling, and account management.",
+      count: 0
+    }
+  ];
+  const activeAdminNav = adminNavItems.find((item) => item.id === adminWorkspaceTab) || adminNavItems[0];
   const isAccountsPortal = activePortalRole === "accounts";
   const canAccessAccountsPage = canViewAccounts(currentUserRole);
   const accountsAccessDenied = Boolean(currentUser) && isAccountsPortal && !canAccessAccountsPage;
@@ -1805,6 +1867,29 @@ function App() {
     }
   }, [portalScreen, currentUser?.id, isAdmin]);
 
+  useEffect(() => {
+    setAdminPeoplePage(1);
+  }, [adminPeopleFilter, adminPeopleStatusFilter, adminPeopleSearch]);
+
+  useEffect(() => {
+    setAdminRosterMappingPage(1);
+  }, [adminRosterMappingSearch]);
+
+  function openAdminPeople(roleFilter = "all") {
+    setAdminWorkspaceTab("people");
+    setAdminPeopleFilter(roleFilter);
+    setAdminPeopleStatusFilter("all");
+    setAdminPeopleSearch("");
+    setAdminPeoplePage(1);
+  }
+
+  function clearAdminPeopleFilters() {
+    setAdminPeopleFilter("all");
+    setAdminPeopleStatusFilter("all");
+    setAdminPeopleSearch("");
+    setAdminPeoplePage(1);
+  }
+
   async function handleMapAssignment(event) {
     event.preventDefault();
     if (!mapStudentId || !mapTeacherId) {
@@ -2350,7 +2435,7 @@ function App() {
 
   return (
     <div className={`site-shell page-fit${showPublicPage ? " page-fit--home" : " page-fit--app"}`}>
-      {showGlobalHomeButton && !isEducatorWorkspace ? (
+      {showGlobalHomeButton && !isEducatorWorkspace && portalScreen !== "admin-dashboard" ? (
         <button className="floating-home-button" type="button" onClick={goToHomePage}>
           Back to Home
         </button>
@@ -3511,7 +3596,7 @@ function App() {
           </div>
 
           <div className={`portal-layout${isStudentLoginView ? " student-login-layout" : ""}${isStudentWorkspaceView ? " student-workspace-layout" : ""}${showStudentSupportContent ? "" : " portal-layout--single"}`}>
-            <div className={`portal-phone${isStudentLoginView ? " student-login-phone" : ""}${isStudentWorkspaceView ? " student-workspace-phone" : ""}`}>
+            <div className={`portal-phone${isStudentLoginView ? " student-login-phone" : ""}${isStudentWorkspaceView ? " student-workspace-phone" : ""}${portalScreen === "admin-dashboard" ? " admin-workspace-phone" : ""}`}>
               <div className="phone-browser">{isAccountsPortal ? "crablearn.app/accounts" : "crablearn.app"}</div>
 
               {accountsAccessDenied ? (
@@ -3843,438 +3928,627 @@ function App() {
               ) : null}
 
               {portalScreen === "admin-dashboard" ? (
-                <section className="mobile-screen">
-                  <div className="portal-topbar">
-                    <span>Menu</span>
-                    <div>
-                      <strong>{`Hi, ${learnerName.toUpperCase()}`}</strong>
-                      <small>{currentUser?.role === "supervisor" ? "Supervisor portal" : "Admin portal"}</small>
-                    </div>
-                  </div>
-
-                  <article className="mobile-card admin-card admin-overview-card">
-                    <div className="admin-overview-head">
-                      <div>
-                        <span className="admin-overview-eyebrow">Admin workspace</span>
-                        <h3>{currentUser?.role === "supervisor" ? "Supervisor dashboard" : "Admin dashboard"}</h3>
-                        <p>All educators, students, scheduled classes, and mappings in one place.</p>
+                <section className="mobile-screen admin-screen">
+                  <div className="admin-shell">
+                    <aside className="admin-sidebar">
+                      <div className="admin-sidebar-brand">
+                        <span className="admin-sidebar-mark" aria-hidden="true">CL</span>
+                        <div>
+                          <strong>crablearn</strong>
+                          <small>Admin workspace</small>
+                        </div>
                       </div>
-                      <button
-                        className="button portal-button blue admin-refresh-button"
-                        type="button"
-                        onClick={handleAdminListUsers}
-                        disabled={adminUsersLoading}
-                      >
-                        {adminUsersLoading ? "Refreshing..." : "Refresh data"}
-                      </button>
-                    </div>
-                    <div className="admin-overview-stats">
-                      <div className="admin-stat-card admin-stat-card--students">
-                        <span className="admin-stat-icon">ST</span>
-                        <strong>{adminStudentRows.length}</strong>
-                        <span>Students</span>
-                        <small>{adminRoster.students.length} roster + {adminLoginOnlyStudentCount} login-only</small>
-                      </div>
-                      <div className="admin-stat-card admin-stat-card--educators">
-                        <span className="admin-stat-icon">ED</span>
-                        <strong>{adminEducatorRows.length}</strong>
-                        <span>Educators</span>
-                        <small>{adminRoster.teachers.length} roster + {adminLoginOnlyEducatorCount} login-only</small>
-                      </div>
-                      <div className="admin-stat-card admin-stat-card--classes">
-                        <span className="admin-stat-icon">CL</span>
-                        <strong>{adminClasses.length}</strong>
-                        <span>Classes</span>
-                        <small>{adminUpcomingClasses.length} upcoming</small>
-                      </div>
-                      <div className="admin-stat-card admin-stat-card--mappings">
-                        <span className="admin-stat-icon">MP</span>
-                        <strong>{mappedRoster.length + adminRoster.mappings.length}</strong>
-                        <span>Mappings</span>
-                        <small>{mappedRoster.length} live-class + {adminRoster.mappings.length} accounts roster</small>
-                      </div>
-                    </div>
-                    {adminActionMessage && adminActionMessage !== "Admin actions require password verification." ? (
-                      <p className="admin-overview-message">{adminActionMessage}</p>
-                    ) : null}
-                  </article>
-
-                  <article className="mobile-card admin-card admin-people-card" id="admin-people">
-                    <div className="admin-section-head">
-                      <div>
-                        <span className="admin-section-kicker">Directory</span>
-                        <h4 className="admin-heading">Educators &amp; students</h4>
-                        <p>Search everyone, check their role, class count, and current mapping.</p>
-                      </div>
-                      <span className="admin-pill">{adminFilteredPeople.length} shown</span>
-                    </div>
-                    <div className="admin-people-toolbar">
-                      <input
-                        type="search"
-                        value={adminPeopleSearch}
-                        onChange={(event) => setAdminPeopleSearch(event.target.value)}
-                        placeholder="Search name, phone, email, account ID, or role..."
-                        aria-label="Search students and educators"
-                      />
-                      <div className="admin-filter-pills" role="tablist" aria-label="People filters">
-                        {[
-                          ["all", "All"],
-                          ["students", `Students (${adminStudentRows.length})`],
-                          ["educators", `Educators (${adminEducatorRows.length})`],
-                          ["pending", `Pending (${adminPendingTotal})`],
-                          ["staff", `Staff (${adminStaffRows.length})`]
-                        ].map(([value, label]) => (
+                      <nav className="admin-sidebar-nav" aria-label="Admin dashboard sections">
+                        <span className="admin-sidebar-label">Workspace</span>
+                        {adminNavItems.map((item) => (
                           <button
-                            key={value}
+                            key={item.id}
                             type="button"
-                            className={`admin-filter-pill${adminPeopleFilter === value ? " active" : ""}`}
-                            aria-pressed={adminPeopleFilter === value}
-                            onClick={() => setAdminPeopleFilter(value)}
+                            className={`admin-sidebar-item${adminWorkspaceTab === item.id ? " active" : ""}`}
+                            aria-current={adminWorkspaceTab === item.id ? "page" : undefined}
+                            onClick={() => setAdminWorkspaceTab(item.id)}
                           >
-                            {label}
+                            <span>{item.label}</span>
+                            {item.id === "approvals" ? (
+                              item.count > 0 ? <span className="admin-sidebar-count admin-sidebar-count--alert">{item.count}</span> : null
+                            ) : item.id !== "tools" ? (
+                              <span className="admin-sidebar-count">{item.count}</span>
+                            ) : null}
                           </button>
                         ))}
+                      </nav>
+                      <div className="admin-sidebar-account">
+                        <span>Signed in as</span>
+                        <strong>{learnerName}</strong>
+                        <small>{formatPortalRoleLabel(currentUserRole)}</small>
                       </div>
-                    </div>
-                    {adminUsersLoading && !adminPeopleRows.length ? (
-                      <p className="admin-empty-state">Loading accounts...</p>
-                    ) : adminFilteredPeople.length ? (
-                      <div className="admin-people-list">
-                        {adminFilteredPeople.map((person) => {
-                          const role = person.role;
-                          const status = person.status;
-                          const mappingPreview = person.mappingNames.slice(0, 4).join(", ");
-                          const moreMappingCount = Math.max(0, person.mappingNames.length - 4);
-                          const activity = [
-                            person.scheduledClasses ? `${person.scheduledClasses} scheduled class${person.scheduledClasses === 1 ? "" : "es"}` : "",
-                            person.accountRecords ? `${person.accountRecords} Accounts record${person.accountRecords === 1 ? "" : "s"}` : ""
-                          ].filter(Boolean).join(" · ");
-                          const initials = String(person.fullName || "?").trim().split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase() || "?";
-                          return (
-                            <div className={`admin-person-row admin-person-row--${role}`} key={person.key}>
-                              <span className="admin-person-avatar" aria-hidden="true">{initials}</span>
-                              <div className="admin-person-main">
-                                <div className="admin-person-heading">
-                                  <strong>{person.fullName}</strong>
-                                  <span className={`admin-role-chip admin-role-chip--${role}`}>{formatPortalRoleLabel(role)}</span>
-                                  {status !== "roster" ? (
-                                    <span className={`admin-status-chip admin-status-chip--${status}`}>{status}</span>
-                                  ) : null}
-                                  {person.rosterEntry ? (
-                                    <span className="admin-status-chip admin-status-chip--roster">Accounts roster</span>
-                                  ) : null}
-                                </div>
-                                <p className="admin-person-contact">
-                                  {[person.identifier, person.phone, person.email].filter(Boolean).join(" · ") || "No contact details"}
-                                </p>
-                                <p className="admin-person-meta">
-                                  {["student", "teacher"].includes(role)
-                                    ? `${activity || "No classes yet"} · ${role === "student" ? "Educator" : "Students"}: ${mappingPreview || (role === "student" ? "Not mapped" : "No students mapped")}${moreMappingCount ? ` +${moreMappingCount} more` : ""}`
-                                    : "Staff access"}
-                                </p>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    ) : (
-                      <p className="admin-empty-state">
-                        {adminPeopleRows.length ? "No accounts match this filter." : "No accounts loaded yet. Use Load / Refresh Users below."}
-                      </p>
-                    )}
-                  </article>
+                    </aside>
 
-                  <article className="mobile-card admin-card admin-classes-card" id="admin-classes">
-                    <div className="admin-section-head">
-                      <div>
-                        <span className="admin-section-kicker">Schedule</span>
-                        <h4 className="admin-heading">All scheduled classes</h4>
-                        <p>See every 1-to-1 and group class with its educator, student, and current status.</p>
-                      </div>
-                      <div className="admin-filter-pills" role="tablist" aria-label="Class filters">
-                        {[["upcoming", "Upcoming"], ["all", "All"]].map(([value, label]) => (
-                          <button
-                            key={value}
-                            type="button"
-                            className={`admin-filter-pill${adminClassFilter === value ? " active" : ""}`}
-                            aria-pressed={adminClassFilter === value}
-                            onClick={() => setAdminClassFilter(value)}
-                          >
-                            {label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    {adminUsersLoading && !adminClasses.length ? (
-                      <p className="admin-empty-state">Loading classes...</p>
-                    ) : adminVisibleClasses.length ? (
-                      <div className="admin-class-list">
-                        {adminVisibleClasses.map((session) => {
-                          const state = classJoinState(session, nowTick, currentUserRole);
-                          const participants = sessionParticipantNames(session);
-                          const statusLabel = state.key === "live" ? "Live" : state.key === "expired" ? "Past" : state.label;
-                          return (
-                            <div className="admin-class-row" key={`admin-class-${session.meeting_id || session.id}`}>
-                              <div className="admin-class-main">
-                                <div className="admin-class-heading">
-                                  <strong>{session.subject || session.title || session.mode_label || "Class"}</strong>
-                                  <span className={`admin-status-chip admin-status-chip--${state.key}`}>{statusLabel}</span>
-                                </div>
-                                <p className="admin-class-when">{formatClassWhen(session.starts_at)}</p>
-                                <p>Educator: {participants.teachers}</p>
-                                <p>Student{participants.students.includes(",") ? "s" : ""}: {participants.students}</p>
-                                <p className="admin-class-meta">{session.mode_label || "1 to 1"} · {session.platform || "Junnu"} · {Number(session.duration_min) || 45} min</p>
-                              </div>
-                              <div className="admin-class-actions">
-                                {state.canJoin ? (
-                                  <button className="button portal-button green admin-class-join" type="button" onClick={() => joinScheduledClass(session)}>
-                                    {state.key === "upcoming" ? "Start early" : "Join"}
-                                  </button>
-                                ) : null}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    ) : (
-                      <p className="admin-empty-state">
-                        {adminClassFilter === "upcoming" ? "No upcoming classes." : "No classes have been scheduled yet."}
-                      </p>
-                    )}
-                    <button className="button portal-button blue admin-classes-schedule" type="button" onClick={() => setPortalScreen("schedule")}>
-                      Schedule a class
-                    </button>
-                  </article>
-
-                  <article className="mobile-card admin-card admin-mapping-card" id="admin-mappings">
-                    <div className="admin-section-head">
-                      <div>
-                        <span className="admin-section-kicker">Assignments</span>
-                        <h4 className="admin-heading">Student ↔ educator mapping</h4>
-                        <p>Live-class assignments and Accounts roster pairings in one place.</p>
-                      </div>
-                      <span className="admin-pill">{mappedRoster.length + adminRoster.mappings.length} pairing{mappedRoster.length + adminRoster.mappings.length === 1 ? "" : "s"}</span>
-                    </div>
-                    <div className="admin-mapping-group">
-                      <div className="admin-mapping-subhead">
-                        <h5>Live-class mappings</h5>
-                        <span className="admin-mini-pill">{mappedRoster.length}</span>
-                      </div>
-                      {mappedRoster.length ? (
-                        <div className="admin-mapping-list">
-                          {mappedRoster.map((item) => {
-                            const studentIds = [item.student_id].map(Number);
-                            const teacherIds = [item.teacher_id].map(Number);
-                            const pairClasses = adminClasses.filter((session) => {
-                              const sessionStudents = [session.student_id, ...(session.student_ids || [])].map(Number).filter(Number.isFinite);
-                              const sessionTeachers = [session.teacher_id, session.host_id, ...(session.teacher_ids || [])].map(Number).filter(Number.isFinite);
-                              return studentIds.some((id) => sessionStudents.includes(id)) && teacherIds.some((id) => sessionTeachers.includes(id));
-                            }).length;
-                            return (
-                              <div className="admin-mapping-row" key={`admin-mapping-${item.id}`}>
-                                <div className="admin-mapping-person">
-                                  <span className="admin-mapping-role">Student</span>
-                                  <strong>{item.student?.full_name || "Unknown student"}</strong>
-                                  <small>{item.student?.phone || "No phone"}</small>
-                                </div>
-                                <span className="admin-mapping-arrow" aria-hidden="true">↔</span>
-                                <div className="admin-mapping-person">
-                                  <span className="admin-mapping-role">Educator</span>
-                                  <strong>{item.teacher?.full_name || "Unknown educator"}</strong>
-                                  <small>{item.teacher?.phone || "No phone"}</small>
-                                </div>
-                                <div className="admin-mapping-actions">
-                                  <span>{pairClasses} class{pairClasses === 1 ? "" : "es"}</span>
-                                  <button className="button portal-button red admin-mapping-remove" type="button" onClick={() => handleRemoveAssignment(item.id)}>
-                                    Remove
-                                  </button>
-                                </div>
-                              </div>
-                            );
-                          })}
+                    <main className="admin-main">
+                      <header className="admin-topline">
+                        <div>
+                          <span className="admin-topline-eyebrow">Admin dashboard</span>
+                          <h3>{activeAdminNav.label}</h3>
+                          <p>{activeAdminNav.description}</p>
                         </div>
+                        <button
+                          className="admin-btn admin-btn--primary"
+                          type="button"
+                          onClick={handleAdminListUsers}
+                          disabled={adminUsersLoading}
+                        >
+                          {adminUsersLoading ? "Refreshing..." : "Refresh data"}
+                        </button>
+                      </header>
+
+                      <div className="admin-kpi-grid">
+                        <button className="admin-kpi-card" type="button" onClick={() => openAdminPeople("students")}>
+                          <span className="admin-kpi-label">Students</span>
+                          <strong>{adminStudentRows.length}</strong>
+                          <small>{adminRoster.students.length} roster + {adminLoginOnlyStudentCount} login-only</small>
+                        </button>
+                        <button className="admin-kpi-card" type="button" onClick={() => openAdminPeople("educators")}>
+                          <span className="admin-kpi-label">Educators</span>
+                          <strong>{adminEducatorRows.length}</strong>
+                          <small>{adminRoster.teachers.length} roster + {adminLoginOnlyEducatorCount} login-only</small>
+                        </button>
+                        <button className="admin-kpi-card" type="button" onClick={() => setAdminWorkspaceTab("classes")}>
+                          <span className="admin-kpi-label">Classes</span>
+                          <strong>{adminClasses.length}</strong>
+                          <small>{adminUpcomingClasses.length} upcoming</small>
+                        </button>
+                        <button className="admin-kpi-card" type="button" onClick={() => setAdminWorkspaceTab("mappings")}>
+                          <span className="admin-kpi-label">Mappings</span>
+                          <strong>{mappedRoster.length + adminRoster.mappings.length}</strong>
+                          <small>{mappedRoster.length} live-class + {adminRoster.mappings.length} accounts roster</small>
+                        </button>
+                      </div>
+
+                      {adminUsersLoading && !adminPeopleRows.length ? (
+                        <div className="admin-panel admin-loading-panel">Loading admin data...</div>
                       ) : (
-                        <p className="admin-empty-state">No live-class mappings yet.</p>
+                        <>
+                          {adminWorkspaceTab === "people" ? (
+                            <section className="admin-panel">
+                              <div className="admin-panel-head">
+                                <div>
+                                  <h4>People directory</h4>
+                                  <p>{adminFilteredPeople.length} matching record{adminFilteredPeople.length === 1 ? "" : "s"} from the combined roster.</p>
+                                </div>
+                              </div>
+                              <div className="admin-table-toolbar">
+                                <label className="admin-filter-field admin-filter-field--search">
+                                  <span>Search</span>
+                                  <input
+                                    type="search"
+                                    value={adminPeopleSearch}
+                                    onChange={(event) => setAdminPeopleSearch(event.target.value)}
+                                    placeholder="Name, phone, email, account ID, or role..."
+                                    aria-label="Search people"
+                                  />
+                                </label>
+                                <label className="admin-filter-field">
+                                  <span>Role</span>
+                                  <select value={adminPeopleFilter} onChange={(event) => setAdminPeopleFilter(event.target.value)} aria-label="Filter by role">
+                                    <option value="all">All roles</option>
+                                    <option value="students">Students ({adminStudentRows.length})</option>
+                                    <option value="educators">Educators ({adminEducatorRows.length})</option>
+                                    <option value="staff">Staff ({adminStaffRows.length})</option>
+                                  </select>
+                                </label>
+                                <label className="admin-filter-field">
+                                  <span>Status</span>
+                                  <select value={adminPeopleStatusFilter} onChange={(event) => setAdminPeopleStatusFilter(event.target.value)} aria-label="Filter by status">
+                                    <option value="all">All statuses</option>
+                                    <option value="approved">Approved</option>
+                                    <option value="pending">Pending</option>
+                                    <option value="denied">Denied</option>
+                                    <option value="roster">Roster only (no login)</option>
+                                  </select>
+                                </label>
+                                <button className="admin-btn admin-btn--ghost" type="button" onClick={clearAdminPeopleFilters}>Clear</button>
+                              </div>
+                              {adminVisiblePeople.length ? (
+                                <>
+                                  <div className="admin-table-wrap">
+                                    <table className="admin-table admin-table--people">
+                                      <thead>
+                                        <tr>
+                                          <th>#</th>
+                                          <th>Name</th>
+                                          <th>Role</th>
+                                          <th>Account ID</th>
+                                          <th>Contact</th>
+                                          <th>Scheduled classes</th>
+                                          <th>Accounts records</th>
+                                          <th>Mapping</th>
+                                          <th>Login status</th>
+                                        </tr>
+                                      </thead>
+                                      <tbody>
+                                        {adminVisiblePeople.map((person, index) => {
+                                          const initials = String(person.fullName || "?").trim().split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase() || "?";
+                                          const mappingPreview = person.mappingNames.slice(0, 3).join(", ");
+                                          const moreMappingCount = Math.max(0, person.mappingNames.length - 3);
+                                          const sourceLabel = person.rosterEntry
+                                            ? (person.loginUser ? "Roster + login" : "Accounts roster")
+                                            : "Login account";
+                                          const supportsClasses = ["student", "teacher"].includes(person.role);
+                                          return (
+                                            <tr key={person.key}>
+                                              <td className="admin-table-index">{(adminPeoplePageSafe - 1) * ADMIN_TABLE_PAGE_SIZE + index + 1}</td>
+                                              <td>
+                                                <div className="admin-name-cell">
+                                                  <span className="admin-avatar" aria-hidden="true">{initials}</span>
+                                                  <div>
+                                                    <strong>{person.fullName}</strong>
+                                                    <small>{sourceLabel}</small>
+                                                  </div>
+                                                </div>
+                                              </td>
+                                              <td>
+                                                <span className={`admin-badge admin-role-badge admin-role-badge--${person.role}`}>{formatPortalRoleLabel(person.role)}</span>
+                                              </td>
+                                              <td>
+                                                {person.identifier ? <code className="admin-code">{person.identifier}</code> : <span className="admin-cell-muted">—</span>}
+                                              </td>
+                                              <td>
+                                                {person.phone || person.email ? (
+                                                  <div className="admin-contact-cell">
+                                                    {person.phone ? <span>{person.phone}</span> : null}
+                                                    {person.email ? <small>{person.email}</small> : null}
+                                                  </div>
+                                                ) : (
+                                                  <span className="admin-cell-muted">—</span>
+                                                )}
+                                              </td>
+                                              <td className="admin-table-number">{supportsClasses ? person.scheduledClasses : "—"}</td>
+                                              <td className="admin-table-number">{supportsClasses ? person.accountRecords : "—"}</td>
+                                              <td>
+                                                {person.mappingNames.length ? (
+                                                  <span className="admin-mapping-cell" title={person.mappingNames.join(", ")}>
+                                                    {mappingPreview}{moreMappingCount ? ` +${moreMappingCount}` : ""}
+                                                  </span>
+                                                ) : (
+                                                  <span className="admin-cell-muted">—</span>
+                                                )}
+                                              </td>
+                                              <td>
+                                                {person.status === "roster" ? (
+                                                  <span className="admin-badge admin-badge--muted">No login</span>
+                                                ) : (
+                                                  <span className={`admin-badge admin-badge--${person.status}`}>{person.status}</span>
+                                                )}
+                                              </td>
+                                            </tr>
+                                          );
+                                        })}
+                                      </tbody>
+                                    </table>
+                                  </div>
+                                  <div className="admin-table-footer">
+                                    <span>
+                                      Showing {(adminPeoplePageSafe - 1) * ADMIN_TABLE_PAGE_SIZE + 1}–{Math.min(adminPeoplePageSafe * ADMIN_TABLE_PAGE_SIZE, adminFilteredPeople.length)} of {adminFilteredPeople.length} people
+                                    </span>
+                                    <div className="admin-pagination">
+                                      <button className="admin-page-btn" type="button" onClick={() => setAdminPeoplePage(adminPeoplePageSafe - 1)} disabled={adminPeoplePageSafe <= 1}>
+                                        Previous
+                                      </button>
+                                      {Array.from({ length: adminPeoplePageCount }, (_, pageIndex) => pageIndex + 1).map((pageNumber) => (
+                                        <button
+                                          key={pageNumber}
+                                          className={`admin-page-btn${adminPeoplePageSafe === pageNumber ? " active" : ""}`}
+                                          type="button"
+                                          aria-current={adminPeoplePageSafe === pageNumber ? "page" : undefined}
+                                          onClick={() => setAdminPeoplePage(pageNumber)}
+                                        >
+                                          {pageNumber}
+                                        </button>
+                                      ))}
+                                      <button className="admin-page-btn" type="button" onClick={() => setAdminPeoplePage(adminPeoplePageSafe + 1)} disabled={adminPeoplePageSafe >= adminPeoplePageCount}>
+                                        Next
+                                      </button>
+                                    </div>
+                                  </div>
+                                </>
+                              ) : (
+                                <div className="admin-empty">No people match these filters.</div>
+                              )}
+                            </section>
+                          ) : null}
+
+                          {adminWorkspaceTab === "classes" ? (
+                            <section className="admin-panel">
+                              <div className="admin-panel-head admin-panel-head--split">
+                                <div>
+                                  <h4>All scheduled classes</h4>
+                                  <p>{adminClasses.length} total classes and {adminUpcomingClasses.length} upcoming.</p>
+                                </div>
+                                <div className="admin-toolbar-actions">
+                                  <div className="admin-segmented" role="tablist" aria-label="Class filters">
+                                    {[["all", "All"], ["upcoming", "Upcoming"]].map(([value, label]) => (
+                                      <button
+                                        key={value}
+                                        type="button"
+                                        className={adminClassFilter === value ? "active" : ""}
+                                        aria-pressed={adminClassFilter === value}
+                                        onClick={() => setAdminClassFilter(value)}
+                                      >
+                                        {label}
+                                      </button>
+                                    ))}
+                                  </div>
+                                  <button className="admin-btn admin-btn--primary" type="button" onClick={() => setPortalScreen("schedule")}>
+                                    Schedule a class
+                                  </button>
+                                </div>
+                              </div>
+                              {adminVisibleClasses.length ? (
+                                <div className="admin-table-wrap">
+                                  <table className="admin-table admin-table--classes">
+                                    <thead>
+                                      <tr>
+                                        <th>#</th>
+                                        <th>Class</th>
+                                        <th>Date &amp; time</th>
+                                        <th>Educator</th>
+                                        <th>Students</th>
+                                        <th>Mode</th>
+                                        <th>Duration</th>
+                                        <th>Status</th>
+                                        <th>Action</th>
+                                      </tr>
+                                    </thead>
+                                    <tbody>
+                                      {adminVisibleClasses.map((session, index) => {
+                                        const state = classJoinState(session, nowTick, currentUserRole);
+                                        const participants = sessionParticipantNames(session);
+                                        const statusLabel = state.key === "live" ? "Live" : state.key === "expired" ? "Past" : state.label;
+                                        return (
+                                          <tr key={`admin-class-${session.meeting_id || session.id}`}>
+                                            <td className="admin-table-index">{index + 1}</td>
+                                            <td className="admin-cell-strong">{session.subject || session.title || session.mode_label || "Class"}</td>
+                                            <td>{formatClassWhen(session.starts_at)}</td>
+                                            <td>{participants.teachers}</td>
+                                            <td>{participants.students}</td>
+                                            <td>{session.mode_label || "1 to 1"}{session.platform ? ` · ${session.platform}` : ""}</td>
+                                            <td className="admin-table-number">{Number(session.duration_min) || 45} min</td>
+                                            <td>
+                                              <span className={`admin-badge admin-badge--class-${state.key}`}>{statusLabel}</span>
+                                            </td>
+                                            <td>
+                                              {state.canJoin ? (
+                                                <button className="admin-btn admin-btn--success admin-btn--small" type="button" onClick={() => joinScheduledClass(session)}>
+                                                  {state.key === "upcoming" ? "Start early" : "Join"}
+                                                </button>
+                                              ) : (
+                                                <span className="admin-cell-muted">—</span>
+                                              )}
+                                            </td>
+                                          </tr>
+                                        );
+                                      })}
+                                    </tbody>
+                                  </table>
+                                </div>
+                              ) : (
+                                <div className="admin-empty">{adminClassFilter === "upcoming" ? "No upcoming classes." : "No classes have been scheduled yet."}</div>
+                              )}
+                            </section>
+                          ) : null}
+
+                          {adminWorkspaceTab === "mappings" ? (
+                            <section className="admin-panel">
+                              <div className="admin-panel-head">
+                                <div>
+                                  <h4>Student ↔ educator mappings</h4>
+                                  <p>{mappedRoster.length} live-class and {adminRoster.mappings.length} Accounts roster pairings.</p>
+                                </div>
+                              </div>
+
+                              <div className="admin-section-block">
+                                <div className="admin-block-head">
+                                  <h5>Live-class mappings</h5>
+                                  <span className="admin-count-pill">{mappedRoster.length}</span>
+                                </div>
+                                {mappedRoster.length ? (
+                                  <div className="admin-table-wrap">
+                                    <table className="admin-table admin-table--mappings">
+                                      <thead>
+                                        <tr>
+                                          <th>#</th>
+                                          <th>Student</th>
+                                          <th>Educator</th>
+                                          <th>Classes</th>
+                                          <th>Action</th>
+                                        </tr>
+                                      </thead>
+                                      <tbody>
+                                        {mappedRoster.map((item, index) => {
+                                          const studentIds = [item.student_id].map(Number);
+                                          const teacherIds = [item.teacher_id].map(Number);
+                                          const pairClasses = adminClasses.filter((session) => {
+                                            const sessionStudents = [session.student_id, ...(session.student_ids || [])].map(Number).filter(Number.isFinite);
+                                            const sessionTeachers = [session.teacher_id, session.host_id, ...(session.teacher_ids || [])].map(Number).filter(Number.isFinite);
+                                            return studentIds.some((id) => sessionStudents.includes(id)) && teacherIds.some((id) => sessionTeachers.includes(id));
+                                          }).length;
+                                          return (
+                                            <tr key={`admin-mapping-${item.id}`}>
+                                              <td className="admin-table-index">{index + 1}</td>
+                                              <td>
+                                                <div className="admin-person-cell">
+                                                  <strong>{item.student?.full_name || "Unknown student"}</strong>
+                                                  <small>{item.student?.phone || "No phone"}</small>
+                                                </div>
+                                              </td>
+                                              <td>
+                                                <div className="admin-person-cell">
+                                                  <strong>{item.teacher?.full_name || "Unknown educator"}</strong>
+                                                  <small>{item.teacher?.phone || "No phone"}</small>
+                                                </div>
+                                              </td>
+                                              <td className="admin-table-number">{pairClasses}</td>
+                                              <td>
+                                                <button className="admin-btn admin-btn--danger admin-btn--small" type="button" onClick={() => handleRemoveAssignment(item.id)}>
+                                                  Remove
+                                                </button>
+                                              </td>
+                                            </tr>
+                                          );
+                                        })}
+                                      </tbody>
+                                    </table>
+                                  </div>
+                                ) : (
+                                  <div className="admin-empty admin-empty--small">No live-class mappings yet.</div>
+                                )}
+                                <form className="admin-inline-form" onSubmit={handleMapAssignment}>
+                                  <label htmlFor="mapStudentId">
+                                    <span>Student</span>
+                                    <select id="mapStudentId" value={mapStudentId} onChange={(event) => setMapStudentId(event.target.value)} required>
+                                      <option value="">Select student</option>
+                                      {directoryStudents.map((user) => (
+                                        <option key={user.id} value={user.id}>{`${user.full_name} (${user.phone})`}</option>
+                                      ))}
+                                    </select>
+                                  </label>
+                                  <label htmlFor="mapTeacherId">
+                                    <span>Educator</span>
+                                    <select id="mapTeacherId" value={mapTeacherId} onChange={(event) => setMapTeacherId(event.target.value)} required>
+                                      <option value="">Select educator</option>
+                                      {directoryTeachers.map((user) => (
+                                        <option key={user.id} value={user.id}>{`${user.full_name} (${user.phone})`}</option>
+                                      ))}
+                                    </select>
+                                  </label>
+                                  <button className="admin-btn admin-btn--primary" type="submit">Add mapping</button>
+                                </form>
+                                <p className="admin-inline-message">{assignmentMessage}</p>
+                              </div>
+
+                              <div className="admin-section-block">
+                                <div className="admin-block-head">
+                                  <h5>Accounts roster mappings</h5>
+                                  <span className="admin-count-pill">{adminRoster.mappings.length}</span>
+                                </div>
+                                <div className="admin-table-toolbar admin-table-toolbar--compact">
+                                  <label className="admin-filter-field admin-filter-field--search">
+                                    <span>Search mappings</span>
+                                    <input
+                                      type="search"
+                                      value={adminRosterMappingSearch}
+                                      onChange={(event) => setAdminRosterMappingSearch(event.target.value)}
+                                      placeholder="Student, educator, student ID, or CLT ID..."
+                                      aria-label="Search Accounts roster mappings"
+                                    />
+                                  </label>
+                                  <button className="admin-btn admin-btn--ghost" type="button" onClick={() => setAdminRosterMappingSearch("")}>Clear</button>
+                                </div>
+                                {adminVisibleRosterMappings.length ? (
+                                  <>
+                                    <div className="admin-table-wrap">
+                                      <table className="admin-table admin-table--mappings">
+                                        <thead>
+                                          <tr>
+                                            <th>#</th>
+                                            <th>Student</th>
+                                            <th>Student ID</th>
+                                            <th>Educator</th>
+                                            <th>CLT ID</th>
+                                            <th>Accounts records</th>
+                                          </tr>
+                                        </thead>
+                                        <tbody>
+                                          {adminVisibleRosterMappings.map((mapping, index) => (
+                                            <tr key={`accounts-mapping-${mapping.student_id || mapping.student_name}-${mapping.clt_id || mapping.teacher_name}-${index}`}>
+                                              <td className="admin-table-index">{(adminRosterMappingPageSafe - 1) * ADMIN_TABLE_PAGE_SIZE + index + 1}</td>
+                                              <td className="admin-cell-strong">{mapping.student_name || "Unknown student"}</td>
+                                              <td>{mapping.student_id ? <code className="admin-code">{mapping.student_id}</code> : <span className="admin-cell-muted">—</span>}</td>
+                                              <td className="admin-cell-strong">{mapping.teacher_name || "Unknown educator"}</td>
+                                              <td>{mapping.clt_id ? <code className="admin-code">{mapping.clt_id}</code> : <span className="admin-cell-muted">—</span>}</td>
+                                              <td className="admin-table-number">{Number(mapping.records) || 0}</td>
+                                            </tr>
+                                          ))}
+                                        </tbody>
+                                      </table>
+                                    </div>
+                                    <div className="admin-table-footer">
+                                      <span>
+                                        Showing {(adminRosterMappingPageSafe - 1) * ADMIN_TABLE_PAGE_SIZE + 1}–{Math.min(adminRosterMappingPageSafe * ADMIN_TABLE_PAGE_SIZE, adminFilteredRosterMappings.length)} of {adminFilteredRosterMappings.length} roster mappings
+                                      </span>
+                                      <div className="admin-pagination">
+                                        <button className="admin-page-btn" type="button" onClick={() => setAdminRosterMappingPage(adminRosterMappingPageSafe - 1)} disabled={adminRosterMappingPageSafe <= 1}>
+                                          Previous
+                                        </button>
+                                        {Array.from({ length: adminRosterMappingPageCount }, (_, pageIndex) => pageIndex + 1).map((pageNumber) => (
+                                          <button
+                                            key={pageNumber}
+                                            className={`admin-page-btn${adminRosterMappingPageSafe === pageNumber ? " active" : ""}`}
+                                            type="button"
+                                            aria-current={adminRosterMappingPageSafe === pageNumber ? "page" : undefined}
+                                            onClick={() => setAdminRosterMappingPage(pageNumber)}
+                                          >
+                                            {pageNumber}
+                                          </button>
+                                        ))}
+                                        <button className="admin-page-btn" type="button" onClick={() => setAdminRosterMappingPage(adminRosterMappingPageSafe + 1)} disabled={adminRosterMappingPageSafe >= adminRosterMappingPageCount}>
+                                          Next
+                                        </button>
+                                      </div>
+                                    </div>
+                                  </>
+                                ) : (
+                                  <div className="admin-empty admin-empty--small">{adminRoster.mappings.length ? "No Accounts roster mappings match this search." : "No Accounts roster mappings yet."}</div>
+                                )}
+                                <p className="admin-mapping-note">Read-only pairings imported in the Accounts workbook. Use live-class mappings above for scheduling access.</p>
+                              </div>
+                            </section>
+                          ) : null}
+
+                          {adminWorkspaceTab === "approvals" ? (
+                            <section className="admin-panel admin-panel--approvals admin-approvals">
+                              <div className="audit-header">
+                                <div>
+                                  <span className="audit-eyebrow">Supervisor review desk</span>
+                                  <h4>Audit approvals</h4>
+                                  <p className="audit-intro">Validate new accounts before access changes are applied.</p>
+                                </div>
+                                <span className="audit-total">{pendingEducators.length + pendingStudents.length} open</span>
+                              </div>
+                              <div className="audit-summary-grid">
+                                <button className={`audit-summary audit-summary--pink${auditFilter === "educators" ? " is-selected" : ""}`} type="button" onClick={() => setAuditFilter("educators")}>
+                                  <strong>{pendingEducators.length}</strong><span>New educators</span>
+                                </button>
+                                <button className={`audit-summary audit-summary--orange${auditFilter === "students" ? " is-selected" : ""}`} type="button" onClick={() => setAuditFilter("students")}>
+                                  <strong>{pendingStudents.length}</strong><span>New students</span>
+                                </button>
+                              </div>
+                              <div className="audit-filter-row" role="tablist" aria-label="Audit request filters">
+                                {[["all", "All requests"], ["educators", "Educators"], ["students", "Students"]].map(([value, label]) => (
+                                  <button key={value} className={`audit-filter${auditFilter === value ? " active" : ""}`} type="button" onClick={() => setAuditFilter(value)}>{label}</button>
+                                ))}
+                              </div>
+                              <div className="audit-request-list">
+                                {auditFilter !== "passwords" && (auditFilter === "all" || auditFilter === "educators") ? pendingEducators.map((user) => (
+                                  <div className="audit-request audit-request--educator" key={`educator-${user.id}`}>
+                                    <div className="audit-request-icon">ED</div>
+                                    <div className="audit-request-body"><strong>{user.full_name}</strong><span>Educator account · {user.phone}</span><small>Requested {new Date(user.created_at).toLocaleString()}</small></div>
+                                    <div className="audit-request-actions">
+                                      <button className="admin-btn admin-btn--success admin-btn--small" type="button" onClick={() => handleRowApproveUser(user.phone)}>Approve</button>
+                                      <button className="admin-btn admin-btn--danger admin-btn--small" type="button" onClick={() => handleRowDenyUser(user.phone)}>Decline</button>
+                                    </div>
+                                  </div>
+                                )) : null}
+                                {(auditFilter === "all" || auditFilter === "students") ? pendingStudents.map((user) => (
+                                  <div className="audit-request audit-request--student" key={`student-${user.id}`}>
+                                    <div className="audit-request-icon">ST</div>
+                                    <div className="audit-request-body"><strong>{user.full_name}</strong><span>Student account · {user.phone}</span><small>Requested {new Date(user.created_at).toLocaleString()}</small></div>
+                                    <div className="audit-request-actions">
+                                      <button className="admin-btn admin-btn--success admin-btn--small" type="button" onClick={() => handleRowApproveUser(user.phone)}>Approve</button>
+                                      <button className="admin-btn admin-btn--danger admin-btn--small" type="button" onClick={() => handleRowDenyUser(user.phone)}>Decline</button>
+                                    </div>
+                                  </div>
+                                )) : null}
+                                {((auditFilter === "educators" && !pendingEducators.length) || (auditFilter === "students" && !pendingStudents.length) || (auditFilter === "all" && !pendingEducators.length && !pendingStudents.length)) ? <p className="audit-empty">Everything is reviewed. New account requests will appear here after the next refresh.</p> : null}
+                              </div>
+                              <button className="admin-btn admin-btn--primary audit-refresh" type="button" onClick={handleAdminListUsers} disabled={adminUsersLoading}>Refresh audit queue</button>
+                            </section>
+                          ) : null}
+
+                          {adminWorkspaceTab === "tools" ? (
+                            <section className="admin-panel admin-panel--tools">
+                              <div className="admin-tools-grid">
+                                <article className="admin-tool-card">
+                                  <h4>Admin verification</h4>
+                                  <p>{adminActionMessage}</p>
+                                  <p className="admin-tool-meta">{`Admin approval contact: ${approvalContacts.admin.phone} / ${approvalContacts.admin.email}`}</p>
+                                  <p className="admin-tool-meta">{`Supervisor approval contact: ${approvalContacts.supervisor.phone} / ${approvalContacts.supervisor.email}`}</p>
+                                  <label htmlFor="adminPassword">Admin / Supervisor Password</label>
+                                  <input
+                                    id="adminPassword"
+                                    name="adminPassword"
+                                    type="password"
+                                    placeholder="Enter your current password"
+                                    value={adminPassword}
+                                    onChange={(event) => setAdminPassword(event.target.value)}
+                                  />
+                                  <button className="admin-btn admin-btn--primary admin-tool-btn" type="button" onClick={handleAdminListUsers} disabled={adminUsersLoading}>
+                                    {adminUsersLoading ? "Loading users..." : "Load / Refresh Users"}
+                                  </button>
+                                </article>
+
+                                <article className="admin-tool-card">
+                                  <h4>Schedule Junnu</h4>
+                                  <p>{meetingMessage}</p>
+                                  <button className="admin-btn admin-btn--primary admin-tool-btn" type="button" onClick={() => setPortalScreen("schedule")}>
+                                    Open schedule page
+                                  </button>
+                                  {(classPack.sessions || []).filter((item) => item.meeting_id).length ? (
+                                    <div className="admin-tool-sessions">
+                                      {classPack.sessions.filter((item) => item.meeting_id).map((item) => (
+                                        <div className="admin-user-row" key={item.id}>
+                                          <strong>{item.mode_label}: {item.subject}</strong>
+                                          <p>{formatClassWhen(item.starts_at)}</p>
+                                          <p>{sessionPeopleLabel(item)}</p>
+                                          <SessionJoinControls session={item} onJoin={joinScheduledClass} role={currentUserRole} now={nowTick} />
+                                        </div>
+                                      ))}
+                                    </div>
+                                  ) : null}
+                                </article>
+
+                                <article className="admin-tool-card admin-tool-card--wide">
+                                  <h4>Create New User</h4>
+                                  <form className="admin-tool-form admin-tool-form--grid" onSubmit={handleAdminCreateUser}>
+                                    <label htmlFor="adminCreateName">Full Name
+                                      <input id="adminCreateName" name="fullName" type="text" placeholder="Enter full name" required />
+                                    </label>
+                                    <label htmlFor="adminCreatePhone">Phone
+                                      <input id="adminCreatePhone" name="phone" type="tel" placeholder="Enter phone number" required />
+                                    </label>
+                                    <label htmlFor="adminCreatePassword">Password
+                                      <input id="adminCreatePassword" name="password" type="text" placeholder="Set temporary password" required />
+                                    </label>
+                                    <label htmlFor="adminCreateRole">Role
+                                      <select id="adminCreateRole" name="role" defaultValue="student">
+                                        <option value="student">student</option>
+                                        <option value="teacher">educator</option>
+                                        <option value="admin">admin</option>
+                                        <option value="supervisor">supervisor</option>
+                                      </select>
+                                    </label>
+                                    <button className="admin-btn admin-btn--primary" type="submit">Create User</button>
+                                  </form>
+                                </article>
+
+                                <article className="admin-tool-card">
+                                  <h4>Approve User</h4>
+                                  <form className="admin-tool-form" onSubmit={handleAdminApproveUser}>
+                                    <label htmlFor="adminUnlockPhone">Phone
+                                      <input id="adminUnlockPhone" name="phone" type="tel" placeholder="Enter phone to approve" required />
+                                    </label>
+                                    <button className="admin-btn admin-btn--success" type="submit">Approve</button>
+                                  </form>
+                                </article>
+
+                                <article className="admin-tool-card">
+                                  <h4>Reset User Password</h4>
+                                  <form className="admin-tool-form" onSubmit={handleAdminResetPassword}>
+                                    <label htmlFor="adminResetPhone">Phone
+                                      <input id="adminResetPhone" name="phone" type="tel" placeholder="Enter phone" required />
+                                    </label>
+                                    <label htmlFor="adminResetPassword">New Password
+                                      <input id="adminResetPassword" name="newPassword" type="text" placeholder="Enter new password" required />
+                                    </label>
+                                    <button className="admin-btn admin-btn--danger" type="submit">Reset Password</button>
+                                  </form>
+                                </article>
+                              </div>
+                            </section>
+                          ) : null}
+                        </>
                       )}
-                    </div>
-                    <div className="admin-mapping-group">
-                      <div className="admin-mapping-subhead">
-                        <h5>Accounts roster mappings</h5>
-                        <span className="admin-mini-pill">{adminRoster.mappings.length}</span>
-                      </div>
-                      {adminRoster.mappings.length ? (
-                        <div className="admin-mapping-list admin-mapping-list--scroll">
-                          {adminRoster.mappings.map((mapping, index) => (
-                            <div
-                              className="admin-mapping-row admin-mapping-row--roster"
-                              key={`accounts-mapping-${mapping.student_id || mapping.student_name}-${mapping.clt_id || mapping.teacher_name}-${index}`}
-                            >
-                              <div className="admin-mapping-person">
-                                <span className="admin-mapping-role">Student</span>
-                                <strong>{mapping.student_name || "Unknown student"}</strong>
-                                <small>{mapping.student_id || "No student ID"}</small>
-                              </div>
-                              <span className="admin-mapping-arrow" aria-hidden="true">↔</span>
-                              <div className="admin-mapping-person">
-                                <span className="admin-mapping-role">Educator</span>
-                                <strong>{mapping.teacher_name || "Unknown educator"}</strong>
-                                <small>{mapping.clt_id || "No CLT ID"}</small>
-                              </div>
-                              <div className="admin-mapping-actions">
-                                <span>{Number(mapping.records) || 0} account record{Number(mapping.records) === 1 ? "" : "s"}</span>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      ) : (
-                        <p className="admin-empty-state">No Accounts roster mappings yet.</p>
-                      )}
-                      <p className="admin-mapping-note">Read-only pairings imported in the Accounts workbook. Use live-class mappings above for scheduling access.</p>
-                    </div>
-                    <form className="mobile-form admin-mapping-form" onSubmit={handleMapAssignment}>
-                      <label htmlFor="mapStudentId">Student</label>
-                      <select id="mapStudentId" value={mapStudentId} onChange={(event) => setMapStudentId(event.target.value)} required>
-                        <option value="">Select student</option>
-                        {directoryStudents.map((user) => (
-                          <option key={user.id} value={user.id}>{`${user.full_name} (${user.phone})`}</option>
-                        ))}
-                      </select>
-                      <label htmlFor="mapTeacherId">Educator</label>
-                      <select id="mapTeacherId" value={mapTeacherId} onChange={(event) => setMapTeacherId(event.target.value)} required>
-                        <option value="">Select educator</option>
-                        {directoryTeachers.map((user) => (
-                          <option key={user.id} value={user.id}>{`${user.full_name} (${user.phone})`}</option>
-                        ))}
-                      </select>
-                      <button className="button portal-button blue" type="submit">Save mapping</button>
-                    </form>
-                    <p className="admin-mapping-message">{assignmentMessage}</p>
-                  </article>
-
-                  <article className="mobile-card admin-card">
-                    <h4 className="admin-heading">Admin Verification</h4>
-                    <p>{adminActionMessage}</p>
-                    <p>{`Admin approval contact: ${approvalContacts.admin.phone} / ${approvalContacts.admin.email}`}</p>
-                    <p>{`Supervisor approval contact: ${approvalContacts.supervisor.phone} / ${approvalContacts.supervisor.email}`}</p>
-                    <label htmlFor="adminPassword">Admin / Supervisor Password</label>
-                    <input
-                      id="adminPassword"
-                      name="adminPassword"
-                      type="password"
-                      placeholder="Enter your current password"
-                      value={adminPassword}
-                      onChange={(event) => setAdminPassword(event.target.value)}
-                    />
-                    <button className="button portal-button blue" type="button" onClick={handleAdminListUsers} disabled={adminUsersLoading}>
-                      {adminUsersLoading ? "Loading users..." : "Load / Refresh Users"}
-                    </button>
-                  </article>
-
-                  <article className="mobile-card admin-card">
-                    <div className="audit-header">
-                      <div>
-                        <span className="audit-eyebrow">Supervisor review desk</span>
-                        <h4 className="admin-heading">Audit approvals</h4>
-                        <p className="audit-intro">Validate new accounts and password requests before access changes are applied.</p>
-                      </div>
-                      <span className="audit-total">{pendingEducators.length + pendingStudents.length} open</span>
-                    </div>
-                    <div className="audit-summary-grid">
-                      <button className={`audit-summary audit-summary--pink${auditFilter === "educators" ? " is-selected" : ""}`} type="button" onClick={() => setAuditFilter("educators")}>
-                        <strong>{pendingEducators.length}</strong><span>New educators</span>
-                      </button>
-                      <button className={`audit-summary audit-summary--orange${auditFilter === "students" ? " is-selected" : ""}`} type="button" onClick={() => setAuditFilter("students")}>
-                        <strong>{pendingStudents.length}</strong><span>New students</span>
-                      </button>
-                    </div>
-                    <div className="audit-filter-row" role="tablist" aria-label="Audit request filters">
-                      {[["all", "All requests"], ["educators", "Educators"], ["students", "Students"]].map(([value, label]) => (
-                        <button key={value} className={`audit-filter${auditFilter === value ? " active" : ""}`} type="button" onClick={() => setAuditFilter(value)}>{label}</button>
-                      ))}
-                    </div>
-                    <div className="audit-request-list">
-                      {auditFilter !== "passwords" && (auditFilter === "all" || auditFilter === "educators") ? pendingEducators.map((user) => (
-                        <div className="audit-request audit-request--educator" key={`educator-${user.id}`}>
-                          <div className="audit-request-icon">ED</div>
-                          <div className="audit-request-body"><strong>{user.full_name}</strong><span>Educator account · {user.phone}</span><small>Requested {new Date(user.created_at).toLocaleString()}</small></div>
-                          <div className="audit-request-actions"><button className="button portal-button green" type="button" onClick={() => handleRowApproveUser(user.phone)}>Approve</button><button className="button portal-button red" type="button" onClick={() => handleRowDenyUser(user.phone)}>Decline</button></div>
-                        </div>
-                      )) : null}
-                      {(auditFilter === "all" || auditFilter === "students") ? pendingStudents.map((user) => (
-                        <div className="audit-request audit-request--student" key={`student-${user.id}`}>
-                          <div className="audit-request-icon">ST</div>
-                          <div className="audit-request-body"><strong>{user.full_name}</strong><span>Student account · {user.phone}</span><small>Requested {new Date(user.created_at).toLocaleString()}</small></div>
-                          <div className="audit-request-actions"><button className="button portal-button green" type="button" onClick={() => handleRowApproveUser(user.phone)}>Approve</button><button className="button portal-button red" type="button" onClick={() => handleRowDenyUser(user.phone)}>Decline</button></div>
-                        </div>
-                      )) : null}
-                      {((auditFilter === "educators" && !pendingEducators.length) || (auditFilter === "students" && !pendingStudents.length) || (auditFilter === "all" && !pendingEducators.length && !pendingStudents.length)) ? <p className="audit-empty">Everything is reviewed. New account requests will appear here after the next refresh.</p> : null}
-                    </div>
-                    <button className="button portal-button blue audit-refresh" type="button" onClick={handleAdminListUsers} disabled={adminUsersLoading}>Refresh audit queue</button>
-                  </article>
-
-                  <article className="mobile-card admin-card">
-                    <h4 className="admin-heading">Schedule Junnu</h4>
-                    <p>{meetingMessage}</p>
-                    <button className="button portal-button blue" type="button" onClick={() => setPortalScreen("schedule")}>
-                      Open schedule page
-                    </button>
-                    {(classPack.sessions || []).filter((item) => item.meeting_id).length ? (
-                      <div>
-                        {classPack.sessions.filter((item) => item.meeting_id).map((item) => (
-                          <div className="admin-user-row" key={item.id}>
-                            <strong>{item.mode_label}: {item.subject}</strong>
-                            <p>{formatClassWhen(item.starts_at)}</p>
-                            <p>{sessionPeopleLabel(item)}</p>
-                            <SessionJoinControls session={item} onJoin={joinScheduledClass} role={currentUserRole} now={nowTick} />
-                          </div>
-                        ))}
-                      </div>
-                    ) : null}
-                  </article>
-
-                  <article className="mobile-card admin-card">
-                    <h4 className="admin-heading">Create New User</h4>
-                    <form className="mobile-form" onSubmit={handleAdminCreateUser}>
-                      <label htmlFor="adminCreateName">Full Name</label>
-                      <input id="adminCreateName" name="fullName" type="text" placeholder="Enter full name" required />
-                      <label htmlFor="adminCreatePhone">Phone</label>
-                      <input id="adminCreatePhone" name="phone" type="tel" placeholder="Enter phone number" required />
-                      <label htmlFor="adminCreatePassword">Password</label>
-                      <input id="adminCreatePassword" name="password" type="text" placeholder="Set temporary password" required />
-                      <label htmlFor="adminCreateRole">Role</label>
-                      <select id="adminCreateRole" name="role" defaultValue="student">
-                        <option value="student">student</option>
-                        <option value="teacher">educator</option>
-                        <option value="admin">admin</option>
-                        <option value="supervisor">supervisor</option>
-                      </select>
-                      <button className="button portal-button blue" type="submit">Create User</button>
-                    </form>
-                  </article>
-
-                  <article className="mobile-card admin-card">
-                    <h4 className="admin-heading">Approve User</h4>
-                    <form className="mobile-form" onSubmit={handleAdminApproveUser}>
-                      <label htmlFor="adminUnlockPhone">Phone</label>
-                      <input id="adminUnlockPhone" name="phone" type="tel" placeholder="Enter phone to approve" required />
-                      <button className="button portal-button green" type="submit">Approve</button>
-                    </form>
-                  </article>
-
-                  <article className="mobile-card admin-card">
-                    <h4 className="admin-heading">Reset User Password</h4>
-                    <form className="mobile-form" onSubmit={handleAdminResetPassword}>
-                      <label htmlFor="adminResetPhone">Phone</label>
-                      <input id="adminResetPhone" name="phone" type="tel" placeholder="Enter phone" required />
-                      <label htmlFor="adminResetPassword">New Password</label>
-                      <input id="adminResetPassword" name="newPassword" type="text" placeholder="Enter new password" required />
-                      <button className="button portal-button red" type="submit">Reset Password</button>
-                    </form>
-                  </article>
-
-                  <div className="bottom-nav">
-                    <button className="bottom-link active" type="button">Dashboard</button>
-                    <button className="bottom-link" type="button">Reports</button>
+                    </main>
                   </div>
                 </section>
               ) : null}
