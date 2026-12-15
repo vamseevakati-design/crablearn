@@ -594,6 +594,7 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
     const directRoom = /^Direct-/i.test(String(roomId || ""));
     connectionsRef.current = connections;
     let socket;
+    let pollInFlight = false;
 
     function updateTiles() {
       setRemoteTiles([...connections.entries()].map(([peerId, item]) => ({
@@ -888,11 +889,12 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
       openSocket();
       await syncPeers(joined.peers || []);
 
-      async function poll() {
-        if (cancelled) {
-          return;
-        }
-        try {
+    async function poll() {
+      if (cancelled || pollInFlight) {
+        return;
+      }
+      pollInFlight = true;
+      try {
           const snapshot = await post("/api/junnu/poll", {
             identifier,
             password,
@@ -926,10 +928,12 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
           if (!cancelled) {
             setStatus("Junnu lost the class connection. Rejoining…");
           }
+        } finally {
+          pollInFlight = false;
         }
       }
 
-      const timer = window.setInterval(poll, directRoom ? 500 : (wsReadyRef.current ? 2000 : 280));
+      const timer = window.setInterval(poll, directRoom ? 700 : (wsReadyRef.current ? 2000 : 280));
       await poll();
       return () => window.clearInterval(timer);
     }
