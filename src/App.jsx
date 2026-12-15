@@ -695,7 +695,9 @@ function App() {
   const [signInMenuOpen, setSignInMenuOpen] = useState(false);
   const [activeCategory, setActiveCategory] = useState(defaultCategory);
   const [portalScreen, setPortalScreen] = useState(() => getPublicScreenFromPath(window.location.pathname));
-  const [signInRole, setSignInRole] = useState("student");
+  const [signInRole, setSignInRole] = useState(() => (
+    isEducatorAuthPath(window.location.pathname) ? "teacher" : "student"
+  ));
   const [routeRole, setRouteRole] = useState(() => getRoleFromPathname(window.location.pathname));
   const [loginIdentifier, setLoginIdentifier] = useState("");
   const signInMenuRef = useRef(null);
@@ -864,6 +866,11 @@ function App() {
       const publicScreen = getPublicScreenFromPath(path);
       if (publicScreen !== "home") {
         setRouteRole(null);
+        if (publicScreen === "educator-login") {
+          setSignInRole("teacher");
+        } else if (publicScreen === "join-student") {
+          setSignInRole("student");
+        }
         setPortalScreen(publicScreen);
         return;
       }
@@ -2104,7 +2111,7 @@ function App() {
               <div className="promo-viewport">
                 <div className="promo-track" style={{ transform: `translateX(-${homeSlide * (100 / heroPages.length)}%)` }}>
                   {heroPages.map((page) => (
-                    <article className="promo-page promo-page--book" key={page.theme} aria-label={page.title}>
+                    <article className={`promo-page promo-page--${page.theme}`} key={page.theme} aria-label={page.title}>
                       <div className="promo-visual" aria-hidden="true">
                         <div className="promo-blob">
                           {page.chips.map((chip) => (
@@ -2601,8 +2608,7 @@ function App() {
                   </button>
                   <p className="edu-or">or</p>
                   <form className="edu-underline-form" onSubmit={handleLoginSubmit}>
-                    <label htmlFor="educatorAuthId">Username<span>*</span></label>
-                    <CountryPhoneField id="educatorAuthId" name="phone" label="Username or phone" value={loginIdentifier} onChange={(event) => setLoginIdentifier(event.target.value)} placeholder="Email, username, or mobile number" />
+                    <CountryPhoneField id="educatorAuthId" name="phone" label="Username or phone" value={loginIdentifier} onChange={(event) => setLoginIdentifier(event.target.value)} placeholder="Email, username, or phone" />
                     <label htmlFor="educatorAuthPassword">Password<span>*</span></label>
                     <div className="edu-password-row">
                       <input
@@ -2829,8 +2835,7 @@ function App() {
                   </button>
                   <p className="edu-or">or</p>
                   <form className="edu-underline-form" onSubmit={handleLoginSubmit}>
-                    <label htmlFor="studentAuthId">Username<span>*</span></label>
-                    <CountryPhoneField id="studentAuthId" name="phone" label="Username or phone" value={loginIdentifier} onChange={(event) => setLoginIdentifier(event.target.value)} placeholder="Email, username, or mobile number" />
+                    <CountryPhoneField id="studentAuthId" name="phone" label="Username or phone" value={loginIdentifier} onChange={(event) => setLoginIdentifier(event.target.value)} placeholder="Email, username, or phone" />
                     <label htmlFor="studentAuthPassword">Password<span>*</span></label>
                     <div className="edu-password-row">
                       <input
