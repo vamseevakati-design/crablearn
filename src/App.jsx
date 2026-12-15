@@ -4013,7 +4013,7 @@ function App() {
                               <div className="admin-panel-head">
                                 <div>
                                   <h4>People directory</h4>
-                                  <p>{adminFilteredPeople.length} matching record{adminFilteredPeople.length === 1 ? "" : "s"} from the combined roster.</p>
+                                  <p>{adminFilteredPeople.length} matching record{adminFilteredPeople.length === 1 ? "" : "s"} from login accounts and the Accounts roster.</p>
                                 </div>
                               </div>
                               <div className="admin-table-toolbar">
@@ -4070,9 +4070,6 @@ function App() {
                                           const initials = String(person.fullName || "?").trim().split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase() || "?";
                                           const mappingPreview = person.mappingNames.slice(0, 3).join(", ");
                                           const moreMappingCount = Math.max(0, person.mappingNames.length - 3);
-                                          const sourceLabel = person.rosterEntry
-                                            ? (person.loginUser ? "Roster + login" : "Accounts roster")
-                                            : "Login account";
                                           const supportsClasses = ["student", "teacher"].includes(person.role);
                                           return (
                                             <tr key={person.key}>
@@ -4082,7 +4079,6 @@ function App() {
                                                   <span className="admin-avatar" aria-hidden="true">{initials}</span>
                                                   <div>
                                                     <strong>{person.fullName}</strong>
-                                                    <small>{sourceLabel}</small>
                                                   </div>
                                                 </div>
                                               </td>
