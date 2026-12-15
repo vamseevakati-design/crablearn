@@ -646,6 +646,220 @@ function classCountForUser(user, classes) {
   }).length;
 }
 
+function normalizeDirectoryName(value) {
+  return String(value || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+function directoryNamesMatch(left, right) {
+  const leftName = normalizeDirectoryName(left);
+  const rightName = normalizeDirectoryName(right);
+  if (!leftName || !rightName) {
+    return false;
+  }
+  if (leftName === rightName) {
+    return true;
+  }
+  const leftTokens = leftName.split(" ");
+  const rightTokens = rightName.split(" ");
+  const shorter = leftTokens.length <= rightTokens.length ? leftTokens : rightTokens;
+  const longer = leftTokens.length <= rightTokens.length ? rightTokens : leftTokens;
+  if (!shorter.length || (shorter.length === 1 && shorter[0].length < 3)) {
+    return false;
+  }
+  return shorter.every((token, index) => longer[index] === token);
+}
+
+function uniqueDirectoryNames(values) {
+  return [...new Set((values || []).map((value) => String(value || "").trim()).filter(Boolean))];
+}
+
+function buildAdminPeopleRows({ users, roster, classes, assignments }) {
+  const accountUsers = Array.isArray(users) ? users : [];
+  const rosterStudents = Array.isArray(roster?.students) ? roster.students : [];
+  const rosterTeachers = Array.isArray(roster?.teachers) ? roster.teachers : [];
+  const rosterMappings = Array.isArray(roster?.mappings) ? roster.mappings : [];
+  const classList = Array.isArray(classes) ? classes : [];
+  const assignmentList = Array.isArray(assignments) ? assignments : [];
+
+  const authStudentTeachers = new Map();
+  const authTeacherStudents = new Map();
+  for (const assignment of assignmentList) {
+    const studentId = Number(assignment?.student_id);
+    const teacherId = Number(assignment?.teacher_id);
+    if (Number.isFinite(studentId) && assignment?.teacher?.full_name) {
+      if (!authStudentTeachers.has(studentId)) {
+        authStudentTeachers.set(studentId, new Set());
+      }
+      authStudentTeachers.get(studentId).add(assignment.teacher.full_name);
+    }
+    if (Number.isFinite(teacherId) && assignment?.student?.full_name) {
+      if (!authTeacherStudents.has(teacherId)) {
+        authTeacherStudents.set(teacherId, new Set());
+      }
+      authTeacherStudents.get(teacherId).add(assignment.student.full_name);
+    }
+  }
+
+  const rosterStudentTeachers = new Map();
+  const rosterTeacherStudents = new Map();
+  for (const mapping of rosterMappings) {
+    const studentKey = String(mapping?.student_id || normalizeDirectoryName(mapping?.student_name));
+    const teacherKey = String(mapping?.clt_id || normalizeDirectoryName(mapping?.teacher_name));
+    if (studentKey && mapping?.teacher_name) {
+      if (!rosterStudentTeachers.has(studentKey)) {
+        rosterStudentTeachers.set(studentKey, new Set());
+      }
+      rosterStudentTeachers.get(studentKey).add(mapping.teacher_name);
+    }
+    if (teacherKey && mapping?.student_name) {
+      if (!rosterTeacherStudents.has(teacherKey)) {
+        rosterTeacherStudents.set(teacherKey, new Set());
+      }
+      rosterTeacherStudents.get(teacherKey).add(mapping.student_name);
+    }
+  }
+
+  const usedRosterStudents = new Set();
+  const usedRosterTeachers = new Set();
+  const rows = [];
+
+  const displayName = (loginName, rosterName) => {
+    const names = [String(loginName || "").trim(), String(rosterName || "").trim()].filter(Boolean);
+    if (!names.length) {
+      return "Unnamed account";
+    }
+    return names.sort((left, right) => right.length - left.length)[0];
+  };
+
+  const findRosterMatch = (name, rosterEntries, usedSet) => {
+    const index = rosterEntries.findIndex((entry, entryIndex) => {
+      if (usedSet.has(entryIndex)) {
+        return false;
+      }
+      return directoryNamesMatch(name, entry?.student_name || entry?.teacher_name);
+    });
+    if (index < 0) {
+      return null;
+    }
+    usedSet.add(index);
+    return rosterEntries[index];
+  };
+
+  for (const user of accountUsers) {
+    const role = String(user?.role || "").trim().toLowerCase();
+    if (role === "student") {
+      const rosterEntry = findRosterMatch(user.full_name, rosterStudents, usedRosterStudents);
+      const rosterKey = rosterEntry ? String(rosterEntry.student_id || normalizeDirectoryName(rosterEntry.student_name)) : "";
+      rows.push({
+        key: `login-student-${user.id}`,
+        role: "student",
+        fullName: displayName(user.full_name, rosterEntry?.student_name),
+        status: String(user.status || "approved").toLowerCase(),
+        phone: user.phone || "",
+        email: user.email || "",
+        identifier: rosterEntry?.student_id || "",
+        loginUser: user,
+        rosterEntry,
+        scheduledClasses: classCountForUser(user, classList),
+        accountRecords: Number(rosterEntry?.records) || 0,
+        mappingNames: uniqueDirectoryNames([
+          ...(authStudentTeachers.get(Number(user.id)) || []),
+          ...(rosterKey ? (rosterStudentTeachers.get(rosterKey) || []) : [])
+        ])
+      });
+      continue;
+    }
+    if (role === "teacher") {
+      const rosterEntry = findRosterMatch(user.full_name, rosterTeachers, usedRosterTeachers);
+      const rosterKey = rosterEntry ? String(rosterEntry.clt_id || normalizeDirectoryName(rosterEntry.teacher_name)) : "";
+      rows.push({
+        key: `login-teacher-${user.id}`,
+        role: "teacher",
+        fullName: displayName(user.full_name, rosterEntry?.teacher_name),
+        status: String(user.status || "approved").toLowerCase(),
+        phone: user.phone || "",
+        email: user.email || "",
+        identifier: rosterEntry?.clt_id || "",
+        loginUser: user,
+        rosterEntry,
+        scheduledClasses: classCountForUser(user, classList),
+        accountRecords: Number(rosterEntry?.records) || 0,
+        mappingNames: uniqueDirectoryNames([
+          ...(authTeacherStudents.get(Number(user.id)) || []),
+          ...(rosterKey ? (rosterTeacherStudents.get(rosterKey) || []) : [])
+        ])
+      });
+      continue;
+    }
+    rows.push({
+      key: `staff-${role || "staff"}-${user.id || user.phone || user.full_name}`,
+      role: role || "staff",
+      fullName: String(user.full_name || user.phone || "Staff account"),
+      status: String(user.status || "approved").toLowerCase(),
+      phone: user.phone || "",
+      email: user.email || "",
+      identifier: "",
+      loginUser: user,
+      rosterEntry: null,
+      scheduledClasses: 0,
+      accountRecords: 0,
+      mappingNames: []
+    });
+  }
+
+  rosterStudents.forEach((entry, index) => {
+    if (usedRosterStudents.has(index)) {
+      return;
+    }
+    const rosterKey = String(entry?.student_id || normalizeDirectoryName(entry?.student_name));
+    rows.push({
+      key: `roster-student-${rosterKey}-${index}`,
+      role: "student",
+      fullName: String(entry?.student_name || "Unnamed roster student"),
+      status: "roster",
+      phone: "",
+      email: "",
+      identifier: entry?.student_id || "",
+      loginUser: null,
+      rosterEntry: entry,
+      scheduledClasses: 0,
+      accountRecords: Number(entry?.records) || 0,
+      mappingNames: uniqueDirectoryNames([...(rosterStudentTeachers.get(rosterKey) || [])])
+    });
+  });
+
+  rosterTeachers.forEach((entry, index) => {
+    if (usedRosterTeachers.has(index)) {
+      return;
+    }
+    const rosterKey = String(entry?.clt_id || normalizeDirectoryName(entry?.teacher_name));
+    rows.push({
+      key: `roster-teacher-${rosterKey}-${index}`,
+      role: "teacher",
+      fullName: String(entry?.teacher_name || "Unnamed roster educator"),
+      status: "roster",
+      phone: "",
+      email: "",
+      identifier: entry?.clt_id || "",
+      loginUser: null,
+      rosterEntry: entry,
+      scheduledClasses: 0,
+      accountRecords: Number(entry?.records) || 0,
+      mappingNames: uniqueDirectoryNames([...(rosterTeacherStudents.get(rosterKey) || [])])
+    });
+  });
+
+  const roleOrder = { student: 0, teacher: 1 };
+  return rows.sort((left, right) => {
+    const leftOrder = roleOrder[left.role] ?? 2;
+    const rightOrder = roleOrder[right.role] ?? 2;
+    if (leftOrder !== rightOrder) {
+      return leftOrder - rightOrder;
+    }
+    return String(left.fullName || "").localeCompare(String(right.fullName || ""));
+  });
+}
+
 const MEET_PRODUCT = "Junnu";
 
 function SessionJoinControls({ session, onJoin, joinLabel = "Join", role = "", now = Date.now() }) {
@@ -781,6 +995,7 @@ function App() {
   const [adminUsersLoading, setAdminUsersLoading] = useState(false);
   const [adminUsers, setAdminUsers] = useState([]);
   const [adminClasses, setAdminClasses] = useState([]);
+  const [adminRoster, setAdminRoster] = useState({ students: [], teachers: [], mappings: [] });
   const [adminPeopleFilter, setAdminPeopleFilter] = useState("all");
   const [adminPeopleSearch, setAdminPeopleSearch] = useState("");
   const [adminClassFilter, setAdminClassFilter] = useState("all");
@@ -847,35 +1062,39 @@ function App() {
       }));
   }, [currentUser, mappedRoster]);
   const instantCounterpartLabel = currentUserRole === "student" ? "educator" : "student";
-  const adminStudents = adminUsers.filter((user) => String(user.role || "").toLowerCase() === "student");
-  const adminEducators = adminUsers.filter((user) => String(user.role || "").toLowerCase() === "teacher");
-  const adminApprovedStudents = adminStudents.filter((user) => String(user.status || "").toLowerCase() === "approved");
-  const adminApprovedEducators = adminEducators.filter((user) => String(user.status || "").toLowerCase() === "approved");
+  const adminPeopleRows = useMemo(() => buildAdminPeopleRows({
+    users: adminUsers,
+    roster: adminRoster,
+    classes: adminClasses,
+    assignments: mappedRoster
+  }), [adminUsers, adminRoster, adminClasses, mappedRoster]);
+  const adminStudentRows = adminPeopleRows.filter((person) => person.role === "student");
+  const adminEducatorRows = adminPeopleRows.filter((person) => person.role === "teacher");
+  const adminStaffRows = adminPeopleRows.filter((person) => !["student", "teacher"].includes(person.role));
+  const adminLoginOnlyStudentCount = adminStudentRows.filter((person) => !person.rosterEntry).length;
+  const adminLoginOnlyEducatorCount = adminEducatorRows.filter((person) => !person.rosterEntry).length;
   const adminPendingTotal = pendingStudents.length + pendingEducators.length;
   const adminPeopleQuery = adminPeopleSearch.trim().toLowerCase();
-  const adminFilteredPeople = adminUsers
-    .filter((user) => {
-      const role = String(user.role || "").toLowerCase();
-      const status = String(user.status || "").toLowerCase();
-      if (adminPeopleFilter === "students" && role !== "student") {
+  const adminFilteredPeople = adminPeopleRows
+    .filter((person) => {
+      if (adminPeopleFilter === "students" && person.role !== "student") {
         return false;
       }
-      if (adminPeopleFilter === "educators" && role !== "teacher") {
+      if (adminPeopleFilter === "educators" && person.role !== "teacher") {
         return false;
       }
-      if (adminPeopleFilter === "pending" && status !== "pending") {
+      if (adminPeopleFilter === "pending" && person.status !== "pending") {
         return false;
       }
-      if (adminPeopleFilter === "staff" && ["student", "teacher"].includes(role)) {
+      if (adminPeopleFilter === "staff" && ["student", "teacher"].includes(person.role)) {
         return false;
       }
       if (!adminPeopleQuery) {
         return true;
       }
-      return [user.full_name, user.phone, user.email, role, status]
+      return [person.fullName, person.phone, person.email, person.role, person.status, person.identifier, ...(person.mappingNames || [])]
         .some((value) => String(value || "").toLowerCase().includes(adminPeopleQuery));
-    })
-    .sort((a, b) => String(a.full_name || "").localeCompare(String(b.full_name || "")));
+    });
   const adminUpcomingClasses = adminClasses.filter((session) => (
     !["cancelled", "ended", "expired"].includes(classJoinState(session, nowTick, currentUserRole).key)
   ));
@@ -1543,6 +1762,13 @@ function App() {
       }
       if (Array.isArray(result.classes)) {
         setAdminClasses(result.classes);
+      }
+      if (result.accountsRoster) {
+        setAdminRoster({
+          students: Array.isArray(result.accountsRoster.students) ? result.accountsRoster.students : [],
+          teachers: Array.isArray(result.accountsRoster.teachers) ? result.accountsRoster.teachers : [],
+          mappings: Array.isArray(result.accountsRoster.mappings) ? result.accountsRoster.mappings : []
+        });
       }
       setPasswordChangeRequests(Array.isArray(result.passwordChangeRequests) ? result.passwordChangeRequests : []);
       if (result.approvalContacts?.admin || result.approvalContacts?.supervisor) {
@@ -3645,15 +3871,15 @@ function App() {
                     <div className="admin-overview-stats">
                       <div className="admin-stat-card admin-stat-card--students">
                         <span className="admin-stat-icon">ST</span>
-                        <strong>{adminStudents.length}</strong>
+                        <strong>{adminStudentRows.length}</strong>
                         <span>Students</span>
-                        <small>{adminApprovedStudents.length} approved · {pendingStudents.length} pending</small>
+                        <small>{adminRoster.students.length} roster + {adminLoginOnlyStudentCount} login-only</small>
                       </div>
                       <div className="admin-stat-card admin-stat-card--educators">
                         <span className="admin-stat-icon">ED</span>
-                        <strong>{adminEducators.length}</strong>
+                        <strong>{adminEducatorRows.length}</strong>
                         <span>Educators</span>
-                        <small>{adminApprovedEducators.length} approved · {pendingEducators.length} pending</small>
+                        <small>{adminRoster.teachers.length} roster + {adminLoginOnlyEducatorCount} login-only</small>
                       </div>
                       <div className="admin-stat-card admin-stat-card--classes">
                         <span className="admin-stat-icon">CL</span>
@@ -3663,9 +3889,9 @@ function App() {
                       </div>
                       <div className="admin-stat-card admin-stat-card--mappings">
                         <span className="admin-stat-icon">MP</span>
-                        <strong>{mappedRoster.length}</strong>
+                        <strong>{mappedRoster.length + adminRoster.mappings.length}</strong>
                         <span>Mappings</span>
-                        <small>Student ↔ educator links</small>
+                        <small>{mappedRoster.length} live-class + {adminRoster.mappings.length} accounts roster</small>
                       </div>
                     </div>
                     {adminActionMessage && adminActionMessage !== "Admin actions require password verification." ? (
@@ -3687,16 +3913,16 @@ function App() {
                         type="search"
                         value={adminPeopleSearch}
                         onChange={(event) => setAdminPeopleSearch(event.target.value)}
-                        placeholder="Search name, phone, email, or role..."
+                        placeholder="Search name, phone, email, account ID, or role..."
                         aria-label="Search students and educators"
                       />
                       <div className="admin-filter-pills" role="tablist" aria-label="People filters">
                         {[
                           ["all", "All"],
-                          ["students", `Students (${adminStudents.length})`],
-                          ["educators", `Educators (${adminEducators.length})`],
+                          ["students", `Students (${adminStudentRows.length})`],
+                          ["educators", `Educators (${adminEducatorRows.length})`],
                           ["pending", `Pending (${adminPendingTotal})`],
-                          ["staff", "Staff"]
+                          ["staff", `Staff (${adminStaffRows.length})`]
                         ].map(([value, label]) => (
                           <button
                             key={value}
@@ -3710,37 +3936,40 @@ function App() {
                         ))}
                       </div>
                     </div>
-                    {adminUsersLoading && !adminUsers.length ? (
+                    {adminUsersLoading && !adminPeopleRows.length ? (
                       <p className="admin-empty-state">Loading accounts...</p>
                     ) : adminFilteredPeople.length ? (
                       <div className="admin-people-list">
-                        {adminFilteredPeople.map((user, index) => {
-                          const role = String(user.role || "").toLowerCase();
-                          const status = String(user.status || "pending").toLowerCase();
-                          const classes = classCountForUser(user, adminClasses);
-                          const userKey = `${role}-${user.id}-${user.phone || user.email || index}`;
-                          const mappingPeople = role === "student"
-                            ? studentMappings.get(Number(user.id))
-                            : role === "teacher"
-                              ? teacherMappings.get(Number(user.id))
-                              : null;
-                          const mappingNames = (mappingPeople || []).map((person) => person.full_name).filter(Boolean).join(", ");
-                          const initials = String(user.full_name || user.phone || "?").trim().split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase() || "?";
+                        {adminFilteredPeople.map((person) => {
+                          const role = person.role;
+                          const status = person.status;
+                          const mappingPreview = person.mappingNames.slice(0, 4).join(", ");
+                          const moreMappingCount = Math.max(0, person.mappingNames.length - 4);
+                          const activity = [
+                            person.scheduledClasses ? `${person.scheduledClasses} scheduled class${person.scheduledClasses === 1 ? "" : "es"}` : "",
+                            person.accountRecords ? `${person.accountRecords} Accounts record${person.accountRecords === 1 ? "" : "s"}` : ""
+                          ].filter(Boolean).join(" · ");
+                          const initials = String(person.fullName || "?").trim().split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase() || "?";
                           return (
-                            <div className={`admin-person-row admin-person-row--${role}`} key={userKey}>
+                            <div className={`admin-person-row admin-person-row--${role}`} key={person.key}>
                               <span className="admin-person-avatar" aria-hidden="true">{initials}</span>
                               <div className="admin-person-main">
                                 <div className="admin-person-heading">
-                                  <strong>{user.full_name}</strong>
+                                  <strong>{person.fullName}</strong>
                                   <span className={`admin-role-chip admin-role-chip--${role}`}>{formatPortalRoleLabel(role)}</span>
-                                  <span className={`admin-status-chip admin-status-chip--${status}`}>{status}</span>
+                                  {status !== "roster" ? (
+                                    <span className={`admin-status-chip admin-status-chip--${status}`}>{status}</span>
+                                  ) : null}
+                                  {person.rosterEntry ? (
+                                    <span className="admin-status-chip admin-status-chip--roster">Accounts roster</span>
+                                  ) : null}
                                 </div>
                                 <p className="admin-person-contact">
-                                  {[user.phone, user.email].filter(Boolean).join(" · ") || "No contact details"}
+                                  {[person.identifier, person.phone, person.email].filter(Boolean).join(" · ") || "No contact details"}
                                 </p>
                                 <p className="admin-person-meta">
                                   {["student", "teacher"].includes(role)
-                                    ? `${classes} class${classes === 1 ? "" : "es"} · ${role === "student" ? "Educator" : "Students"}: ${mappingNames || (role === "student" ? "Not mapped" : "No students mapped")}`
+                                    ? `${activity || "No classes yet"} · ${role === "student" ? "Educator" : "Students"}: ${mappingPreview || (role === "student" ? "Not mapped" : "No students mapped")}${moreMappingCount ? ` +${moreMappingCount} more` : ""}`
                                     : "Staff access"}
                                 </p>
                               </div>
@@ -3750,7 +3979,7 @@ function App() {
                       </div>
                     ) : (
                       <p className="admin-empty-state">
-                        {adminUsers.length ? "No accounts match this filter." : "No accounts loaded yet. Use Load / Refresh Users below."}
+                        {adminPeopleRows.length ? "No accounts match this filter." : "No accounts loaded yet. Use Load / Refresh Users below."}
                       </p>
                     )}
                   </article>
@@ -3822,46 +4051,86 @@ function App() {
                       <div>
                         <span className="admin-section-kicker">Assignments</span>
                         <h4 className="admin-heading">Student ↔ educator mapping</h4>
-                        <p>Every student-to-educator pairing, with the classes currently between them.</p>
+                        <p>Live-class assignments and Accounts roster pairings in one place.</p>
                       </div>
-                      <span className="admin-pill">{mappedRoster.length} mapping{mappedRoster.length === 1 ? "" : "s"}</span>
+                      <span className="admin-pill">{mappedRoster.length + adminRoster.mappings.length} pairing{mappedRoster.length + adminRoster.mappings.length === 1 ? "" : "s"}</span>
                     </div>
-                    {mappedRoster.length ? (
-                      <div className="admin-mapping-list">
-                        {mappedRoster.map((item) => {
-                          const studentIds = [item.student_id].map(Number);
-                          const teacherIds = [item.teacher_id].map(Number);
-                          const pairClasses = adminClasses.filter((session) => {
-                            const sessionStudents = [session.student_id, ...(session.student_ids || [])].map(Number).filter(Number.isFinite);
-                            const sessionTeachers = [session.teacher_id, session.host_id, ...(session.teacher_ids || [])].map(Number).filter(Number.isFinite);
-                            return studentIds.some((id) => sessionStudents.includes(id)) && teacherIds.some((id) => sessionTeachers.includes(id));
-                          }).length;
-                          return (
-                            <div className="admin-mapping-row" key={`admin-mapping-${item.id}`}>
+                    <div className="admin-mapping-group">
+                      <div className="admin-mapping-subhead">
+                        <h5>Live-class mappings</h5>
+                        <span className="admin-mini-pill">{mappedRoster.length}</span>
+                      </div>
+                      {mappedRoster.length ? (
+                        <div className="admin-mapping-list">
+                          {mappedRoster.map((item) => {
+                            const studentIds = [item.student_id].map(Number);
+                            const teacherIds = [item.teacher_id].map(Number);
+                            const pairClasses = adminClasses.filter((session) => {
+                              const sessionStudents = [session.student_id, ...(session.student_ids || [])].map(Number).filter(Number.isFinite);
+                              const sessionTeachers = [session.teacher_id, session.host_id, ...(session.teacher_ids || [])].map(Number).filter(Number.isFinite);
+                              return studentIds.some((id) => sessionStudents.includes(id)) && teacherIds.some((id) => sessionTeachers.includes(id));
+                            }).length;
+                            return (
+                              <div className="admin-mapping-row" key={`admin-mapping-${item.id}`}>
+                                <div className="admin-mapping-person">
+                                  <span className="admin-mapping-role">Student</span>
+                                  <strong>{item.student?.full_name || "Unknown student"}</strong>
+                                  <small>{item.student?.phone || "No phone"}</small>
+                                </div>
+                                <span className="admin-mapping-arrow" aria-hidden="true">↔</span>
+                                <div className="admin-mapping-person">
+                                  <span className="admin-mapping-role">Educator</span>
+                                  <strong>{item.teacher?.full_name || "Unknown educator"}</strong>
+                                  <small>{item.teacher?.phone || "No phone"}</small>
+                                </div>
+                                <div className="admin-mapping-actions">
+                                  <span>{pairClasses} class{pairClasses === 1 ? "" : "es"}</span>
+                                  <button className="button portal-button red admin-mapping-remove" type="button" onClick={() => handleRemoveAssignment(item.id)}>
+                                    Remove
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <p className="admin-empty-state">No live-class mappings yet.</p>
+                      )}
+                    </div>
+                    <div className="admin-mapping-group">
+                      <div className="admin-mapping-subhead">
+                        <h5>Accounts roster mappings</h5>
+                        <span className="admin-mini-pill">{adminRoster.mappings.length}</span>
+                      </div>
+                      {adminRoster.mappings.length ? (
+                        <div className="admin-mapping-list admin-mapping-list--scroll">
+                          {adminRoster.mappings.map((mapping, index) => (
+                            <div
+                              className="admin-mapping-row admin-mapping-row--roster"
+                              key={`accounts-mapping-${mapping.student_id || mapping.student_name}-${mapping.clt_id || mapping.teacher_name}-${index}`}
+                            >
                               <div className="admin-mapping-person">
                                 <span className="admin-mapping-role">Student</span>
-                                <strong>{item.student?.full_name || "Unknown student"}</strong>
-                                <small>{item.student?.phone || "No phone"}</small>
+                                <strong>{mapping.student_name || "Unknown student"}</strong>
+                                <small>{mapping.student_id || "No student ID"}</small>
                               </div>
                               <span className="admin-mapping-arrow" aria-hidden="true">↔</span>
                               <div className="admin-mapping-person">
                                 <span className="admin-mapping-role">Educator</span>
-                                <strong>{item.teacher?.full_name || "Unknown educator"}</strong>
-                                <small>{item.teacher?.phone || "No phone"}</small>
+                                <strong>{mapping.teacher_name || "Unknown educator"}</strong>
+                                <small>{mapping.clt_id || "No CLT ID"}</small>
                               </div>
                               <div className="admin-mapping-actions">
-                                <span>{pairClasses} class{pairClasses === 1 ? "" : "es"}</span>
-                                <button className="button portal-button red admin-mapping-remove" type="button" onClick={() => handleRemoveAssignment(item.id)}>
-                                  Remove
-                                </button>
+                                <span>{Number(mapping.records) || 0} account record{Number(mapping.records) === 1 ? "" : "s"}</span>
                               </div>
                             </div>
-                          );
-                        })}
-                      </div>
-                    ) : (
-                      <p className="admin-empty-state">No student-educator mappings yet.</p>
-                    )}
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="admin-empty-state">No Accounts roster mappings yet.</p>
+                      )}
+                      <p className="admin-mapping-note">Read-only pairings imported in the Accounts workbook. Use live-class mappings above for scheduling access.</p>
+                    </div>
                     <form className="mobile-form admin-mapping-form" onSubmit={handleMapAssignment}>
                       <label htmlFor="mapStudentId">Student</label>
                       <select id="mapStudentId" value={mapStudentId} onChange={(event) => setMapStudentId(event.target.value)} required>

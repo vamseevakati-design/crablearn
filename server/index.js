@@ -75,6 +75,7 @@ import {
   getReportProfitShare,
   getReportStudentLedger,
   getReportTeacherPayout,
+  getRosterDirectory,
   getRosterStudents,
   getRosterSubjects,
   getRosterTeachers,
@@ -684,6 +685,12 @@ app.post("/api/admin/users/list", async (req, res) => {
   } catch (error) {
     console.error("Registered account list error:", error.message);
   }
+  let accountsRoster = { students: [], teachers: [], mappings: [] };
+  try {
+    accountsRoster = await getRosterDirectory();
+  } catch (error) {
+    console.error("Accounts roster lookup error:", error.message);
+  }
   const users = [...listStudents(), ...registeredAccounts]
     .filter((user, index, list) => list.findIndex((item) => String(item.email || item.phone || item.id) === String(user.email || user.phone || user.id)) === index)
     .map((student) => sanitizeStudent(student));
@@ -693,6 +700,7 @@ app.post("/api/admin/users/list", async (req, res) => {
     users,
     assignments: listAssignments(),
     classes: listAllClasses(),
+    accountsRoster,
     approvalContacts: getApprovalContacts(),
     notifications: listApprovalNotifications(),
     passwordChangeRequests: listPasswordChangeRequests()

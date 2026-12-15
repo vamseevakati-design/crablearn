@@ -2555,6 +2555,8 @@ img {
 .admin-status-chip--ended,
 .admin-status-chip--expired { background: #e5e7eb; color: #4b5563; }
 
+.admin-status-chip--roster { background: #e0f2fe; color: #075985; }
+
 .admin-person-contact,
 .admin-person-meta {
   margin: 0.3rem 0 0;
@@ -2716,6 +2718,58 @@ img {
   margin-top: 1rem;
   padding-top: 1rem;
   border-top: 1px dashed #dbe5e1;
+}
+
+.admin-mapping-group {
+  margin-top: 1rem;
+}
+
+.admin-mapping-group .admin-mapping-list {
+  margin-top: 0;
+}
+
+.admin-mapping-subhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.admin-mapping-subhead h5 {
+  margin: 0;
+  color: #162421;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.admin-mini-pill {
+  flex: 0 0 auto;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: #f1f5f4;
+  color: #465450;
+  font-size: 0.65rem;
+  font-weight: 700;
+}
+
+.admin-mapping-list--scroll {
+  max-height: 24rem;
+  overflow-y: auto;
+  padding-right: 0.2rem;
+  scrollbar-gutter: stable;
+}
+
+.admin-mapping-row--roster {
+  background: #ffffff;
+}
+
+.admin-mapping-note {
+  margin: 0.55rem 0 0;
+  color: #7a8783;
+  font-size: 0.7rem;
+  line-height: 1.45;
 }
 
 .admin-mapping-message {

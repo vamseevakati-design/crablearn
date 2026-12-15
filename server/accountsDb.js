@@ -654,6 +654,54 @@ export async function getRosterTeachers() {
   return result.rows;
 }
 
+export async function getRosterDirectory() {
+  await ensureAccountsSchema();
+  const [students, teachers, mappings] = await Promise.all([
+    getPool().query(`
+      SELECT student_id, student_name, records, months
+      FROM (
+        SELECT student_id, student_name,
+               COUNT(*)::int AS records,
+               COUNT(DISTINCT month_key)::int AS months,
+               ROW_NUMBER() OVER (PARTITION BY student_id ORDER BY student_name) AS rn
+        FROM account_entries
+        WHERE student_id IS NOT NULL AND COALESCE(student_name, '') <> ''
+        GROUP BY student_id, student_name
+      ) roster
+      WHERE rn = 1
+      ORDER BY student_name ASC
+    `),
+    getPool().query(`
+      SELECT clt_id, teacher_name, records, months
+      FROM (
+        SELECT clt_id, teacher_name,
+               COUNT(*)::int AS records,
+               COUNT(DISTINCT month_key)::int AS months,
+               ROW_NUMBER() OVER (PARTITION BY clt_id ORDER BY teacher_name) AS rn
+        FROM account_entries
+        WHERE clt_id IS NOT NULL AND COALESCE(teacher_name, '') <> ''
+        GROUP BY clt_id, teacher_name
+      ) roster
+      WHERE rn = 1
+      ORDER BY teacher_name ASC
+    `),
+    getPool().query(`
+      SELECT COALESCE(student_id, '') AS student_id, student_name,
+             COALESCE(clt_id, '') AS clt_id, teacher_name,
+             COUNT(*)::int AS records
+      FROM account_entries
+      WHERE COALESCE(student_name, '') <> '' AND COALESCE(teacher_name, '') <> ''
+      GROUP BY student_id, student_name, clt_id, teacher_name
+      ORDER BY student_name ASC, teacher_name ASC
+    `)
+  ]);
+  return {
+    students: students.rows,
+    teachers: teachers.rows,
+    mappings: mappings.rows
+  };
+}
+
 export async function getRosterSubjects() {
   await ensureAccountsSchema();
   // Filter out rows that are currency totals or clearly not subject/sub-type names.
