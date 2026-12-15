@@ -25,6 +25,20 @@ function normalizeConnectionString(value) {
   }
 }
 
+// Postgres is optional. When none of the standard connection variables are
+// present (for example on Vercel without DATABASE_URL), callers fall back to
+// the bundled JSON account store instead of failing every API request.
+export function isAuthDbConfigured() {
+  const env = process.env;
+  return Boolean(
+    String(env.DATABASE_URL || env.POSTGRES_URL || "").trim() ||
+    String(env.PGHOST || env.POSTGRES_HOST || "").trim() ||
+    String(env.PGUSER || env.POSTGRES_USER || "").trim() ||
+    String(env.PGPASSWORD || env.POSTGRES_PASSWORD || "").trim() ||
+    String(env.PGDATABASE || env.POSTGRES_DATABASE || "").trim()
+  );
+}
+
 function getPool() {
   if (pool) return pool;
   const connectionString = normalizeConnectionString(process.env.DATABASE_URL || process.env.POSTGRES_URL);
@@ -73,6 +87,9 @@ function mapAccount(row, role) {
 }
 
 export async function ensureAuthSchema() {
+  if (!isAuthDbConfigured()) {
+    return false;
+  }
   const db = getPool();
   await db.query(`
     CREATE TABLE IF NOT EXISTS students (
@@ -128,9 +145,15 @@ export async function ensureAuthSchema() {
       ADD COLUMN IF NOT EXISTS address_line2 TEXT,
       ADD COLUMN IF NOT EXISTS postal_code TEXT;
   `);
+  return true;
 }
 
 export async function registerAccount({ role, firstName, lastName, fullName, email, phone, password, dateOfBirth, gender, addressLine1, addressLine2, country, postalCode, qualification, specialization }) {
+  if (!isAuthDbConfigured()) {
+    const error = new Error("AUTH_DB_NOT_CONFIGURED");
+    error.code = "AUTH_DB_NOT_CONFIGURED";
+    throw error;
+  }
   const normalizedRole = role === "teacher" ? "teacher" : "student";
   const table = normalizedRole === "teacher" ? "educators" : "students";
   const passwordHash = await bcrypt.hash(String(password), 12);
@@ -146,6 +169,9 @@ export async function registerAccount({ role, firstName, lastName, fullName, ema
 }
 
 export async function authenticateAccount(identifier, password, role) {
+  if (!isAuthDbConfigured()) {
+    return null;
+  }
   const normalizedRole = role === "teacher" ? "teacher" : "student";
   const table = normalizedRole === "teacher" ? "educators" : "students";
   const value = String(identifier || "").trim().toLowerCase();
@@ -167,6 +193,9 @@ export async function authenticateAccount(identifier, password, role) {
 }
 
 export async function listRegisteredAccounts() {
+  if (!isAuthDbConfigured()) {
+    return [];
+  }
   const result = await getPool().query(`
     SELECT student_id AS id, full_name, first_name, last_name, phone, email, status, created_at, updated_at, 'student' AS role
     FROM students
@@ -179,6 +208,9 @@ export async function listRegisteredAccounts() {
 }
 
 export async function updateRegisteredAccountStatus(identifier, status, reviewedBy) {
+  if (!isAuthDbConfigured()) {
+    return null;
+  }
   const normalizedIdentifier = String(identifier || "").trim().toLowerCase();
   const normalizedStatus = String(status || "").trim().toLowerCase();
   if (!normalizedIdentifier || !["approved", "denied"].includes(normalizedStatus)) {

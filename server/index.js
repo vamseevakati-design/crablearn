@@ -15,7 +15,7 @@ import {
   junnuSignal
 } from "./junnu.js";
 import { attachJunnuWs } from "./junnuWs.js";
-import { authenticateAccount, closeAuthDb, ensureAuthSchema, listRegisteredAccounts, registerAccount, updateRegisteredAccountStatus } from "./authDb.js";
+import { authenticateAccount, closeAuthDb, ensureAuthSchema, isAuthDbConfigured, listRegisteredAccounts, registerAccount, updateRegisteredAccountStatus } from "./authDb.js";
 import {
   authenticateStudent,
   changeStudentPassword,
@@ -225,9 +225,17 @@ async function requireJunnuActor(req, res) {
     return null;
   }
   const requestedRole = String(req.body?.role || "").trim().toLowerCase();
-  const actor = ["student", "teacher"].includes(requestedRole)
-    ? await authenticateAccount(loginId, String(password), requestedRole).catch(() => null)
-    : authenticateStudent(loginId, String(password));
+  let actor = null;
+  if (["student", "teacher"].includes(requestedRole) && isAuthDbConfigured()) {
+    try {
+      actor = await authenticateAccount(loginId, String(password), requestedRole);
+    } catch (error) {
+      console.error("PostgreSQL authentication failed, falling back to local account store:", error.message);
+      actor = authenticateStudent(loginId, String(password));
+    }
+  } else {
+    actor = authenticateStudent(loginId, String(password));
+  }
   if (!actor) {
     res.status(401).json({ ok: false, message: "Invalid login credentials." });
     return null;
@@ -395,17 +403,31 @@ app.post("/api/auth/login", async (req, res) => {
   }
 
   try {
-    if (["student", "teacher"].includes(String(role || "").trim().toLowerCase())) {
-      return authenticateAccount(loginId, String(password), String(role).trim().toLowerCase())
-        .then((account) => {
-          if (!account) return res.status(401).json({ ok: false, message: "Invalid login credentials." });
-          if (account.status !== "approved") return res.status(403).json({ ok: false, message: "Your account is awaiting approval from admin or supervisor." });
-          return res.json({ ok: true, message: `Welcome back, ${account.full_name}.`, student: sanitizeStudent(account), assignments: getAssignmentsForUser(account), classes: getClassesForUser(account) });
-        })
-        .catch((error) => {
-          console.error("PostgreSQL login error:", error);
-          return res.status(503).json({ ok: false, message: "PostgreSQL authentication is unavailable." });
+    const requestedRole = String(role || "").trim().toLowerCase();
+    if (["student", "teacher"].includes(requestedRole) && isAuthDbConfigured()) {
+      let account = null;
+      let authDbFailed = false;
+      try {
+        account = await authenticateAccount(loginId, String(password), requestedRole);
+      } catch (error) {
+        authDbFailed = true;
+        console.error("PostgreSQL login error, falling back to local account store:", error);
+      }
+      if (account) {
+        if (account.status !== "approved") {
+          return res.status(403).json({ ok: false, message: "Your account is awaiting approval from admin or supervisor." });
+        }
+        return res.json({
+          ok: true,
+          message: `Welcome back, ${account.full_name}.`,
+          student: sanitizeStudent(account),
+          assignments: getAssignmentsForUser(account),
+          classes: getClassesForUser(account)
         });
+      }
+      if (!authDbFailed) {
+        return res.status(401).json({ ok: false, message: "Invalid login credentials." });
+      }
     }
     console.log("Login attempt with identifier:", loginId);
     const student = authenticateStudent(loginId, String(password));
@@ -472,30 +494,39 @@ app.post("/api/auth/register", async (req, res) => {
 
   try {
     const allowedRole = ["student", "teacher", "engineer"].includes(normalizedRole) ? normalizedRole : "student";
+    let created = null;
     if (["student", "teacher"].includes(allowedRole)) {
-      const created = await registerAccount({ fullName: normalizedFullName, firstName, lastName, email, phone, password, dateOfBirth, gender, addressLine1, addressLine2, country, postalCode, qualification, specialization, role: allowedRole });
-      await triggerOnboardingWorkflow({ student: created });
-      const { contacts } = queueApprovalNotification(created);
-      return res.status(201).json({ ok: true, message: `Account request created for ${created.full_name}. Approval notices sent to admin ${contacts.admin.phone} / ${contacts.admin.email} and supervisor ${contacts.supervisor.phone} / ${contacts.supervisor.email}.`, student: sanitizeStudent(created) });
+      if (isAuthDbConfigured()) {
+        try {
+          created = await registerAccount({ fullName: normalizedFullName, firstName, lastName, email, phone, password, dateOfBirth, gender, addressLine1, addressLine2, country, postalCode, qualification, specialization, role: allowedRole });
+        } catch (error) {
+          if (error?.code === "23505") {
+            throw error;
+          }
+          console.error("PostgreSQL registration failed, falling back to local account store:", error.message);
+        }
+      }
     }
-    const created = createStudent({
-      fullName: normalizedFullName,
-      firstName,
-      lastName,
-      email,
-      phone,
-      dateOfBirth,
-      gender,
-      addressLine1,
-      addressLine2,
-      country,
-      postalCode,
-      qualification,
-      specialization,
-      password: String(password),
-      role: allowedRole,
-      status: "pending"
-    });
+    if (!created) {
+      created = createStudent({
+        fullName: normalizedFullName,
+        firstName,
+        lastName,
+        email,
+        phone,
+        dateOfBirth,
+        gender,
+        addressLine1,
+        addressLine2,
+        country,
+        postalCode,
+        qualification,
+        specialization,
+        password: String(password),
+        role: allowedRole,
+        status: "pending"
+      });
+    }
     await triggerOnboardingWorkflow({ student: created });
     const { contacts } = queueApprovalNotification(created);
 
@@ -505,7 +536,7 @@ app.post("/api/auth/register", async (req, res) => {
       student: sanitizeStudent(created)
     });
   } catch (error) {
-    if (String(error.message).includes("UNIQUE constraint failed")) {
+    if (String(error.message).includes("UNIQUE constraint failed") || error?.code === "23505") {
       return res.status(409).json({ ok: false, message: "A user with this phone already exists." });
     }
     if (String(error.message) === "MISSING_REQUIRED_FIELDS") {
@@ -1450,7 +1481,11 @@ function start() {
   (async () => {
     try {
       await ensureSchema();
-      await ensureAuthSchema();
+      try {
+        await ensureAuthSchema();
+      } catch (authError) {
+        console.warn("Auth database initialization skipped:", authError.message);
+      }
       try {
         await ensureAccountsSchema();
       } catch (accountsError) {
@@ -1485,7 +1520,11 @@ export async function ensureReady() {
   if (!readyPromise) {
     readyPromise = (async () => {
       await ensureSchema();
-      await ensureAuthSchema();
+      try {
+        await ensureAuthSchema();
+      } catch (authError) {
+        console.warn("Auth database initialization skipped:", authError.message);
+      }
       try {
         await ensureAccountsSchema();
       } catch (accountsError) {
