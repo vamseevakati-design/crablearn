@@ -244,6 +244,7 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
   const videoBackgroundRef = useRef("none");
   const shareModeRef = useRef("camera");
   const presenterRef = useRef(null);
+  const statusLockRef = useRef(0);
   const sendBoardRef = useRef(async () => {});
   const sendControlRef = useRef(async () => {});
   const sendChatRef = useRef(async () => {});
@@ -287,6 +288,10 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
   function applyPresenter(nextPresenter) {
     presenterRef.current = nextPresenter;
     setPresenter(nextPresenter);
+  }
+  function setNotice(message, duration = 4000) {
+    statusLockRef.current = Date.now() + duration;
+    setStatus(message);
   }
   const initials = String(displayName || "J").trim().split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase();
   const inviteLink = String(invite?.link || "").trim();
@@ -529,12 +534,12 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
         localVideoRef.current.srcObject = virtualStreamRef.current || streamRef.current || null;
       }
       connectionsRef.current.forEach((item) => syncLocalSenders(item.pc));
-      setStatus("Camera is back on. Whiteboard remains live.");
+      setNotice("Camera is back on. Whiteboard remains live.", 3000);
       return;
     }
     const currentPresenter = presenterRef.current;
     if (currentPresenter && currentPresenter.peerId !== peerIdRef.current) {
-      setStatus(`${currentPresenter.name || "Someone else"} is already presenting. Stop their share before sharing your screen.`);
+      setNotice(`${currentPresenter.name || "Someone else"} is already presenting. Stop their share before sharing your screen.`, 5000);
       return;
     }
     try {
@@ -566,7 +571,7 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
       }
       if (displaySurface === "monitor") {
         capture.getTracks().forEach((track) => track.stop());
-        setStatus("Screen share stopped: choose a specific window or tab instead of the entire screen so the class does not show itself.");
+        setNotice("Screen share stopped: choose a specific window or tab instead of the entire screen so the class does not show itself.", 6000);
         return;
       }
       let capturedHandle = null;
@@ -577,13 +582,13 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
       }
       if (capturedHandle?.handle === JUNNU_CAPTURE_HANDLE) {
         capture.getTracks().forEach((track) => track.stop());
-        setStatus("Screen share stopped: you selected this Junnu window. Choose another window or tab so the class is not mirrored.");
+        setNotice("Screen share stopped: you selected this Junnu window. Choose another window or tab so the class is not mirrored.", 6000);
         return;
       }
       const remotePresenter = presenterRef.current;
       if (remotePresenter && remotePresenter.peerId !== peerIdRef.current) {
         capture.getTracks().forEach((track) => track.stop());
-        setStatus(`${remotePresenter.name || "Someone else"} started presenting. Choose another time to share your screen.`);
+        setNotice(`${remotePresenter.name || "Someone else"} started presenting. Choose another time to share your screen.`, 6000);
         return;
       }
       videoTrack.onended = () => {
@@ -600,9 +605,9 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
         localVideoRef.current.srcObject = capture;
       }
       connectionsRef.current.forEach((item) => syncLocalSenders(item.pc));
-      setStatus("Screen share is live. Camera preview is hidden while presenting; click Share again to stop.");
+      setNotice("Screen share is live. Camera preview is hidden while presenting; click Share again to stop.", 5000);
     } catch (_error) {
-      setStatus("Screen share was blocked. Your camera remains active.");
+      setNotice("Screen share was blocked. Your camera remains active.", 5000);
     }
   }
 
@@ -670,6 +675,12 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
         throw new Error(payload?.message || "Junnu request failed.");
       }
       return payload;
+    }
+
+    function setConnectionStatus(message) {
+      if (Date.now() >= statusLockRef.current) {
+        setStatus(message);
+      }
     }
 
     async function sendSignal(to, type, data) {
@@ -749,11 +760,11 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
       pc.ontrack = (event) => {
         entry.stream = event.streams[0] || new MediaStream([event.track]);
         updateTiles();
-        setStatus("Junnu HD connected");
+        setConnectionStatus("Junnu HD connected");
       };
       pc.onconnectionstatechange = () => {
         if (["failed", "disconnected", "closed"].includes(pc.connectionState) && connections.size < 2) {
-          setStatus("Waiting for the other person to join Junnu…");
+          setConnectionStatus("Waiting for the other person to join Junnu…");
         }
       };
       updateTiles();
@@ -787,7 +798,7 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
           }
           toggleScreenShare();
           applyPresenter(incomingPresenter);
-          setStatus(`${incomingPresenter.name} is presenting. Your screen share was stopped to avoid mirroring.`);
+          setNotice(`${incomingPresenter.name} is presenting. Your screen share was stopped to avoid mirroring.`, 6000);
           return;
         }
         if (!incomingActive) {
@@ -820,7 +831,7 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
         iceQueues.delete(message.from);
         updateTiles();
         if (!connections.size) {
-          setStatus("Waiting for the other person to join Junnu…");
+          setConnectionStatus("Waiting for the other person to join Junnu…");
         }
         return;
       }
@@ -990,11 +1001,11 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
           }
           const hasRemoteStream = [...connections.values()].some((item) => Boolean(item.stream));
           if (hasRemoteStream) {
-            setStatus("Junnu HD connected");
+            setConnectionStatus("Junnu HD connected");
           } else if ((snapshot.peers || []).length) {
-            setStatus("Connecting Junnu HD…");
+            setConnectionStatus("Connecting Junnu HD…");
           } else {
-            setStatus("Waiting for the other person to join Junnu…");
+            setConnectionStatus("Waiting for the other person to join Junnu…");
           }
         } catch (_error) {
           if (!cancelled) {
