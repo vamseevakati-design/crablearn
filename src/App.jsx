@@ -1,4 +1,4 @@
-import { useMemo, useState, useEffect, useRef } from "react";
+import { Fragment, useMemo, useState, useEffect, useRef } from "react";
 import AccountsPage from "./AccountsPage";
 import ErrorBoundary from "./ErrorBoundary";
 import JunnuRoom from "./JunnuRoom";
@@ -860,6 +860,147 @@ function buildAdminPeopleRows({ users, roster, classes, assignments }) {
   });
 }
 
+function compareAdminText(left, right) {
+  return String(left || "").localeCompare(String(right || ""), undefined, { sensitivity: "base", numeric: true });
+}
+
+function compareAdminPeopleRows(left, right, sort) {
+  const direction = sort?.direction === "desc" ? -1 : 1;
+  const key = sort?.key || "role";
+  let result = 0;
+  if (key === "name") {
+    result = compareAdminText(left.fullName, right.fullName);
+  } else if (key === "role") {
+    const order = { student: 0, teacher: 1 };
+    result = (order[left.role] ?? 2) - (order[right.role] ?? 2);
+  } else if (key === "identifier") {
+    result = compareAdminText(left.identifier, right.identifier);
+  } else if (key === "contact") {
+    result = compareAdminText(
+      [left.phone, left.email].filter(Boolean).join(" "),
+      [right.phone, right.email].filter(Boolean).join(" ")
+    );
+  } else if (key === "scheduledClasses") {
+    result = Number(left.scheduledClasses || 0) - Number(right.scheduledClasses || 0);
+  } else if (key === "accountRecords") {
+    result = Number(left.accountRecords || 0) - Number(right.accountRecords || 0);
+  } else if (key === "mapping") {
+    result = compareAdminText((left.mappingNames || []).join(", "), (right.mappingNames || []).join(", "));
+  } else if (key === "status") {
+    result = compareAdminText(left.status, right.status);
+  }
+  if (result === 0) {
+    result = compareAdminText(left.fullName, right.fullName);
+  }
+  return result * direction;
+}
+
+function compareAdminClasses(left, right, sort, now, role) {
+  const direction = sort?.direction === "desc" ? -1 : 1;
+  const key = sort?.key || "starts_at";
+  let result = 0;
+  if (key === "class") {
+    result = compareAdminText(
+      left.subject || left.title || left.mode_label,
+      right.subject || right.title || right.mode_label
+    );
+  } else if (key === "starts_at") {
+    result = (new Date(left.starts_at).getTime() || 0) - (new Date(right.starts_at).getTime() || 0);
+  } else if (key === "educator" || key === "students") {
+    const leftParticipants = sessionParticipantNames(left);
+    const rightParticipants = sessionParticipantNames(right);
+    result = compareAdminText(
+      key === "educator" ? leftParticipants.teachers : leftParticipants.students,
+      key === "educator" ? rightParticipants.teachers : rightParticipants.students
+    );
+  } else if (key === "mode") {
+    result = compareAdminText(
+      `${left.mode_label || ""} ${left.platform || ""}`,
+      `${right.mode_label || ""} ${right.platform || ""}`
+    );
+  } else if (key === "duration") {
+    result = (Number(left.duration_min) || 0) - (Number(right.duration_min) || 0);
+  } else if (key === "status") {
+    const leftState = classJoinState(left, now, role);
+    const rightState = classJoinState(right, now, role);
+    result = compareAdminText(leftState.label, rightState.label);
+  }
+  if (result === 0) {
+    result = compareAdminText(left.subject || left.title || "", right.subject || right.title || "");
+    if (result === 0) {
+      result = (new Date(left.starts_at).getTime() || 0) - (new Date(right.starts_at).getTime() || 0);
+    }
+  }
+  return result * direction;
+}
+
+function compareAdminRosterMappings(left, right, sort) {
+  const direction = sort?.direction === "desc" ? -1 : 1;
+  const key = sort?.key || "student";
+  let result = 0;
+  if (key === "student") {
+    result = compareAdminText(left.student_name, right.student_name);
+  } else if (key === "student_id") {
+    result = compareAdminText(left.student_id, right.student_id);
+  } else if (key === "teacher") {
+    result = compareAdminText(left.teacher_name, right.teacher_name);
+  } else if (key === "clt_id") {
+    result = compareAdminText(left.clt_id, right.clt_id);
+  } else if (key === "records") {
+    result = (Number(left.records) || 0) - (Number(right.records) || 0);
+  }
+  if (result === 0) {
+    result = compareAdminText(left.student_name, right.student_name);
+  }
+  return result * direction;
+}
+
+function liveMappingClassCount(item, classes) {
+  const studentIds = [item.student_id].map(Number);
+  const teacherIds = [item.teacher_id].map(Number);
+  return (classes || []).filter((session) => {
+    const sessionStudents = [session.student_id, ...(session.student_ids || [])].map(Number).filter(Number.isFinite);
+    const sessionTeachers = [session.teacher_id, session.host_id, ...(session.teacher_ids || [])].map(Number).filter(Number.isFinite);
+    return studentIds.some((id) => sessionStudents.includes(id)) && teacherIds.some((id) => sessionTeachers.includes(id));
+  }).length;
+}
+
+function compareAdminLiveMappings(left, right, sort, classes) {
+  const direction = sort?.direction === "desc" ? -1 : 1;
+  const key = sort?.key || "student";
+  let result = 0;
+  if (key === "student") {
+    result = compareAdminText(left.student?.full_name, right.student?.full_name);
+  } else if (key === "teacher") {
+    result = compareAdminText(left.teacher?.full_name, right.teacher?.full_name);
+  } else if (key === "classes") {
+    result = liveMappingClassCount(left, classes) - liveMappingClassCount(right, classes);
+  }
+  if (result === 0) {
+    result = compareAdminText(left.student?.full_name, right.student?.full_name);
+  }
+  return result * direction;
+}
+
+function AdminSortHeader({ label, column, sort, onSort, align = "left" }) {
+  const active = sort?.key === column;
+  return (
+    <th
+      className={align === "number" ? "admin-table-number" : undefined}
+      aria-sort={active ? (sort.direction === "asc" ? "ascending" : "descending") : "none"}
+    >
+      <button
+        type="button"
+        className={`admin-sort-btn${active ? " active" : ""}`}
+        onClick={() => onSort(column)}
+      >
+        {label}
+        <span className="admin-sort-arrow" aria-hidden="true">{active ? (sort.direction === "asc" ? "▲" : "▼") : "↕"}</span>
+      </button>
+    </th>
+  );
+}
+
 const MEET_PRODUCT = "Junnu";
 const ADMIN_TABLE_PAGE_SIZE = 20;
 
@@ -1001,10 +1142,18 @@ function App() {
   const [adminPeopleStatusFilter, setAdminPeopleStatusFilter] = useState("all");
   const [adminPeopleSearch, setAdminPeopleSearch] = useState("");
   const [adminPeoplePage, setAdminPeoplePage] = useState(1);
+  const [adminPeopleSort, setAdminPeopleSort] = useState({ key: "role", direction: "asc" });
   const [adminClassFilter, setAdminClassFilter] = useState("all");
+  const [adminClassSearch, setAdminClassSearch] = useState("");
+  const [adminClassPage, setAdminClassPage] = useState(1);
+  const [adminClassSort, setAdminClassSort] = useState({ key: "starts_at", direction: "desc" });
   const [adminWorkspaceTab, setAdminWorkspaceTab] = useState("people");
+  const [expandedAdminPersonKey, setExpandedAdminPersonKey] = useState("");
+  const [expandedAdminClassKey, setExpandedAdminClassKey] = useState("");
+  const [adminLiveMappingSort, setAdminLiveMappingSort] = useState({ key: "student", direction: "asc" });
   const [adminRosterMappingSearch, setAdminRosterMappingSearch] = useState("");
   const [adminRosterMappingPage, setAdminRosterMappingPage] = useState(1);
+  const [adminRosterMappingSort, setAdminRosterMappingSort] = useState({ key: "student", direction: "asc" });
   const [passwordChangeRequests, setPasswordChangeRequests] = useState([]);
   const [auditFilter, setAuditFilter] = useState("all");
   const [approvalContacts, setApprovalContacts] = useState({
@@ -1104,22 +1253,40 @@ function App() {
       return [person.fullName, person.phone, person.email, person.role, person.status, person.identifier]
         .some((value) => String(value || "").toLowerCase().includes(adminPeopleQuery));
     });
-  const adminPeoplePageCount = Math.max(1, Math.ceil(adminFilteredPeople.length / ADMIN_TABLE_PAGE_SIZE));
+  const adminSortedPeople = adminFilteredPeople
+    .slice()
+    .sort((left, right) => compareAdminPeopleRows(left, right, adminPeopleSort));
+  const adminPeoplePageCount = Math.max(1, Math.ceil(adminSortedPeople.length / ADMIN_TABLE_PAGE_SIZE));
   const adminPeoplePageSafe = Math.min(Math.max(adminPeoplePage, 1), adminPeoplePageCount);
-  const adminVisiblePeople = adminFilteredPeople.slice(
+  const adminVisiblePeople = adminSortedPeople.slice(
     (adminPeoplePageSafe - 1) * ADMIN_TABLE_PAGE_SIZE,
     adminPeoplePageSafe * ADMIN_TABLE_PAGE_SIZE
   );
   const adminUpcomingClasses = adminClasses.filter((session) => (
     !["cancelled", "ended", "expired"].includes(classJoinState(session, nowTick, currentUserRole).key)
   ));
-  const adminVisibleClasses = (adminClassFilter === "upcoming" ? adminUpcomingClasses : adminClasses)
-    .slice()
-    .sort((a, b) => {
-      const left = new Date(a.starts_at).getTime() || 0;
-      const right = new Date(b.starts_at).getTime() || 0;
-      return adminClassFilter === "upcoming" ? left - right : right - left;
+  const adminClassQuery = adminClassSearch.trim().toLowerCase();
+  const adminFilteredClasses = (adminClassFilter === "upcoming" ? adminUpcomingClasses : adminClasses)
+    .filter((session) => {
+      if (!adminClassQuery) {
+        return true;
+      }
+      const participants = sessionParticipantNames(session);
+      return [session.subject, session.title, session.mode_label, session.platform, session.status, participants.teachers, participants.students]
+        .some((value) => String(value || "").toLowerCase().includes(adminClassQuery));
     });
+  const adminSortedClasses = adminFilteredClasses
+    .slice()
+    .sort((left, right) => compareAdminClasses(left, right, adminClassSort, nowTick, currentUserRole));
+  const adminClassPageCount = Math.max(1, Math.ceil(adminSortedClasses.length / ADMIN_TABLE_PAGE_SIZE));
+  const adminClassPageSafe = Math.min(Math.max(adminClassPage, 1), adminClassPageCount);
+  const adminVisibleClasses = adminSortedClasses.slice(
+    (adminClassPageSafe - 1) * ADMIN_TABLE_PAGE_SIZE,
+    adminClassPageSafe * ADMIN_TABLE_PAGE_SIZE
+  );
+  const adminLiveMappings = mappedRoster
+    .slice()
+    .sort((left, right) => compareAdminLiveMappings(left, right, adminLiveMappingSort, adminClasses));
   const adminRosterMappingQuery = adminRosterMappingSearch.trim().toLowerCase();
   const adminFilteredRosterMappings = adminRoster.mappings.filter((mapping) => {
     if (!adminRosterMappingQuery) {
@@ -1128,9 +1295,12 @@ function App() {
     return [mapping.student_name, mapping.student_id, mapping.teacher_name, mapping.clt_id]
       .some((value) => String(value || "").toLowerCase().includes(adminRosterMappingQuery));
   });
-  const adminRosterMappingPageCount = Math.max(1, Math.ceil(adminFilteredRosterMappings.length / ADMIN_TABLE_PAGE_SIZE));
+  const adminSortedRosterMappings = adminFilteredRosterMappings
+    .slice()
+    .sort((left, right) => compareAdminRosterMappings(left, right, adminRosterMappingSort));
+  const adminRosterMappingPageCount = Math.max(1, Math.ceil(adminSortedRosterMappings.length / ADMIN_TABLE_PAGE_SIZE));
   const adminRosterMappingPageSafe = Math.min(Math.max(adminRosterMappingPage, 1), adminRosterMappingPageCount);
-  const adminVisibleRosterMappings = adminFilteredRosterMappings.slice(
+  const adminVisibleRosterMappings = adminSortedRosterMappings.slice(
     (adminRosterMappingPageSafe - 1) * ADMIN_TABLE_PAGE_SIZE,
     adminRosterMappingPageSafe * ADMIN_TABLE_PAGE_SIZE
   );
@@ -1869,11 +2039,15 @@ function App() {
 
   useEffect(() => {
     setAdminPeoplePage(1);
-  }, [adminPeopleFilter, adminPeopleStatusFilter, adminPeopleSearch]);
+  }, [adminPeopleFilter, adminPeopleStatusFilter, adminPeopleSearch, adminPeopleSort]);
+
+  useEffect(() => {
+    setAdminClassPage(1);
+  }, [adminClassFilter, adminClassSearch, adminClassSort]);
 
   useEffect(() => {
     setAdminRosterMappingPage(1);
-  }, [adminRosterMappingSearch]);
+  }, [adminRosterMappingSearch, adminRosterMappingSort]);
 
   function openAdminPeople(roleFilter = "all") {
     setAdminWorkspaceTab("people");
@@ -1881,6 +2055,14 @@ function App() {
     setAdminPeopleStatusFilter("all");
     setAdminPeopleSearch("");
     setAdminPeoplePage(1);
+    setExpandedAdminPersonKey("");
+    setExpandedAdminClassKey("");
+  }
+
+  function openAdminTab(tab) {
+    setAdminWorkspaceTab(tab);
+    setExpandedAdminPersonKey("");
+    setExpandedAdminClassKey("");
   }
 
   function clearAdminPeopleFilters() {
@@ -1888,6 +2070,59 @@ function App() {
     setAdminPeopleStatusFilter("all");
     setAdminPeopleSearch("");
     setAdminPeoplePage(1);
+  }
+
+  function sortAdminPeople(column) {
+    setAdminPeopleSort((current) => ({
+      key: column,
+      direction: current.key === column && current.direction === "asc" ? "desc" : "asc"
+    }));
+  }
+
+  function sortAdminClasses(column) {
+    setAdminClassSort((current) => ({
+      key: column,
+      direction: current.key === column
+        ? (current.direction === "asc" ? "desc" : "asc")
+        : (column === "starts_at" ? "desc" : "asc")
+    }));
+  }
+
+  function sortAdminLiveMappings(column) {
+    setAdminLiveMappingSort((current) => ({
+      key: column,
+      direction: current.key === column && current.direction === "asc" ? "desc" : "asc"
+    }));
+  }
+
+  function sortAdminRosterMappings(column) {
+    setAdminRosterMappingSort((current) => ({
+      key: column,
+      direction: current.key === column && current.direction === "asc" ? "desc" : "asc"
+    }));
+  }
+
+  function toggleAdminPersonDetails(key) {
+    setExpandedAdminPersonKey((current) => current === key ? "" : key);
+  }
+
+  function toggleAdminClassDetails(key) {
+    setExpandedAdminClassKey((current) => current === key ? "" : key);
+  }
+
+  function openAdminPersonClasses(person) {
+    openAdminTab("classes");
+    setAdminClassFilter("all");
+    setAdminClassSearch(person.loginUser?.full_name || person.fullName);
+    setAdminClassSort({ key: "starts_at", direction: "desc" });
+    setAdminClassPage(1);
+  }
+
+  function openAdminPersonMappings(person) {
+    openAdminTab("mappings");
+    setAdminRosterMappingSearch(person.rosterEntry?.student_name || person.rosterEntry?.teacher_name || "");
+    setAdminRosterMappingSort({ key: "student", direction: "asc" });
+    setAdminRosterMappingPage(1);
   }
 
   async function handleMapAssignment(event) {
@@ -3946,7 +4181,7 @@ function App() {
                             type="button"
                             className={`admin-sidebar-item${adminWorkspaceTab === item.id ? " active" : ""}`}
                             aria-current={adminWorkspaceTab === item.id ? "page" : undefined}
-                            onClick={() => setAdminWorkspaceTab(item.id)}
+                            onClick={() => openAdminTab(item.id)}
                           >
                             <span>{item.label}</span>
                             {item.id === "approvals" ? (
@@ -3992,12 +4227,12 @@ function App() {
                           <strong>{adminEducatorRows.length}</strong>
                           <small>{adminRoster.teachers.length} roster + {adminLoginOnlyEducatorCount} login-only</small>
                         </button>
-                        <button className="admin-kpi-card" type="button" onClick={() => setAdminWorkspaceTab("classes")}>
+                        <button className="admin-kpi-card" type="button" onClick={() => openAdminTab("classes")}>
                           <span className="admin-kpi-label">Classes</span>
                           <strong>{adminClasses.length}</strong>
                           <small>{adminUpcomingClasses.length} upcoming</small>
                         </button>
-                        <button className="admin-kpi-card" type="button" onClick={() => setAdminWorkspaceTab("mappings")}>
+                        <button className="admin-kpi-card" type="button" onClick={() => openAdminTab("mappings")}>
                           <span className="admin-kpi-label">Mappings</span>
                           <strong>{mappedRoster.length + adminRoster.mappings.length}</strong>
                           <small>{mappedRoster.length} live-class + {adminRoster.mappings.length} accounts roster</small>
@@ -4055,14 +4290,14 @@ function App() {
                                       <thead>
                                         <tr>
                                           <th>#</th>
-                                          <th>Name</th>
-                                          <th>Role</th>
-                                          <th>Account ID</th>
-                                          <th>Contact</th>
-                                          <th>Scheduled classes</th>
-                                          <th>Accounts records</th>
-                                          <th>Mapping</th>
-                                          <th>Login status</th>
+                                          <AdminSortHeader label="Name" column="name" sort={adminPeopleSort} onSort={sortAdminPeople} />
+                                          <AdminSortHeader label="Role" column="role" sort={adminPeopleSort} onSort={sortAdminPeople} />
+                                          <AdminSortHeader label="Account ID" column="identifier" sort={adminPeopleSort} onSort={sortAdminPeople} />
+                                          <AdminSortHeader label="Contact" column="contact" sort={adminPeopleSort} onSort={sortAdminPeople} />
+                                          <AdminSortHeader label="Scheduled classes" column="scheduledClasses" sort={adminPeopleSort} onSort={sortAdminPeople} align="number" />
+                                          <AdminSortHeader label="Accounts records" column="accountRecords" sort={adminPeopleSort} onSort={sortAdminPeople} align="number" />
+                                          <AdminSortHeader label="Mapping" column="mapping" sort={adminPeopleSort} onSort={sortAdminPeople} />
+                                          <AdminSortHeader label="Login status" column="status" sort={adminPeopleSort} onSort={sortAdminPeople} />
                                         </tr>
                                       </thead>
                                       <tbody>
@@ -4071,52 +4306,152 @@ function App() {
                                           const mappingPreview = person.mappingNames.slice(0, 3).join(", ");
                                           const moreMappingCount = Math.max(0, person.mappingNames.length - 3);
                                           const supportsClasses = ["student", "teacher"].includes(person.role);
+                                          const isExpanded = expandedAdminPersonKey === person.key;
+                                          const sourceLabel = person.rosterEntry
+                                            ? (person.loginUser ? "Login account + Accounts roster" : "Accounts roster")
+                                            : "Login account";
                                           return (
-                                            <tr key={person.key}>
-                                              <td className="admin-table-index">{(adminPeoplePageSafe - 1) * ADMIN_TABLE_PAGE_SIZE + index + 1}</td>
-                                              <td>
-                                                <div className="admin-name-cell">
-                                                  <span className="admin-avatar" aria-hidden="true">{initials}</span>
-                                                  <div>
-                                                    <strong>{person.fullName}</strong>
-                                                  </div>
-                                                </div>
-                                              </td>
-                                              <td>
-                                                <span className={`admin-badge admin-role-badge admin-role-badge--${person.role}`}>{formatPortalRoleLabel(person.role)}</span>
-                                              </td>
-                                              <td>
-                                                {person.identifier ? <code className="admin-code">{person.identifier}</code> : <span className="admin-cell-muted">—</span>}
-                                              </td>
-                                              <td>
-                                                {person.phone || person.email ? (
-                                                  <div className="admin-contact-cell">
-                                                    {person.phone ? <span>{person.phone}</span> : null}
-                                                    {person.email ? <small>{person.email}</small> : null}
-                                                  </div>
-                                                ) : (
-                                                  <span className="admin-cell-muted">—</span>
-                                                )}
-                                              </td>
-                                              <td className="admin-table-number">{supportsClasses ? person.scheduledClasses : "—"}</td>
-                                              <td className="admin-table-number">{supportsClasses ? person.accountRecords : "—"}</td>
-                                              <td>
-                                                {person.mappingNames.length ? (
-                                                  <span className="admin-mapping-cell" title={person.mappingNames.join(", ")}>
-                                                    {mappingPreview}{moreMappingCount ? ` +${moreMappingCount}` : ""}
-                                                  </span>
-                                                ) : (
-                                                  <span className="admin-cell-muted">—</span>
-                                                )}
-                                              </td>
-                                              <td>
-                                                {person.status === "roster" ? (
-                                                  <span className="admin-badge admin-badge--muted">No login</span>
-                                                ) : (
-                                                  <span className={`admin-badge admin-badge--${person.status}`}>{person.status}</span>
-                                                )}
-                                              </td>
-                                            </tr>
+                                            <Fragment key={person.key}>
+                                              <tr
+                                                className={`admin-data-row${isExpanded ? " is-expanded" : ""}`}
+                                                onClick={() => toggleAdminPersonDetails(person.key)}
+                                              >
+                                                <td className="admin-table-index">{(adminPeoplePageSafe - 1) * ADMIN_TABLE_PAGE_SIZE + index + 1}</td>
+                                                <td>
+                                                  <button
+                                                    type="button"
+                                                    className="admin-name-cell admin-row-trigger"
+                                                    onClick={(event) => {
+                                                      event.stopPropagation();
+                                                      toggleAdminPersonDetails(person.key);
+                                                    }}
+                                                    aria-expanded={isExpanded}
+                                                  >
+                                                    <span className="admin-avatar" aria-hidden="true">{initials}</span>
+                                                    <span className="admin-row-title"><strong>{person.fullName}</strong></span>
+                                                    <span className={`admin-row-chevron${isExpanded ? " open" : ""}`} aria-hidden="true">›</span>
+                                                  </button>
+                                                </td>
+                                                <td>
+                                                  <span className={`admin-badge admin-role-badge admin-role-badge--${person.role}`}>{formatPortalRoleLabel(person.role)}</span>
+                                                </td>
+                                                <td>
+                                                  {person.identifier ? <code className="admin-code">{person.identifier}</code> : <span className="admin-cell-muted">—</span>}
+                                                </td>
+                                                <td>
+                                                  {person.phone || person.email ? (
+                                                    <div className="admin-contact-cell">
+                                                      {person.phone ? <span>{person.phone}</span> : null}
+                                                      {person.email ? <small>{person.email}</small> : null}
+                                                    </div>
+                                                  ) : (
+                                                    <span className="admin-cell-muted">—</span>
+                                                  )}
+                                                </td>
+                                                <td className="admin-table-number">{supportsClasses ? person.scheduledClasses : "—"}</td>
+                                                <td className="admin-table-number">{supportsClasses ? person.accountRecords : "—"}</td>
+                                                <td>
+                                                  {person.mappingNames.length ? (
+                                                    <span className="admin-mapping-cell" title={person.mappingNames.join(", ")}>
+                                                      {mappingPreview}{moreMappingCount ? ` +${moreMappingCount}` : ""}
+                                                    </span>
+                                                  ) : (
+                                                    <span className="admin-cell-muted">—</span>
+                                                  )}
+                                                </td>
+                                                <td>
+                                                  {person.status === "roster" ? (
+                                                    <span className="admin-badge admin-badge--muted">No login</span>
+                                                  ) : (
+                                                    <span className={`admin-badge admin-badge--${person.status}`}>{person.status}</span>
+                                                  )}
+                                                </td>
+                                              </tr>
+                                              {isExpanded ? (
+                                                <tr className="admin-detail-row">
+                                                  <td colSpan={9}>
+                                                    <div className="admin-detail-panel">
+                                                      <div className="admin-detail-grid">
+                                                        <div className="admin-detail-item">
+                                                          <span>Source</span>
+                                                          <strong>{sourceLabel}</strong>
+                                                        </div>
+                                                        <div className="admin-detail-item">
+                                                          <span>Contact</span>
+                                                          <strong>{[person.phone, person.email].filter(Boolean).join(" · ") || "Not available"}</strong>
+                                                        </div>
+                                                        <div className="admin-detail-item">
+                                                          <span>Account ID</span>
+                                                          <strong>{person.identifier || "—"}</strong>
+                                                        </div>
+                                                        <div className="admin-detail-item">
+                                                          <span>Login status</span>
+                                                          <strong>{person.status === "roster" ? "No login" : person.status}</strong>
+                                                        </div>
+                                                        <div className="admin-detail-item admin-detail-item--metric">
+                                                          <span>Scheduled classes</span>
+                                                          <strong>{supportsClasses ? person.scheduledClasses : "—"}</strong>
+                                                        </div>
+                                                        <div className="admin-detail-item admin-detail-item--metric">
+                                                          <span>Accounts records</span>
+                                                          <strong>{supportsClasses ? person.accountRecords : "—"}</strong>
+                                                        </div>
+                                                      </div>
+                                                      <div className="admin-detail-mappings">
+                                                        <span className="admin-detail-label">
+                                                          {person.role === "student" ? "Mapped educators" : person.role === "teacher" ? "Mapped students" : "Mappings"}
+                                                        </span>
+                                                        <div className="admin-detail-tags">
+                                                          {person.mappingNames.length ? (
+                                                            person.mappingNames.map((name, nameIndex) => (
+                                                              <span className="admin-detail-tag" key={`${person.key}-tag-${nameIndex}`}>{name}</span>
+                                                            ))
+                                                          ) : (
+                                                            <span className="admin-cell-muted">None</span>
+                                                          )}
+                                                        </div>
+                                                      </div>
+                                                      <div className="admin-detail-actions">
+                                                        {supportsClasses && person.scheduledClasses > 0 ? (
+                                                          <button
+                                                            className="admin-btn admin-btn--primary admin-btn--small"
+                                                            type="button"
+                                                            onClick={(event) => {
+                                                              event.stopPropagation();
+                                                              openAdminPersonClasses(person);
+                                                            }}
+                                                          >
+                                                            View classes
+                                                          </button>
+                                                        ) : null}
+                                                        {person.mappingNames.length ? (
+                                                          <button
+                                                            className="admin-btn admin-btn--ghost admin-btn--small"
+                                                            type="button"
+                                                            onClick={(event) => {
+                                                              event.stopPropagation();
+                                                              openAdminPersonMappings(person);
+                                                            }}
+                                                          >
+                                                            View mappings
+                                                          </button>
+                                                        ) : null}
+                                                        <button
+                                                          className="admin-btn admin-btn--ghost admin-btn--small"
+                                                          type="button"
+                                                          onClick={(event) => {
+                                                            event.stopPropagation();
+                                                            setExpandedAdminPersonKey("");
+                                                          }}
+                                                        >
+                                                          Close
+                                                        </button>
+                                                      </div>
+                                                    </div>
+                                                  </td>
+                                                </tr>
+                                              ) : null}
+                                            </Fragment>
                                           );
                                         })}
                                       </tbody>
@@ -4126,25 +4461,27 @@ function App() {
                                     <span>
                                       Showing {(adminPeoplePageSafe - 1) * ADMIN_TABLE_PAGE_SIZE + 1}–{Math.min(adminPeoplePageSafe * ADMIN_TABLE_PAGE_SIZE, adminFilteredPeople.length)} of {adminFilteredPeople.length} people
                                     </span>
-                                    <div className="admin-pagination">
-                                      <button className="admin-page-btn" type="button" onClick={() => setAdminPeoplePage(adminPeoplePageSafe - 1)} disabled={adminPeoplePageSafe <= 1}>
-                                        Previous
-                                      </button>
-                                      {Array.from({ length: adminPeoplePageCount }, (_, pageIndex) => pageIndex + 1).map((pageNumber) => (
-                                        <button
-                                          key={pageNumber}
-                                          className={`admin-page-btn${adminPeoplePageSafe === pageNumber ? " active" : ""}`}
-                                          type="button"
-                                          aria-current={adminPeoplePageSafe === pageNumber ? "page" : undefined}
-                                          onClick={() => setAdminPeoplePage(pageNumber)}
-                                        >
-                                          {pageNumber}
+                                    {adminPeoplePageCount > 1 ? (
+                                      <div className="admin-pagination">
+                                        <button className="admin-page-btn" type="button" onClick={() => setAdminPeoplePage(adminPeoplePageSafe - 1)} disabled={adminPeoplePageSafe <= 1}>
+                                          Previous
                                         </button>
-                                      ))}
-                                      <button className="admin-page-btn" type="button" onClick={() => setAdminPeoplePage(adminPeoplePageSafe + 1)} disabled={adminPeoplePageSafe >= adminPeoplePageCount}>
-                                        Next
-                                      </button>
-                                    </div>
+                                        {Array.from({ length: adminPeoplePageCount }, (_, pageIndex) => pageIndex + 1).map((pageNumber) => (
+                                          <button
+                                            key={pageNumber}
+                                            className={`admin-page-btn${adminPeoplePageSafe === pageNumber ? " active" : ""}`}
+                                            type="button"
+                                            aria-current={adminPeoplePageSafe === pageNumber ? "page" : undefined}
+                                            onClick={() => setAdminPeoplePage(pageNumber)}
+                                          >
+                                            {pageNumber}
+                                          </button>
+                                        ))}
+                                        <button className="admin-page-btn" type="button" onClick={() => setAdminPeoplePage(adminPeoplePageSafe + 1)} disabled={adminPeoplePageSafe >= adminPeoplePageCount}>
+                                          Next
+                                        </button>
+                                      </div>
+                                    ) : null}
                                   </div>
                                 </>
                               ) : (
@@ -4158,7 +4495,7 @@ function App() {
                               <div className="admin-panel-head admin-panel-head--split">
                                 <div>
                                   <h4>All scheduled classes</h4>
-                                  <p>{adminClasses.length} total classes and {adminUpcomingClasses.length} upcoming.</p>
+                                  <p>{adminFilteredClasses.length} matching classes · {adminUpcomingClasses.length} upcoming.</p>
                                 </div>
                                 <div className="admin-toolbar-actions">
                                   <div className="admin-segmented" role="tablist" aria-label="Class filters">
@@ -4168,7 +4505,12 @@ function App() {
                                         type="button"
                                         className={adminClassFilter === value ? "active" : ""}
                                         aria-pressed={adminClassFilter === value}
-                                        onClick={() => setAdminClassFilter(value)}
+                                        onClick={() => {
+                                          setAdminClassFilter(value);
+                                          if (adminClassSort.key === "starts_at") {
+                                            setAdminClassSort({ key: "starts_at", direction: value === "upcoming" ? "asc" : "desc" });
+                                          }
+                                        }}
                                       >
                                         {label}
                                       </button>
@@ -4179,56 +4521,193 @@ function App() {
                                   </button>
                                 </div>
                               </div>
+                              <div className="admin-table-toolbar admin-table-toolbar--compact admin-classes-toolbar">
+                                <label className="admin-filter-field admin-filter-field--search">
+                                  <span>Search classes</span>
+                                  <input
+                                    type="search"
+                                    value={adminClassSearch}
+                                    onChange={(event) => setAdminClassSearch(event.target.value)}
+                                    placeholder="Class, educator, or student..."
+                                    aria-label="Search classes"
+                                  />
+                                </label>
+                                <button className="admin-btn admin-btn--ghost" type="button" onClick={() => setAdminClassSearch("")}>Clear</button>
+                              </div>
                               {adminVisibleClasses.length ? (
-                                <div className="admin-table-wrap">
-                                  <table className="admin-table admin-table--classes">
-                                    <thead>
-                                      <tr>
-                                        <th>#</th>
-                                        <th>Class</th>
-                                        <th>Date &amp; time</th>
-                                        <th>Educator</th>
-                                        <th>Students</th>
-                                        <th>Mode</th>
-                                        <th>Duration</th>
-                                        <th>Status</th>
-                                        <th>Action</th>
-                                      </tr>
-                                    </thead>
-                                    <tbody>
-                                      {adminVisibleClasses.map((session, index) => {
-                                        const state = classJoinState(session, nowTick, currentUserRole);
-                                        const participants = sessionParticipantNames(session);
-                                        const statusLabel = state.key === "live" ? "Live" : state.key === "expired" ? "Past" : state.label;
-                                        return (
-                                          <tr key={`admin-class-${session.meeting_id || session.id}`}>
-                                            <td className="admin-table-index">{index + 1}</td>
-                                            <td className="admin-cell-strong">{session.subject || session.title || session.mode_label || "Class"}</td>
-                                            <td>{formatClassWhen(session.starts_at)}</td>
-                                            <td>{participants.teachers}</td>
-                                            <td>{participants.students}</td>
-                                            <td>{session.mode_label || "1 to 1"}{session.platform ? ` · ${session.platform}` : ""}</td>
-                                            <td className="admin-table-number">{Number(session.duration_min) || 45} min</td>
-                                            <td>
-                                              <span className={`admin-badge admin-badge--class-${state.key}`}>{statusLabel}</span>
-                                            </td>
-                                            <td>
-                                              {state.canJoin ? (
-                                                <button className="admin-btn admin-btn--success admin-btn--small" type="button" onClick={() => joinScheduledClass(session)}>
-                                                  {state.key === "upcoming" ? "Start early" : "Join"}
-                                                </button>
-                                              ) : (
-                                                <span className="admin-cell-muted">—</span>
-                                              )}
-                                            </td>
-                                          </tr>
-                                        );
-                                      })}
-                                    </tbody>
-                                  </table>
-                                </div>
+                                <>
+                                  <div className="admin-table-wrap">
+                                    <table className="admin-table admin-table--classes">
+                                      <thead>
+                                        <tr>
+                                          <th>#</th>
+                                          <AdminSortHeader label="Class" column="class" sort={adminClassSort} onSort={sortAdminClasses} />
+                                          <AdminSortHeader label="Date & time" column="starts_at" sort={adminClassSort} onSort={sortAdminClasses} />
+                                          <AdminSortHeader label="Educator" column="educator" sort={adminClassSort} onSort={sortAdminClasses} />
+                                          <AdminSortHeader label="Students" column="students" sort={adminClassSort} onSort={sortAdminClasses} />
+                                          <AdminSortHeader label="Mode" column="mode" sort={adminClassSort} onSort={sortAdminClasses} />
+                                          <AdminSortHeader label="Duration" column="duration" sort={adminClassSort} onSort={sortAdminClasses} align="number" />
+                                          <AdminSortHeader label="Status" column="status" sort={adminClassSort} onSort={sortAdminClasses} />
+                                          <th>Action</th>
+                                        </tr>
+                                      </thead>
+                                      <tbody>
+                                        {adminVisibleClasses.map((session, index) => {
+                                          const classKey = String(session.meeting_id || session.id);
+                                          const isExpanded = expandedAdminClassKey === classKey;
+                                          const state = classJoinState(session, nowTick, currentUserRole);
+                                          const participants = sessionParticipantNames(session);
+                                          const statusLabel = state.key === "live" ? "Live" : state.key === "expired" ? "Past" : state.label;
+                                          const classTitle = session.subject || session.title || session.mode_label || "Class";
+                                          return (
+                                            <Fragment key={classKey}>
+                                              <tr
+                                                className={`admin-data-row${isExpanded ? " is-expanded" : ""}`}
+                                                onClick={() => toggleAdminClassDetails(classKey)}
+                                              >
+                                                <td className="admin-table-index">{(adminClassPageSafe - 1) * ADMIN_TABLE_PAGE_SIZE + index + 1}</td>
+                                                <td>
+                                                  <button
+                                                    type="button"
+                                                    className="admin-class-trigger admin-row-trigger"
+                                                    onClick={(event) => {
+                                                      event.stopPropagation();
+                                                      toggleAdminClassDetails(classKey);
+                                                    }}
+                                                    aria-expanded={isExpanded}
+                                                  >
+                                                    <span className="admin-row-title"><strong>{classTitle}</strong></span>
+                                                    <span className={`admin-row-chevron${isExpanded ? " open" : ""}`} aria-hidden="true">›</span>
+                                                  </button>
+                                                </td>
+                                                <td>{formatClassWhen(session.starts_at)}</td>
+                                                <td>{participants.teachers}</td>
+                                                <td>{participants.students}</td>
+                                                <td>{session.mode_label || "1 to 1"}{session.platform ? ` · ${session.platform}` : ""}</td>
+                                                <td className="admin-table-number">{Number(session.duration_min) || 45} min</td>
+                                                <td>
+                                                  <span className={`admin-badge admin-badge--class-${state.key}`}>{statusLabel}</span>
+                                                </td>
+                                                <td>
+                                                  {state.canJoin ? (
+                                                    <button
+                                                      className="admin-btn admin-btn--success admin-btn--small"
+                                                      type="button"
+                                                      onClick={(event) => {
+                                                        event.stopPropagation();
+                                                        joinScheduledClass(session);
+                                                      }}
+                                                    >
+                                                      {state.key === "upcoming" ? "Start early" : "Join"}
+                                                    </button>
+                                                  ) : (
+                                                    <span className="admin-cell-muted">—</span>
+                                                  )}
+                                                </td>
+                                              </tr>
+                                              {isExpanded ? (
+                                                <tr className="admin-detail-row">
+                                                  <td colSpan={9}>
+                                                    <div className="admin-detail-panel">
+                                                      <div className="admin-detail-grid admin-detail-grid--classes">
+                                                        <div className="admin-detail-item">
+                                                          <span>Class</span>
+                                                          <strong>{classTitle}</strong>
+                                                        </div>
+                                                        <div className="admin-detail-item">
+                                                          <span>Date &amp; time</span>
+                                                          <strong>{formatClassWhen(session.starts_at)}</strong>
+                                                        </div>
+                                                        <div className="admin-detail-item">
+                                                          <span>Educator</span>
+                                                          <strong>{participants.teachers}</strong>
+                                                        </div>
+                                                        <div className="admin-detail-item">
+                                                          <span>Students</span>
+                                                          <strong>{participants.students}</strong>
+                                                        </div>
+                                                        <div className="admin-detail-item">
+                                                          <span>Mode</span>
+                                                          <strong>{session.mode_label || "1 to 1"}{session.platform ? ` · ${session.platform}` : ""}</strong>
+                                                        </div>
+                                                        <div className="admin-detail-item">
+                                                          <span>Duration</span>
+                                                          <strong>{Number(session.duration_min) || 45} min</strong>
+                                                        </div>
+                                                        <div className="admin-detail-item">
+                                                          <span>Status</span>
+                                                          <strong>{statusLabel}</strong>
+                                                        </div>
+                                                        <div className="admin-detail-item">
+                                                          <span>Class ID</span>
+                                                          <strong>{session.meeting_id || session.id}</strong>
+                                                        </div>
+                                                      </div>
+                                                      <div className="admin-detail-actions">
+                                                        {state.canJoin ? (
+                                                          <button
+                                                            className="admin-btn admin-btn--success admin-btn--small"
+                                                            type="button"
+                                                            onClick={(event) => {
+                                                              event.stopPropagation();
+                                                              joinScheduledClass(session);
+                                                            }}
+                                                          >
+                                                            {state.key === "upcoming" ? "Start early" : "Join"}
+                                                          </button>
+                                                        ) : null}
+                                                        <button
+                                                          className="admin-btn admin-btn--ghost admin-btn--small"
+                                                          type="button"
+                                                          onClick={(event) => {
+                                                            event.stopPropagation();
+                                                            setExpandedAdminClassKey("");
+                                                          }}
+                                                        >
+                                                          Close
+                                                        </button>
+                                                      </div>
+                                                    </div>
+                                                  </td>
+                                                </tr>
+                                              ) : null}
+                                            </Fragment>
+                                          );
+                                        })}
+                                      </tbody>
+                                    </table>
+                                  </div>
+                                  <div className="admin-table-footer">
+                                    <span>
+                                      Showing {(adminClassPageSafe - 1) * ADMIN_TABLE_PAGE_SIZE + 1}–{Math.min(adminClassPageSafe * ADMIN_TABLE_PAGE_SIZE, adminSortedClasses.length)} of {adminSortedClasses.length} classes
+                                    </span>
+                                    {adminClassPageCount > 1 ? (
+                                      <div className="admin-pagination">
+                                        <button className="admin-page-btn" type="button" onClick={() => setAdminClassPage(adminClassPageSafe - 1)} disabled={adminClassPageSafe <= 1}>
+                                          Previous
+                                        </button>
+                                        {Array.from({ length: adminClassPageCount }, (_, pageIndex) => pageIndex + 1).map((pageNumber) => (
+                                          <button
+                                            key={pageNumber}
+                                            className={`admin-page-btn${adminClassPageSafe === pageNumber ? " active" : ""}`}
+                                            type="button"
+                                            aria-current={adminClassPageSafe === pageNumber ? "page" : undefined}
+                                            onClick={() => setAdminClassPage(pageNumber)}
+                                          >
+                                            {pageNumber}
+                                          </button>
+                                        ))}
+                                        <button className="admin-page-btn" type="button" onClick={() => setAdminClassPage(adminClassPageSafe + 1)} disabled={adminClassPageSafe >= adminClassPageCount}>
+                                          Next
+                                        </button>
+                                      </div>
+                                    ) : null}
+                                  </div>
+                                </>
                               ) : (
-                                <div className="admin-empty">{adminClassFilter === "upcoming" ? "No upcoming classes." : "No classes have been scheduled yet."}</div>
+                                <div className="admin-empty">
+                                  {adminClassQuery ? "No classes match this search." : adminClassFilter === "upcoming" ? "No upcoming classes." : "No classes have been scheduled yet."}
+                                </div>
                               )}
                             </section>
                           ) : null}
@@ -4253,21 +4732,15 @@ function App() {
                                       <thead>
                                         <tr>
                                           <th>#</th>
-                                          <th>Student</th>
-                                          <th>Educator</th>
-                                          <th>Classes</th>
+                                          <AdminSortHeader label="Student" column="student" sort={adminLiveMappingSort} onSort={sortAdminLiveMappings} />
+                                          <AdminSortHeader label="Educator" column="teacher" sort={adminLiveMappingSort} onSort={sortAdminLiveMappings} />
+                                          <AdminSortHeader label="Classes" column="classes" sort={adminLiveMappingSort} onSort={sortAdminLiveMappings} align="number" />
                                           <th>Action</th>
                                         </tr>
                                       </thead>
                                       <tbody>
-                                        {mappedRoster.map((item, index) => {
-                                          const studentIds = [item.student_id].map(Number);
-                                          const teacherIds = [item.teacher_id].map(Number);
-                                          const pairClasses = adminClasses.filter((session) => {
-                                            const sessionStudents = [session.student_id, ...(session.student_ids || [])].map(Number).filter(Number.isFinite);
-                                            const sessionTeachers = [session.teacher_id, session.host_id, ...(session.teacher_ids || [])].map(Number).filter(Number.isFinite);
-                                            return studentIds.some((id) => sessionStudents.includes(id)) && teacherIds.some((id) => sessionTeachers.includes(id));
-                                          }).length;
+                                        {adminLiveMappings.map((item, index) => {
+                                          const pairClasses = liveMappingClassCount(item, adminClasses);
                                           return (
                                             <tr key={`admin-mapping-${item.id}`}>
                                               <td className="admin-table-index">{index + 1}</td>
@@ -4347,11 +4820,11 @@ function App() {
                                         <thead>
                                           <tr>
                                             <th>#</th>
-                                            <th>Student</th>
-                                            <th>Student ID</th>
-                                            <th>Educator</th>
-                                            <th>CLT ID</th>
-                                            <th>Accounts records</th>
+                                            <AdminSortHeader label="Student" column="student" sort={adminRosterMappingSort} onSort={sortAdminRosterMappings} />
+                                            <AdminSortHeader label="Student ID" column="student_id" sort={adminRosterMappingSort} onSort={sortAdminRosterMappings} />
+                                            <AdminSortHeader label="Educator" column="teacher" sort={adminRosterMappingSort} onSort={sortAdminRosterMappings} />
+                                            <AdminSortHeader label="CLT ID" column="clt_id" sort={adminRosterMappingSort} onSort={sortAdminRosterMappings} />
+                                            <AdminSortHeader label="Accounts records" column="records" sort={adminRosterMappingSort} onSort={sortAdminRosterMappings} align="number" />
                                           </tr>
                                         </thead>
                                         <tbody>
@@ -4372,25 +4845,27 @@ function App() {
                                       <span>
                                         Showing {(adminRosterMappingPageSafe - 1) * ADMIN_TABLE_PAGE_SIZE + 1}–{Math.min(adminRosterMappingPageSafe * ADMIN_TABLE_PAGE_SIZE, adminFilteredRosterMappings.length)} of {adminFilteredRosterMappings.length} roster mappings
                                       </span>
-                                      <div className="admin-pagination">
-                                        <button className="admin-page-btn" type="button" onClick={() => setAdminRosterMappingPage(adminRosterMappingPageSafe - 1)} disabled={adminRosterMappingPageSafe <= 1}>
-                                          Previous
-                                        </button>
-                                        {Array.from({ length: adminRosterMappingPageCount }, (_, pageIndex) => pageIndex + 1).map((pageNumber) => (
-                                          <button
-                                            key={pageNumber}
-                                            className={`admin-page-btn${adminRosterMappingPageSafe === pageNumber ? " active" : ""}`}
-                                            type="button"
-                                            aria-current={adminRosterMappingPageSafe === pageNumber ? "page" : undefined}
-                                            onClick={() => setAdminRosterMappingPage(pageNumber)}
-                                          >
-                                            {pageNumber}
+                                      {adminRosterMappingPageCount > 1 ? (
+                                        <div className="admin-pagination">
+                                          <button className="admin-page-btn" type="button" onClick={() => setAdminRosterMappingPage(adminRosterMappingPageSafe - 1)} disabled={adminRosterMappingPageSafe <= 1}>
+                                            Previous
                                           </button>
-                                        ))}
-                                        <button className="admin-page-btn" type="button" onClick={() => setAdminRosterMappingPage(adminRosterMappingPageSafe + 1)} disabled={adminRosterMappingPageSafe >= adminRosterMappingPageCount}>
-                                          Next
-                                        </button>
-                                      </div>
+                                          {Array.from({ length: adminRosterMappingPageCount }, (_, pageIndex) => pageIndex + 1).map((pageNumber) => (
+                                            <button
+                                              key={pageNumber}
+                                              className={`admin-page-btn${adminRosterMappingPageSafe === pageNumber ? " active" : ""}`}
+                                              type="button"
+                                              aria-current={adminRosterMappingPageSafe === pageNumber ? "page" : undefined}
+                                              onClick={() => setAdminRosterMappingPage(pageNumber)}
+                                            >
+                                              {pageNumber}
+                                            </button>
+                                          ))}
+                                          <button className="admin-page-btn" type="button" onClick={() => setAdminRosterMappingPage(adminRosterMappingPageSafe + 1)} disabled={adminRosterMappingPageSafe >= adminRosterMappingPageCount}>
+                                            Next
+                                          </button>
+                                        </div>
+                                      ) : null}
                                     </div>
                                   </>
                                 ) : (
