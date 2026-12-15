@@ -877,7 +877,7 @@ function App() {
     })
     .sort((a, b) => String(a.full_name || "").localeCompare(String(b.full_name || "")));
   const adminUpcomingClasses = adminClasses.filter((session) => (
-    !["cancelled", "ended"].includes(classJoinState(session, nowTick, currentUserRole).key)
+    !["cancelled", "ended", "expired"].includes(classJoinState(session, nowTick, currentUserRole).key)
   ));
   const adminVisibleClasses = (adminClassFilter === "upcoming" ? adminUpcomingClasses : adminClasses)
     .slice()
@@ -3783,7 +3783,7 @@ function App() {
                         {adminVisibleClasses.map((session) => {
                           const state = classJoinState(session, nowTick, currentUserRole);
                           const participants = sessionParticipantNames(session);
-                          const statusLabel = state.key === "live" ? "Live" : state.label;
+                          const statusLabel = state.key === "live" ? "Live" : state.key === "expired" ? "Past" : state.label;
                           return (
                             <div className="admin-class-row" key={`admin-class-${session.meeting_id || session.id}`}>
                               <div className="admin-class-main">
