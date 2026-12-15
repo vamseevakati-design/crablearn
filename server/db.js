@@ -633,6 +633,14 @@ export function listMeetings() {
   return (data.meetings || []).map(hydrateMeeting).filter(Boolean);
 }
 
+export function listAllClasses() {
+  settleClassStatuses();
+  return [
+    ...(data.scheduled_classes || []).map(hydrateScheduledClass),
+    ...(data.meetings || []).map(hydrateMeeting).filter(Boolean)
+  ].sort((a, b) => String(a.starts_at || "").localeCompare(String(b.starts_at || "")));
+}
+
 export function createMeeting({
   title,
   kind = "o2o",
