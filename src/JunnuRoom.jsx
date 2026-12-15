@@ -591,6 +591,7 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
     let cancelled = false;
     const connections = new Map();
     const iceQueues = new Map();
+    const directRoom = /^Direct-/i.test(String(roomId || ""));
     connectionsRef.current = connections;
     let socket;
 
@@ -802,6 +803,9 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
     }
 
     function openSocket() {
+      if (directRoom) {
+        return;
+      }
       try {
         socket = new WebSocket(junnuWsUrl(apiBaseUrl));
       } catch (_error) {
@@ -901,7 +905,9 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
           if (snapshot.snapshots) {
             setSnapshots(snapshot.snapshots);
           }
-          setPresenter(snapshot.presenter || null);
+          if (Object.prototype.hasOwnProperty.call(snapshot, "presenter")) {
+            setPresenter(snapshot.presenter || null);
+          }
           await syncPeers(snapshot.peers || []);
           if (!wsReadyRef.current) {
             for (const message of snapshot.messages || []) {
@@ -915,7 +921,7 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
         }
       }
 
-      const timer = window.setInterval(poll, wsReadyRef.current ? 2000 : 280);
+      const timer = window.setInterval(poll, directRoom ? 500 : (wsReadyRef.current ? 2000 : 280));
       await poll();
       return () => window.clearInterval(timer);
     }

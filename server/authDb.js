@@ -39,6 +39,15 @@ export function isAuthDbConfigured() {
   );
 }
 
+export async function queryAuthDatabase(sql, params = []) {
+  if (!isAuthDbConfigured()) {
+    const error = new Error("AUTH_DB_NOT_CONFIGURED");
+    error.code = "AUTH_DB_NOT_CONFIGURED";
+    throw error;
+  }
+  return getPool().query(sql, params);
+}
+
 function getPool() {
   if (pool) return pool;
   const connectionString = normalizeConnectionString(process.env.DATABASE_URL || process.env.POSTGRES_URL);

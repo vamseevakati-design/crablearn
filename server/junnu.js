@@ -45,7 +45,7 @@ export function isAllowedJunnuRoomActor(actor, roomId) {
   return false;
 }
 
-function iceServers() {
+export function iceServers() {
   const servers = [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }];
   const turnUrl = String(process.env.JUNNU_TURN_URL || "").trim();
   if (turnUrl) {

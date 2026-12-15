@@ -15,6 +15,7 @@ import {
   junnuSignal
 } from "./junnu.js";
 import { attachJunnuWs } from "./junnuWs.js";
+import { directJunnuJoin, directJunnuLeave, directJunnuPoll, directJunnuSignal } from "./junnuDirectDb.js";
 import { authenticateAccount, closeAuthDb, ensureAuthSchema, isAuthDbConfigured, listRegisteredAccounts, pingAuthDatabase, registerAccount, updateRegisteredAccountStatus } from "./authDb.js";
 import {
   authenticateStudent,
@@ -97,6 +98,10 @@ const snapshotDir = process.env.VERCEL
   : path.resolve(__dirname, "../junnu-snapshots");
 const app = express();
 const port = Number(process.env.PORT || 4000);
+
+function shouldUseDirectJunnuDb(roomId) {
+  return /^Direct-/i.test(String(roomId || "").trim()) && isAuthDbConfigured();
+}
 
 app.use(cors());
 app.use(express.json({ limit: "8mb" }));
@@ -844,14 +849,24 @@ app.post("/api/junnu/join", async (req, res) => {
     });
   }
   try {
-    markSessionStartedByRoom(roomId);
-    const payload = junnuJoin({
-      roomId,
-      peerId: req.body?.peerId,
-      name: req.body?.name || actor.full_name
-    });
+    let payload;
+    if (shouldUseDirectJunnuDb(roomId)) {
+      payload = await directJunnuJoin({
+        roomId,
+        peerId: req.body?.peerId,
+        name: req.body?.name || actor.full_name
+      });
+    } else {
+      markSessionStartedByRoom(roomId);
+      payload = junnuJoin({
+        roomId,
+        peerId: req.body?.peerId,
+        name: req.body?.name || actor.full_name
+      });
+    }
     return res.json({ ok: true, ...payload });
-  } catch (_error) {
+  } catch (error) {
+    console.error("Junnu join failed:", error.message);
     return res.status(400).json({ ok: false, message: "Could not join Junnu." });
   }
 });
@@ -879,15 +894,24 @@ app.post("/api/junnu/signal", async (req, res) => {
     });
   }
   try {
-    const payload = junnuSignal({
-      roomId,
-      from: req.body?.from,
-      to: req.body?.to,
-      type: req.body?.type,
-      data: req.body?.data
-    });
+    const payload = shouldUseDirectJunnuDb(roomId)
+      ? await directJunnuSignal({
+        roomId,
+        from: req.body?.from,
+        to: req.body?.to,
+        type: req.body?.type,
+        data: req.body?.data
+      })
+      : junnuSignal({
+        roomId,
+        from: req.body?.from,
+        to: req.body?.to,
+        type: req.body?.type,
+        data: req.body?.data
+      });
     return res.json({ ok: true, ...payload });
-  } catch (_error) {
+  } catch (error) {
+    console.error("Junnu signal failed:", error.message);
     return res.status(400).json({ ok: false, message: "Could not send Junnu signal." });
   }
 });
@@ -905,13 +929,20 @@ app.post("/api/junnu/poll", async (req, res) => {
     });
   }
   try {
-    const payload = junnuPoll({
-      roomId,
-      peerId: req.body?.peerId,
-      after: req.body?.after
-    });
+    const payload = shouldUseDirectJunnuDb(roomId)
+      ? await directJunnuPoll({
+        roomId,
+        peerId: req.body?.peerId,
+        after: req.body?.after
+      })
+      : junnuPoll({
+        roomId,
+        peerId: req.body?.peerId,
+        after: req.body?.after
+      });
     return res.json({ ok: true, ...payload });
-  } catch (_error) {
+  } catch (error) {
+    console.error("Junnu poll failed:", error.message);
     return res.status(400).json({ ok: false, message: "Could not read Junnu room." });
   }
 });
@@ -928,7 +959,15 @@ app.post("/api/junnu/leave", async (req, res) => {
       message: "This Junnu room is only visible to the mapped educator, student, and admin."
     });
   }
-  return res.json({ ok: true, ...junnuLeave({ roomId, peerId: req.body?.peerId }) });
+  try {
+    const payload = shouldUseDirectJunnuDb(roomId)
+      ? await directJunnuLeave({ roomId, peerId: req.body?.peerId })
+      : junnuLeave({ roomId, peerId: req.body?.peerId });
+    return res.json({ ok: true, ...payload });
+  } catch (error) {
+    console.error("Junnu leave failed:", error.message);
+    return res.status(400).json({ ok: false, message: "Could not leave Junnu." });
+  }
 });
 
 app.post("/api/junnu/snapshot", async (req, res) => {
