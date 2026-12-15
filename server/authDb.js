@@ -207,6 +207,15 @@ export async function listRegisteredAccounts() {
   return result.rows;
 }
 
+export async function pingAuthDatabase() {
+  if (!isAuthDbConfigured()) {
+    return { queried: false, durationMs: 0 };
+  }
+  const startedAt = Date.now();
+  await getPool().query("SELECT 1");
+  return { queried: true, durationMs: Date.now() - startedAt };
+}
+
 export async function updateRegisteredAccountStatus(identifier, status, reviewedBy) {
   if (!isAuthDbConfigured()) {
     return null;

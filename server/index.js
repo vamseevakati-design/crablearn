@@ -15,7 +15,7 @@ import {
   junnuSignal
 } from "./junnu.js";
 import { attachJunnuWs } from "./junnuWs.js";
-import { authenticateAccount, closeAuthDb, ensureAuthSchema, isAuthDbConfigured, listRegisteredAccounts, registerAccount, updateRegisteredAccountStatus } from "./authDb.js";
+import { authenticateAccount, closeAuthDb, ensureAuthSchema, isAuthDbConfigured, listRegisteredAccounts, pingAuthDatabase, registerAccount, updateRegisteredAccountStatus } from "./authDb.js";
 import {
   authenticateStudent,
   changeStudentPassword,
@@ -395,6 +395,43 @@ app.get("/api/health", (_req, res) => {
     });
   } catch (error) {
     res.status(500).json({ ok: false, message: "Database connection failed." });
+  }
+});
+
+app.get("/api/cron/keepalive", async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+
+  const cronSecret = String(process.env.CRON_SECRET || "").trim();
+  if (cronSecret) {
+    const authorization = String(req.headers.authorization || "");
+    if (authorization !== `Bearer ${cronSecret}`) {
+      return res.status(401).json({ ok: false, message: "Unauthorized cron request." });
+    }
+  }
+
+  try {
+    const result = await pingAuthDatabase();
+    if (!result.queried) {
+      console.warn("[cron] database keep-alive skipped: Postgres is not configured");
+      return res.json({
+        ok: true,
+        skipped: true,
+        message: "Postgres is not configured; no keep-alive query was needed."
+      });
+    }
+    console.log(`[cron] database keep-alive succeeded in ${result.durationMs} ms`);
+    return res.json({
+      ok: true,
+      skipped: false,
+      durationMs: result.durationMs,
+      message: "Database keep-alive query succeeded."
+    });
+  } catch (error) {
+    console.error("[cron] database keep-alive failed:", error.message);
+    return res.status(503).json({
+      ok: false,
+      message: "Database keep-alive query failed."
+    });
   }
 });
 
