@@ -551,11 +551,23 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
         video: { frameRate: 30 },
         audio: false,
         preferCurrentTab: false,
-        selfBrowserSurface: "exclude"
+        selfBrowserSurface: "exclude",
+        monitorTypeSurfaces: "exclude"
       });
       const videoTrack = capture.getVideoTracks()[0];
       if (!videoTrack) {
         throw new Error("No display video track was captured.");
+      }
+      let displaySurface = "";
+      try {
+        displaySurface = videoTrack.getSettings?.().displaySurface || "";
+      } catch (_error) {
+        displaySurface = "";
+      }
+      if (displaySurface === "monitor") {
+        capture.getTracks().forEach((track) => track.stop());
+        setStatus("Screen share stopped: choose a specific window or tab instead of the entire screen so the class does not show itself.");
+        return;
       }
       let capturedHandle = null;
       try {
