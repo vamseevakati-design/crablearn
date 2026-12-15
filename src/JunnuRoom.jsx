@@ -748,10 +748,29 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
 
     async function handleMessage(message) {
       if (message.type === "presenter") {
-        setPresenter(message.data?.active ? {
+        const incomingActive = Boolean(message.data?.active);
+        const incomingPresenter = {
           peerId: message.from,
           name: message.data.name || peersRef.current.get(message.from) || "Presenter"
-        } : null);
+        };
+        if (incomingActive && message.from !== peerIdRef.current && shareModeRef.current === "screen") {
+          // Both sides started sharing around the same time. Keep exactly one
+          // share by using a stable peer-id tie-break.
+          if (String(peerIdRef.current) < String(message.from)) {
+            setPresenter({ peerId: peerIdRef.current, name: displayName });
+            sendControlRef.current({ active: true, name: displayName });
+            return;
+          }
+          toggleScreenShare();
+          setPresenter(incomingPresenter);
+          setStatus(`${incomingPresenter.name} is presenting. Your screen share was stopped to avoid mirroring.`);
+          return;
+        }
+        if (!incomingActive) {
+          setPresenter((current) => current?.peerId === message.from ? null : current);
+          return;
+        }
+        setPresenter(incomingPresenter);
         return;
       }
       if (message.type === "board") {
