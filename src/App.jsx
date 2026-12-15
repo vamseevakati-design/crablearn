@@ -864,6 +864,17 @@ function compareAdminText(left, right) {
   return String(left || "").localeCompare(String(right || ""), undefined, { sensitivity: "base", numeric: true });
 }
 
+function toSnakeCase(value) {
+  return String(value || "")
+    .trim()
+    .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
+    .replace(/[\s-]+/g, "_")
+    .replace(/[^a-zA-Z0-9_]+/g, "")
+    .replace(/_+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .toLowerCase();
+}
+
 function compareAdminPeopleRows(left, right, sort) {
   const direction = sort?.direction === "desc" ? -1 : 1;
   const key = sort?.key || "role";
@@ -4297,24 +4308,24 @@ function App() {
 
                       <div className="admin-kpi-grid">
                         <button className="admin-kpi-card" type="button" onClick={() => openAdminPeople("students")}>
-                          <span className="admin-kpi-label">Students</span>
+                          <span className="admin-kpi-label">students</span>
                           <strong>{adminStudentRows.length}</strong>
-                          <small>{adminRoster.students.length} roster + {adminLoginOnlyStudentCount} login-only</small>
+                          <small>{adminRoster.students.length} accounts_roster + {adminLoginOnlyStudentCount} login_only</small>
                         </button>
                         <button className="admin-kpi-card" type="button" onClick={() => openAdminPeople("educators")}>
-                          <span className="admin-kpi-label">Educators</span>
+                          <span className="admin-kpi-label">educators</span>
                           <strong>{adminEducatorRows.length}</strong>
-                          <small>{adminRoster.teachers.length} roster + {adminLoginOnlyEducatorCount} login-only</small>
+                          <small>{adminRoster.teachers.length} accounts_roster + {adminLoginOnlyEducatorCount} login_only</small>
                         </button>
                         <button className="admin-kpi-card" type="button" onClick={() => openAdminTab("classes")}>
-                          <span className="admin-kpi-label">Classes</span>
+                          <span className="admin-kpi-label">classes</span>
                           <strong>{adminClasses.length}</strong>
                           <small>{adminUpcomingClasses.length} upcoming</small>
                         </button>
                         <button className="admin-kpi-card" type="button" onClick={() => openAdminTab("mappings")}>
-                          <span className="admin-kpi-label">Mappings</span>
+                          <span className="admin-kpi-label">mappings</span>
                           <strong>{mappedRoster.length + adminRoster.mappings.length}</strong>
-                          <small>{mappedRoster.length} live-class + {adminRoster.mappings.length} accounts roster</small>
+                          <small>{mappedRoster.length} live_class + {adminRoster.mappings.length} accounts_roster</small>
                         </button>
                       </div>
 
@@ -4332,7 +4343,7 @@ function App() {
                               </div>
                               <div className="admin-table-toolbar">
                                 <label className="admin-filter-field admin-filter-field--search">
-                                  <span>Search</span>
+                                  <span>search</span>
                                   <input
                                     type="search"
                                     value={adminPeopleSearch}
@@ -4342,22 +4353,22 @@ function App() {
                                   />
                                 </label>
                                 <label className="admin-filter-field">
-                                  <span>Role</span>
+                                  <span>role</span>
                                   <select value={adminPeopleFilter} onChange={(event) => setAdminPeopleFilter(event.target.value)} aria-label="Filter by role">
-                                    <option value="all">All roles</option>
-                                    <option value="students">Students ({adminStudentRows.length})</option>
-                                    <option value="educators">Educators ({adminEducatorRows.length})</option>
-                                    <option value="staff">Staff ({adminStaffRows.length})</option>
+                                    <option value="all">all_roles</option>
+                                    <option value="students">students ({adminStudentRows.length})</option>
+                                    <option value="educators">educators ({adminEducatorRows.length})</option>
+                                    <option value="staff">staff ({adminStaffRows.length})</option>
                                   </select>
                                 </label>
                                 <label className="admin-filter-field">
-                                  <span>Status</span>
+                                  <span>status</span>
                                   <select value={adminPeopleStatusFilter} onChange={(event) => setAdminPeopleStatusFilter(event.target.value)} aria-label="Filter by status">
-                                    <option value="all">All statuses</option>
-                                    <option value="approved">Approved</option>
-                                    <option value="pending">Pending</option>
-                                    <option value="denied">Denied</option>
-                                    <option value="roster">Roster only (no login)</option>
+                                    <option value="all">all_statuses</option>
+                                    <option value="approved">approved</option>
+                                    <option value="pending">pending</option>
+                                    <option value="denied">denied</option>
+                                    <option value="roster">roster_only_no_login</option>
                                   </select>
                                 </label>
                                 <button className="admin-btn admin-btn--ghost" type="button" onClick={clearAdminPeopleFilters}>Clear</button>
@@ -4368,16 +4379,16 @@ function App() {
                                     <table className="admin-table admin-table--people">
                                       <thead>
                                         <tr>
-                                          <th>#</th>
-                                          <AdminSortHeader label="Name" column="name" sort={adminPeopleSort} onSort={sortAdminPeople} />
-                                          <AdminSortHeader label="Role" column="role" sort={adminPeopleSort} onSort={sortAdminPeople} />
-                                          <AdminSortHeader label="Account ID" column="identifier" sort={adminPeopleSort} onSort={sortAdminPeople} />
-                                          <AdminSortHeader label="Contact" column="contact" sort={adminPeopleSort} onSort={sortAdminPeople} />
-                                          <AdminSortHeader label="Scheduled classes" column="scheduledClasses" sort={adminPeopleSort} onSort={sortAdminPeople} align="number" />
-                                          <AdminSortHeader label="Accounts records" column="accountRecords" sort={adminPeopleSort} onSort={sortAdminPeople} align="number" />
-                                          <AdminSortHeader label="Mapping" column="mapping" sort={adminPeopleSort} onSort={sortAdminPeople} />
-                                          <AdminSortHeader label="Login status" column="status" sort={adminPeopleSort} onSort={sortAdminPeople} />
-                                          <th>Action</th>
+                                          <th>s_no</th>
+                                          <AdminSortHeader label="name" column="name" sort={adminPeopleSort} onSort={sortAdminPeople} />
+                                          <AdminSortHeader label="role" column="role" sort={adminPeopleSort} onSort={sortAdminPeople} />
+                                          <AdminSortHeader label="account_id" column="identifier" sort={adminPeopleSort} onSort={sortAdminPeople} />
+                                          <AdminSortHeader label="contact" column="contact" sort={adminPeopleSort} onSort={sortAdminPeople} />
+                                          <AdminSortHeader label="scheduled_classes" column="scheduledClasses" sort={adminPeopleSort} onSort={sortAdminPeople} align="number" />
+                                          <AdminSortHeader label="accounts_records" column="accountRecords" sort={adminPeopleSort} onSort={sortAdminPeople} align="number" />
+                                          <AdminSortHeader label="mapping" column="mapping" sort={adminPeopleSort} onSort={sortAdminPeople} />
+                                          <AdminSortHeader label="login_status" column="status" sort={adminPeopleSort} onSort={sortAdminPeople} />
+                                          <th>action</th>
                                         </tr>
                                       </thead>
                                       <tbody>
@@ -4388,8 +4399,8 @@ function App() {
                                           const supportsClasses = ["student", "teacher"].includes(person.role);
                                           const isExpanded = expandedAdminPersonKey === person.key;
                                           const sourceLabel = person.rosterEntry
-                                            ? (person.loginUser ? "Login account + Accounts roster" : "Accounts roster")
-                                            : "Login account";
+                                            ? (person.loginUser ? "login_account_and_accounts_roster" : "accounts_roster")
+                                            : "login_account";
                                           return (
                                             <Fragment key={person.key}>
                                               <tr
@@ -4413,7 +4424,7 @@ function App() {
                                                   </button>
                                                 </td>
                                                 <td>
-                                                  <span className={`admin-badge admin-role-badge admin-role-badge--${person.role}`}>{formatPortalRoleLabel(person.role)}</span>
+                                                  <span className={`admin-badge admin-role-badge admin-role-badge--${person.role}`}>{toSnakeCase(person.role)}</span>
                                                 </td>
                                                 <td>
                                                   {person.identifier ? <code className="admin-code">{person.identifier}</code> : <span className="admin-cell-muted">—</span>}
@@ -4441,9 +4452,9 @@ function App() {
                                                 </td>
                                                 <td>
                                                   {person.status === "roster" ? (
-                                                    <span className="admin-badge admin-badge--muted">No login</span>
+                                                    <span className="admin-badge admin-badge--muted">no_login</span>
                                                   ) : (
-                                                    <span className={`admin-badge admin-badge--${person.status}`}>{person.status}</span>
+                                                    <span className={`admin-badge admin-badge--${person.status}`}>{toSnakeCase(person.status)}</span>
                                                   )}
                                                 </td>
                                                 <td className="admin-action-cell">
@@ -4484,33 +4495,33 @@ function App() {
                                                     <div className="admin-detail-panel">
                                                       <div className="admin-detail-grid">
                                                         <div className="admin-detail-item">
-                                                          <span>Source</span>
+                                                          <span>source</span>
                                                           <strong>{sourceLabel}</strong>
                                                         </div>
                                                         <div className="admin-detail-item">
-                                                          <span>Contact</span>
+                                                          <span>contact</span>
                                                           <strong>{[person.phone, person.email].filter(Boolean).join(" · ") || "Not available"}</strong>
                                                         </div>
                                                         <div className="admin-detail-item">
-                                                          <span>Account ID</span>
+                                                          <span>account_id</span>
                                                           <strong>{person.identifier || "—"}</strong>
                                                         </div>
                                                         <div className="admin-detail-item">
-                                                          <span>Login status</span>
-                                                          <strong>{person.status === "roster" ? "No login" : person.status}</strong>
+                                                          <span>login_status</span>
+                                                          <strong>{person.status === "roster" ? "no_login" : toSnakeCase(person.status)}</strong>
                                                         </div>
                                                         <div className="admin-detail-item admin-detail-item--metric">
-                                                          <span>Scheduled classes</span>
+                                                          <span>scheduled_classes</span>
                                                           <strong>{supportsClasses ? person.scheduledClasses : "—"}</strong>
                                                         </div>
                                                         <div className="admin-detail-item admin-detail-item--metric">
-                                                          <span>Accounts records</span>
+                                                          <span>accounts_records</span>
                                                           <strong>{supportsClasses ? person.accountRecords : "—"}</strong>
                                                         </div>
                                                       </div>
                                                       <div className="admin-detail-mappings">
                                                         <span className="admin-detail-label">
-                                                          {person.role === "student" ? "Mapped educators" : person.role === "teacher" ? "Mapped students" : "Mappings"}
+                                                          {person.role === "student" ? "mapped_educators" : person.role === "teacher" ? "mapped_students" : "mappings"}
                                                         </span>
                                                         <div className="admin-detail-tags">
                                                           {person.mappingNames.length ? (
@@ -4610,7 +4621,7 @@ function App() {
                                 </div>
                                 <div className="admin-toolbar-actions">
                                   <div className="admin-segmented" role="tablist" aria-label="Class filters">
-                                    {[["all", "All"], ["upcoming", "Upcoming"]].map(([value, label]) => (
+                                    {[["all", "all"], ["upcoming", "upcoming"]].map(([value, label]) => (
                                       <button
                                         key={value}
                                         type="button"
@@ -4634,7 +4645,7 @@ function App() {
                               </div>
                               <div className="admin-table-toolbar admin-table-toolbar--compact admin-classes-toolbar">
                                 <label className="admin-filter-field admin-filter-field--search">
-                                  <span>Search classes</span>
+                                  <span>search_classes</span>
                                   <input
                                     type="search"
                                     value={adminClassSearch}
@@ -4651,15 +4662,15 @@ function App() {
                                     <table className="admin-table admin-table--classes">
                                       <thead>
                                         <tr>
-                                          <th>#</th>
-                                          <AdminSortHeader label="Class" column="class" sort={adminClassSort} onSort={sortAdminClasses} />
-                                          <AdminSortHeader label="Date & time" column="starts_at" sort={adminClassSort} onSort={sortAdminClasses} />
-                                          <AdminSortHeader label="Educator" column="educator" sort={adminClassSort} onSort={sortAdminClasses} />
-                                          <AdminSortHeader label="Students" column="students" sort={adminClassSort} onSort={sortAdminClasses} />
-                                          <AdminSortHeader label="Mode" column="mode" sort={adminClassSort} onSort={sortAdminClasses} />
-                                          <AdminSortHeader label="Duration" column="duration" sort={adminClassSort} onSort={sortAdminClasses} align="number" />
-                                          <AdminSortHeader label="Status" column="status" sort={adminClassSort} onSort={sortAdminClasses} />
-                                          <th>Action</th>
+                                          <th>s_no</th>
+                                          <AdminSortHeader label="class_name" column="class" sort={adminClassSort} onSort={sortAdminClasses} />
+                                          <AdminSortHeader label="date_time" column="starts_at" sort={adminClassSort} onSort={sortAdminClasses} />
+                                          <AdminSortHeader label="educator" column="educator" sort={adminClassSort} onSort={sortAdminClasses} />
+                                          <AdminSortHeader label="students" column="students" sort={adminClassSort} onSort={sortAdminClasses} />
+                                          <AdminSortHeader label="mode" column="mode" sort={adminClassSort} onSort={sortAdminClasses} />
+                                          <AdminSortHeader label="duration" column="duration" sort={adminClassSort} onSort={sortAdminClasses} align="number" />
+                                          <AdminSortHeader label="status" column="status" sort={adminClassSort} onSort={sortAdminClasses} />
+                                          <th>action</th>
                                         </tr>
                                       </thead>
                                       <tbody>
@@ -4668,7 +4679,7 @@ function App() {
                                           const isExpanded = expandedAdminClassKey === classKey;
                                           const state = classJoinState(session, nowTick, currentUserRole);
                                           const participants = sessionParticipantNames(session);
-                                          const statusLabel = state.key === "live" ? "Live" : state.key === "expired" ? "Past" : state.label;
+                                          const statusLabel = state.key === "live" ? "live" : state.key === "expired" ? "past" : toSnakeCase(state.label);
                                           const classTitle = session.subject || session.title || session.mode_label || "Class";
                                           return (
                                             <Fragment key={classKey}>
@@ -4694,7 +4705,7 @@ function App() {
                                                 <td>{formatClassWhen(session.starts_at)}</td>
                                                 <td>{participants.teachers}</td>
                                                 <td>{participants.students}</td>
-                                                <td>{session.mode_label || "1 to 1"}{session.platform ? ` · ${session.platform}` : ""}</td>
+                                                <td>{toSnakeCase(session.mode_label || "1 to 1")}{session.platform ? ` · ${toSnakeCase(session.platform)}` : ""}</td>
                                                 <td className="admin-table-number">{Number(session.duration_min) || 45} min</td>
                                                 <td>
                                                   <span className={`admin-badge admin-badge--class-${state.key}`}>{statusLabel}</span>
@@ -4730,35 +4741,35 @@ function App() {
                                                     <div className="admin-detail-panel">
                                                       <div className="admin-detail-grid admin-detail-grid--classes">
                                                         <div className="admin-detail-item">
-                                                          <span>Class</span>
+                                                          <span>class_name</span>
                                                           <strong>{classTitle}</strong>
                                                         </div>
                                                         <div className="admin-detail-item">
-                                                          <span>Date &amp; time</span>
+                                                          <span>date_time</span>
                                                           <strong>{formatClassWhen(session.starts_at)}</strong>
                                                         </div>
                                                         <div className="admin-detail-item">
-                                                          <span>Educator</span>
+                                                          <span>educator</span>
                                                           <strong>{participants.teachers}</strong>
                                                         </div>
                                                         <div className="admin-detail-item">
-                                                          <span>Students</span>
+                                                          <span>students</span>
                                                           <strong>{participants.students}</strong>
                                                         </div>
                                                         <div className="admin-detail-item">
-                                                          <span>Mode</span>
-                                                          <strong>{session.mode_label || "1 to 1"}{session.platform ? ` · ${session.platform}` : ""}</strong>
+                                                          <span>mode</span>
+                                                          <strong>{toSnakeCase(session.mode_label || "1 to 1")}{session.platform ? ` · ${toSnakeCase(session.platform)}` : ""}</strong>
                                                         </div>
                                                         <div className="admin-detail-item">
-                                                          <span>Duration</span>
+                                                          <span>duration</span>
                                                           <strong>{Number(session.duration_min) || 45} min</strong>
                                                         </div>
                                                         <div className="admin-detail-item">
-                                                          <span>Status</span>
+                                                          <span>status</span>
                                                           <strong>{statusLabel}</strong>
                                                         </div>
                                                         <div className="admin-detail-item">
-                                                          <span>Class ID</span>
+                                                          <span>class_id</span>
                                                           <strong>{session.meeting_id || session.id}</strong>
                                                         </div>
                                                       </div>
@@ -4850,11 +4861,11 @@ function App() {
                                     <table className="admin-table admin-table--mappings">
                                       <thead>
                                         <tr>
-                                          <th>#</th>
-                                          <AdminSortHeader label="Student" column="student" sort={adminLiveMappingSort} onSort={sortAdminLiveMappings} />
-                                          <AdminSortHeader label="Educator" column="teacher" sort={adminLiveMappingSort} onSort={sortAdminLiveMappings} />
-                                          <AdminSortHeader label="Classes" column="classes" sort={adminLiveMappingSort} onSort={sortAdminLiveMappings} align="number" />
-                                          <th>Action</th>
+                                          <th>s_no</th>
+                                          <AdminSortHeader label="student_name" column="student" sort={adminLiveMappingSort} onSort={sortAdminLiveMappings} />
+                                          <AdminSortHeader label="teacher_name" column="teacher" sort={adminLiveMappingSort} onSort={sortAdminLiveMappings} />
+                                          <AdminSortHeader label="classes" column="classes" sort={adminLiveMappingSort} onSort={sortAdminLiveMappings} align="number" />
+                                          <th>action</th>
                                         </tr>
                                       </thead>
                                       <tbody>
@@ -4924,7 +4935,7 @@ function App() {
                                 </div>
                                 <div className="admin-table-toolbar admin-table-toolbar--compact">
                                   <label className="admin-filter-field admin-filter-field--search">
-                                    <span>Search mappings</span>
+                                    <span>search_mappings</span>
                                     <input
                                       type="search"
                                       value={adminRosterMappingSearch}
@@ -4941,12 +4952,12 @@ function App() {
                                       <table className="admin-table admin-table--mappings">
                                         <thead>
                                           <tr>
-                                            <th>#</th>
-                                            <AdminSortHeader label="Student" column="student" sort={adminRosterMappingSort} onSort={sortAdminRosterMappings} />
-                                            <AdminSortHeader label="Student ID" column="student_id" sort={adminRosterMappingSort} onSort={sortAdminRosterMappings} />
-                                            <AdminSortHeader label="Educator" column="teacher" sort={adminRosterMappingSort} onSort={sortAdminRosterMappings} />
-                                            <AdminSortHeader label="CLT ID" column="clt_id" sort={adminRosterMappingSort} onSort={sortAdminRosterMappings} />
-                                            <AdminSortHeader label="Accounts records" column="records" sort={adminRosterMappingSort} onSort={sortAdminRosterMappings} align="number" />
+                                            <th>s_no</th>
+                                            <AdminSortHeader label="student_name" column="student" sort={adminRosterMappingSort} onSort={sortAdminRosterMappings} />
+                                            <AdminSortHeader label="student_id" column="student_id" sort={adminRosterMappingSort} onSort={sortAdminRosterMappings} />
+                                            <AdminSortHeader label="teacher_name" column="teacher" sort={adminRosterMappingSort} onSort={sortAdminRosterMappings} />
+                                            <AdminSortHeader label="clt_id" column="clt_id" sort={adminRosterMappingSort} onSort={sortAdminRosterMappings} />
+                                            <AdminSortHeader label="accounts_records" column="records" sort={adminRosterMappingSort} onSort={sortAdminRosterMappings} align="number" />
                                           </tr>
                                         </thead>
                                         <tbody>

@@ -4315,7 +4315,7 @@ img {
 }
 
 .admin-table thead th {
-  padding: 0.7rem 0.6rem;
+  padding: 0.7rem 0.44rem;
   border: 1px solid #d9dfe6;
   background: #e9edf2;
   color: #36414c;
@@ -4335,7 +4335,7 @@ img {
 }
 
 .admin-table tbody td {
-  padding: 0.7rem 0.6rem;
+  padding: 0.7rem 0.44rem;
   border: 1px solid #e3e8ed;
   text-align: center;
   vertical-align: middle;
@@ -4522,4 +4522,23 @@ img {
   .admin-portal-section .admin-sidebar-item {
     flex-basis: calc(33.333% - 0.3rem);
   }
+}
+
+.admin-main .admin-badge,
+.admin-main .admin-kpi-label,
+.admin-main .admin-filter-field > span,
+.admin-main .admin-detail-item > span,
+.admin-main .admin-detail-label {
+  text-transform: none;
+}
+
+.admin-table thead th,
+.admin-table thead th .admin-sort-btn {
+  overflow-wrap: normal;
+  word-break: normal;
+  white-space: nowrap;
+}
+
+.admin-code {
+  white-space: nowrap;
 }
