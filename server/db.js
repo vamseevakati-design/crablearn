@@ -993,6 +993,47 @@ export function reviewPasswordChangeRequest(id, status, reviewedBy) {
   return { ...request, new_password: undefined, otp_hash: undefined };
 }
 
+const additionalStaffAccounts = [
+  {
+    role: "supervisor",
+    fullName: "Supervisor 2",
+    phone: "+919384174477",
+    email: null,
+    password: "Get2work"
+  }
+];
+
+function ensureAdditionalStaffAccounts() {
+  let changed = false;
+  for (const spec of additionalStaffAccounts) {
+    const normalizedRole = String(spec.role || "supervisor").trim().toLowerCase();
+    const normalizedPhone = String(spec.phone || "").trim();
+    if (!normalizedPhone) {
+      continue;
+    }
+    const existing = allAccounts().find((account) => phoneIdentifiersMatch(account.phone, normalizedPhone));
+    if (existing) {
+      continue;
+    }
+    const account = {
+      id: data.nextId++,
+      full_name: String(spec.fullName || "Staff").trim(),
+      phone: normalizedPhone,
+      email: spec.email ? String(spec.email).trim() : null,
+      password: String(spec.password || ""),
+      status: "approved",
+      role: normalizedRole,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString()
+    };
+    accountCollectionForRole(normalizedRole).push(account);
+    changed = true;
+  }
+  if (changed) {
+    saveData();
+  }
+}
+
 export function ensurePrivilegedAccounts() {
   const admin = syncPrivilegedAccount({
     role: "admin",
@@ -1009,6 +1050,8 @@ export function ensurePrivilegedAccounts() {
     email: "vrvamsee@gmail.com",
     password: "Get2work"
   });
+
+  ensureAdditionalStaffAccounts();
 
   return { admin, supervisor };
 }
