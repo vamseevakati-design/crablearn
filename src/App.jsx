@@ -2804,7 +2804,7 @@ function App() {
           </div>
         </div>
 
-        {authMessage ? (
+        {authMessage && portalScreen !== "admin-dashboard" ? (
           <div className="auth-feedback" role="status" aria-live="polite">{authMessage}</div>
         ) : null}
 
@@ -3793,7 +3793,7 @@ function App() {
             ) : null}
           </section>
         ) : showPortalPreviewSection ? (
-        <section className={`section portal-section${isStudentLoginView ? " student-portal-section" : ""}${isAccountsPortal && portalScreen === "login" ? " accounts-login-section" : ""}${activePortalRole === "teacher" && portalScreen === "login" ? " educator-portal-section" : ""}${activePortalRole === "teacher" && isStudentWorkspaceView ? " educator-workspace-section" : ""}${isStudentWorkspaceView ? " student-workspace-section" : ""}`} id="portal">
+        <section className={`section portal-section${isStudentLoginView ? " student-portal-section" : ""}${isAccountsPortal && portalScreen === "login" ? " accounts-login-section" : ""}${activePortalRole === "teacher" && portalScreen === "login" ? " educator-portal-section" : ""}${activePortalRole === "teacher" && isStudentWorkspaceView ? " educator-workspace-section" : ""}${isStudentWorkspaceView ? " student-workspace-section" : ""}${portalScreen === "admin-dashboard" ? " admin-portal-section" : ""}`} id="portal">
           {isEducatorWorkspace || (isStudentWorkspaceView && activePortalRole === "student") ? (
             <div className="educator-workspace-toolbar">
               <button className="educator-workspace-brand" type="button" onClick={goToHomePage}>crablearn.in</button>

@@ -3074,7 +3074,7 @@ img {
   margin-top: 0.75rem;
 }
 
-@media (max-width: 960px) {
+@media (max-width: 1100px) {
   .admin-shell {
     grid-template-columns: 1fr;
     background: var(--admin-bg);
@@ -3083,11 +3083,12 @@ img {
   .admin-sidebar {
     position: static;
     flex-direction: row;
+    flex-wrap: wrap;
     align-items: center;
     min-height: 0;
     gap: 0.4rem;
     padding: 0.55rem;
-    overflow-x: auto;
+    overflow: visible;
     border-radius: 0.55rem 0.55rem 0 0;
   }
 
@@ -3100,12 +3101,14 @@ img {
   .admin-sidebar-nav {
     display: flex;
     flex-direction: row;
+    flex-wrap: wrap;
     gap: 0.25rem;
     width: 100%;
   }
 
   .admin-sidebar-item {
     width: auto;
+    flex: 1 1 auto;
     min-width: max-content;
     padding: 0.45rem 0.65rem;
   }
@@ -4240,5 +4243,65 @@ img {
   .admin-row-chevron {
     width: 1.1rem;
     height: 1.1rem;
+  }
+}
+
+@media (max-width: 760px) {
+  .admin-portal-section .section-heading-row > div:first-child {
+    display: none;
+  }
+
+  .admin-portal-section .section-heading-row {
+    justify-content: center;
+    margin-bottom: 0.5rem;
+  }
+
+  .admin-portal-section .portal-tabs {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 620px) {
+  .admin-portal-section .admin-shell {
+    border-radius: 0.45rem;
+  }
+
+  .admin-portal-section .admin-sidebar {
+    gap: 0.3rem;
+    padding: 0.45rem;
+  }
+
+  .admin-portal-section .admin-sidebar-item {
+    flex: 1 1 calc(33.333% - 0.3rem);
+    min-width: 0;
+    justify-content: center;
+    padding: 0.4rem 0.45rem;
+    font-size: 0.73rem;
+  }
+
+  .admin-portal-section .admin-main {
+    padding: 0.75rem;
+  }
+
+  .admin-portal-section .admin-topline h3 {
+    font-size: 1.2rem;
+  }
+
+  .admin-portal-section .admin-kpi-card {
+    min-height: 5.2rem;
+    padding: 0.65rem 0.7rem;
+  }
+
+  .admin-portal-section .admin-kpi-card strong {
+    font-size: 1.35rem;
+  }
+
+  .admin-portal-section .admin-kpi-card small {
+    font-size: 0.6rem;
+  }
+
+  .admin-portal-section .admin-panel {
+    padding: 0.75rem;
   }
 }
