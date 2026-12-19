@@ -409,7 +409,14 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
     const payload = await fetch(`${apiBaseUrl}/api/junnu/file`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ identifier, password, roomId, file: { name: file.name, size: file.size, data } })
+      body: JSON.stringify({
+        identifier,
+        password,
+        roomToken: roomTokenRef.current || undefined,
+        peerId: peerIdRef.current,
+        roomId,
+        file: { name: file.name, size: file.size, data }
+      })
     }).then((response) => response.json());
     if (payload.file) {
       setSharedFiles((items) => [...items, payload.file]);
@@ -648,7 +655,9 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
     let cancelled = false;
     const connections = new Map();
     const iceQueues = new Map();
-    const directRoom = /^Direct-/i.test(String(roomId || ""));
+    // All Junnu rooms use the durable polling transport so scheduled/group
+    // rooms also work on serverless deployments without a WebSocket server.
+    const directRoom = true;
     connectionsRef.current = connections;
     let socket;
     let pollInFlight = false;

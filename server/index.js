@@ -104,7 +104,7 @@ const app = express();
 const port = Number(process.env.PORT || 4000);
 
 function shouldUseDirectJunnuDb(roomId) {
-  return /^Direct-/i.test(String(roomId || "").trim()) && isAuthDbConfigured();
+  return Boolean(String(roomId || "").trim()) && isAuthDbConfigured();
 }
 
 app.use(cors());
@@ -1087,6 +1087,7 @@ app.post("/api/junnu/file", async (req, res) => {
   const safeRoom = roomId.replace(/[^a-zA-Z0-9._-]/g, "_");
   const safeName = String(file.name || "shared-file").replace(/[^a-zA-Z0-9._-]/g, "_").slice(-180);
   const filename = `${Date.now()}-${safeName}`;
+  const fromPeer = String(req.body?.peerId || "").trim() || `file-${actor.id}`;
   const roomDir = path.join(snapshotDir, safeRoom, "files");
   try {
     fs.mkdirSync(roomDir, { recursive: true });
@@ -1099,9 +1100,27 @@ app.post("/api/junnu/file", async (req, res) => {
     name: safeName,
     url: `/junnu-snapshots/${safeRoom}/files/${filename}`,
     type: match[1],
-    size: Number(file.size) || 0
+    size: Number(file.size) || 0,
+    from: fromPeer,
+    nameBy: actor.full_name || actor.name || "Classmate"
   };
-  junnuSignal({ roomId, from: `file-${actor.id}`, to: "*", type: "file", data: shared });
+  try {
+    if (shouldUseDirectJunnuDb(roomId)) {
+      await directJunnuSignal({
+        roomId,
+        from: fromPeer,
+        to: "*",
+        type: "file",
+        data: shared,
+        allowMissingPeer: true
+      });
+    } else {
+      junnuSignal({ roomId, from: fromPeer, to: "*", type: "file", data: shared });
+    }
+  } catch (error) {
+    console.error("Junnu file signal failed:", error.message);
+    return res.status(503).json({ ok: false, message: "The file was stored but could not be shared with the room." });
+  }
   return res.status(201).json({ ok: true, file: shared });
 });
 

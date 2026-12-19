@@ -1,6 +1,7 @@
 import { queryAuthDatabase } from "./authDb.js";
 import { iceServers } from "./junnu.js";
-import { emptyBoard } from "../shared/junnuBoard.js";
+import { listJunnuSnapshots } from "./db.js";
+import { applyBoardOp, emptyBoard, normalizeBoard } from "../shared/junnuBoard.js";
 
 let schemaPromise = null;
 
@@ -41,6 +42,81 @@ function mapMessages(messages) {
   return Array.isArray(messages) ? messages : [];
 }
 
+function replayRoomHistory(messages) {
+  let board = emptyBoard();
+  const chat = [];
+  const files = [];
+  let presenter = null;
+  for (const message of mapMessages(messages)) {
+    const data = message?.data;
+    if (message?.type === "presenter") {
+      if (data?.active) {
+        presenter = {
+          peerId: message.from,
+          name: data.name || "Presenter"
+        };
+      } else if (presenter?.peerId === message.from) {
+        presenter = null;
+      }
+      continue;
+    }
+    if (message?.type === "board") {
+      if (data?.action !== "laser") {
+        board = applyBoardOp(board, data);
+      }
+      continue;
+    }
+    if (message?.type === "chat") {
+      const text = String(data?.text || "").trim();
+      if (!text) {
+        continue;
+      }
+      chat.push({
+        id: String(data.id || `${message.from}-${Date.now()}`),
+        from: message.from,
+        name: data.name || "Classmate",
+        text: text.slice(0, 1200),
+        replyTo: data.replyTo || null,
+        reactions: {}
+      });
+      if (chat.length > 200) {
+        chat.shift();
+      }
+      continue;
+    }
+    if (message?.type === "chat-reaction" && data?.messageId && data?.emoji) {
+      const target = chat.find((item) => item.id === String(data.messageId));
+      if (target) {
+        const emoji = String(data.emoji).slice(0, 8);
+        target.reactions[emoji] = [...new Set([...(target.reactions[emoji] || []), message.from])];
+      }
+      continue;
+    }
+    if (message?.type === "file" && data?.id && data?.url) {
+      if (!files.some((item) => item.id === String(data.id))) {
+        files.push({
+          id: String(data.id),
+          name: String(data.name || "Shared file").slice(0, 180),
+          url: String(data.url),
+          type: String(data.type || "application/octet-stream"),
+          size: Number(data.size) || 0,
+          from: data.from || message.from,
+          nameBy: data.nameBy || ""
+        });
+        if (files.length > 50) {
+          files.shift();
+        }
+      }
+    }
+  }
+  return {
+    board: normalizeBoard(board),
+    chat,
+    files,
+    presenter
+  };
+}
+
 export async function directJunnuJoin({ roomId, peerId, name }) {
   if (!roomId || !peerId) {
     throw new Error("ROOM_REQUIRED");
@@ -69,28 +145,49 @@ export async function directJunnuJoin({ roomId, peerId, name }) {
       SELECT COALESCE(MAX(id), 0)::bigint AS max_id
       FROM junnu_direct_signals
       WHERE room_id = $1
+    ),
+    history AS (
+      SELECT COALESCE(
+        JSON_AGG(
+          JSON_BUILD_OBJECT(
+            'id', s.id,
+            'from', s.from_peer,
+            'type', s.type,
+            'data', s.data
+          )
+          ORDER BY s.id
+        ),
+        '[]'::json
+      ) AS messages
+      FROM junnu_direct_signals s
+      WHERE s.room_id = $1
+        AND s.created_at > NOW() - INTERVAL '2 hours'
+        AND s.type IN ('board', 'chat', 'chat-reaction', 'file', 'presenter')
     )
     SELECT
       COALESCE((
         SELECT JSON_AGG(JSON_BUILD_OBJECT('peerId', p.peer_id, 'name', p.name))
         FROM peers p
       ), '[]'::json) AS peers,
-      (SELECT max_id FROM latest) AS after;
+      (SELECT max_id FROM latest) AS after,
+      (SELECT messages FROM history) AS history;
   `, [roomId, peerId, String(name || "Guest").trim() || "Guest"]);
   const row = result.rows[0] || {};
+  const history = replayRoomHistory(mapMessages(row.history));
   return {
     peerId,
     peers: mapPeers(row.peers),
     iceServers: iceServers(),
     after: Number(row.after) || 0,
-    board: emptyBoard(),
-    chat: [],
-    files: [],
-    snapshots: []
+    board: history.board,
+    chat: history.chat,
+    files: history.files,
+    presenter: history.presenter,
+    snapshots: listJunnuSnapshots(roomId)
   };
 }
 
-export async function directJunnuSignal({ roomId, from, to, type, data }) {
+export async function directJunnuSignal({ roomId, from, to, type, data, allowMissingPeer = false }) {
   if (!roomId || !from || !to || !type) {
     throw new Error("SIGNAL_REQUIRED");
   }
@@ -103,9 +200,10 @@ export async function directJunnuSignal({ roomId, from, to, type, data }) {
       RETURNING peer_id
     )
     INSERT INTO junnu_direct_signals (room_id, from_peer, to_peer, type, data)
-    SELECT $1, $2, $3, $4, $5::jsonb FROM seen
+    SELECT $1, $2, $3, $4, $5::jsonb
+    WHERE $6::boolean OR EXISTS (SELECT 1 FROM seen)
     RETURNING id;
-  `, [roomId, String(from), String(to || "*"), String(type), JSON.stringify(data ?? null)]);
+  `, [roomId, String(from), String(to || "*"), String(type), JSON.stringify(data ?? null), Boolean(allowMissingPeer)]);
   const inserted = result.rows[0];
   if (!inserted) {
     throw new Error("PEER_NOT_JOINED");
