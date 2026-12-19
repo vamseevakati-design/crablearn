@@ -702,6 +702,26 @@ export async function getRosterDirectory() {
   };
 }
 
+// Rename a person across the Accounts roster by their stable student/clt ID.
+// Roster-only People records have no login profile, so their display name is
+// the only profile field that can be edited from the People directory.
+export async function renameRosterPerson({ role, identifier, fullName } = {}) {
+  const normalizedRole = String(role || "").trim().toLowerCase();
+  const normalizedIdentifier = String(identifier || "").trim();
+  const normalizedName = String(fullName || "").trim();
+  if (!["student", "teacher"].includes(normalizedRole) || !normalizedIdentifier || !normalizedName) {
+    return 0;
+  }
+  await ensureAccountsSchema();
+  const nameColumn = normalizedRole === "teacher" ? "teacher_name" : "student_name";
+  const idColumn = normalizedRole === "teacher" ? "clt_id" : "student_id";
+  const result = await getPool().query(
+    `UPDATE account_entries SET ${nameColumn} = $1 WHERE ${idColumn} = $2`,
+    [normalizedName, normalizedIdentifier]
+  );
+  return Number(result.rowCount) || 0;
+}
+
 export async function getRosterSubjects() {
   await ensureAccountsSchema();
   // Filter out rows that are currency totals or clearly not subject/sub-type names.

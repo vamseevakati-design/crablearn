@@ -1,0 +1,234 @@
+/* Admin account profile editor */
+.admin-icon-btn--blue {
+  background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+  color: #ffffff;
+}
+
+.admin-people-notice {
+  margin: 0 0 0.8rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid #a7dfb4;
+  border-radius: 0.35rem;
+  background: #f0fbf2;
+  color: #166534;
+  font-size: 0.76rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.admin-edit-note {
+  align-self: center;
+  color: #8a5a13;
+  font-size: 0.69rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.admin-edit-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(15, 23, 42, 0.56);
+  backdrop-filter: blur(3px);
+}
+
+.admin-edit-modal {
+  --admin-blue: #2563eb;
+  --admin-green: #16a34a;
+  --admin-red: #dc2626;
+  width: min(100%, 35rem);
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  border-radius: 0.7rem;
+  background: #ffffff;
+  color: #20262d;
+  box-shadow: 0 26px 70px rgba(15, 23, 42, 0.34);
+}
+
+.admin-edit-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.2rem 1.35rem 0.95rem;
+  border-bottom: 1px solid #e5e9ee;
+}
+
+.admin-edit-eyebrow {
+  display: block;
+  color: #2563eb;
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+
+.admin-edit-head h3 {
+  margin: 0.22rem 0 0.28rem;
+  color: #20262d;
+  font-size: 1.22rem;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+.admin-edit-head p {
+  margin: 0;
+  color: #66717c;
+  font-size: 0.72rem;
+  line-height: 1.45;
+}
+
+.admin-edit-close {
+  display: inline-grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 1px solid #d9e0e7;
+  border-radius: 0.3rem;
+  background: #ffffff;
+  color: #58636e;
+  font: inherit;
+  font-size: 1.15rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.admin-edit-close:hover:not(:disabled) {
+  border-color: #b7c2cd;
+  background: #f5f7f9;
+  color: #20262d;
+}
+
+.admin-edit-close:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.admin-edit-form {
+  display: grid;
+  gap: 0.95rem;
+  padding: 1.1rem 1.35rem 1.3rem;
+}
+
+.admin-edit-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.8rem;
+}
+
+.admin-edit-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.32rem;
+  color: #3a4652;
+  font-size: 0.71rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.admin-edit-field--wide {
+  grid-column: 1 / -1;
+}
+
+.admin-edit-field input {
+  width: 100%;
+  min-height: 2.35rem;
+  box-sizing: border-box;
+  padding: 0.48rem 0.65rem;
+  border: 1px solid #cbd3dc;
+  border-radius: 0.3rem;
+  background: #ffffff;
+  color: #20262d;
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 500;
+}
+
+.admin-edit-field input::placeholder {
+  color: #98a2ad;
+  font-weight: 400;
+}
+
+.admin-edit-field input:focus {
+  outline: 2px solid rgba(37, 99, 235, 0.26);
+  outline-offset: 1px;
+  border-color: #2563eb;
+}
+
+.admin-edit-field input:disabled {
+  background: #f3f5f7;
+  color: #66717c;
+}
+
+.admin-edit-hint {
+  margin: 0;
+  color: #66717c;
+  font-size: 0.72rem;
+  line-height: 1.55;
+}
+
+.admin-edit-error {
+  padding: 0.58rem 0.7rem;
+  border: 1px solid #f0b4ae;
+  border-radius: 0.35rem;
+  background: #fff4f2;
+  color: #9f2d25;
+  font-size: 0.76rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.admin-edit-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.55rem;
+  padding-top: 0.1rem;
+}
+
+.admin-edit-actions .admin-btn {
+  min-height: 2.2rem;
+  padding: 0.45rem 0.9rem;
+  font-size: 0.77rem;
+}
+
+@media (max-width: 600px) {
+  .admin-edit-backdrop {
+    align-items: flex-end;
+    padding: 0.6rem;
+  }
+
+  .admin-edit-modal {
+    max-height: calc(100vh - 1.2rem);
+    border-radius: 0.65rem;
+  }
+
+  .admin-edit-head {
+    padding: 1rem 1rem 0.8rem;
+  }
+
+  .admin-edit-form {
+    padding: 0.9rem 1rem 1.1rem;
+  }
+
+  .admin-edit-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-edit-field--wide {
+    grid-column: auto;
+  }
+
+  .admin-edit-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+}

@@ -408,6 +408,88 @@ export function listStudents() {
   return allAccounts();
 }
 
+export function findLocalAccountById(role, id) {
+  const normalizedRole = String(role || "").trim().toLowerCase();
+  const numericId = Number(id);
+  if (!["student", "teacher"].includes(normalizedRole) || !Number.isFinite(numericId) || numericId <= 0) {
+    return null;
+  }
+  return accountCollectionForRole(normalizedRole).find((account) => Number(account.id) === numericId) || null;
+}
+
+export function findLocalAccountByContact({ role, phone = "", email = "" } = {}) {
+  const normalizedRole = String(role || "").trim().toLowerCase();
+  if (!["student", "teacher"].includes(normalizedRole)) {
+    return null;
+  }
+  const normalizedEmail = String(email || "").trim().toLowerCase();
+  const normalizedPhone = String(phone || "").trim();
+  if (!normalizedEmail && !normalizedPhone) {
+    return null;
+  }
+  return accountCollectionForRole(normalizedRole).find((account) => (
+    (normalizedPhone && phoneIdentifiersMatch(account.phone, normalizedPhone)) ||
+    (normalizedEmail && String(account.email || "").trim().toLowerCase() === normalizedEmail)
+  )) || null;
+}
+
+export function updateLocalAccountProfile({
+  role,
+  id,
+  fullName,
+  phone = "",
+  email = "",
+  qualification = "",
+  specialization = ""
+} = {}) {
+  const normalizedRole = String(role || "").trim().toLowerCase();
+  const numericId = Number(id);
+  const normalizedName = String(fullName || "").trim();
+  if (!["student", "teacher"].includes(normalizedRole) || !Number.isFinite(numericId) || numericId <= 0) {
+    return null;
+  }
+  if (!normalizedName) {
+    throw new Error("PROFILE_REQUIRED");
+  }
+  const target = accountCollectionForRole(normalizedRole).find((account) => Number(account.id) === numericId);
+  if (!target) {
+    return null;
+  }
+  const normalizedPhone = String(phone || "").trim();
+  const normalizedEmail = String(email || "").trim().toLowerCase();
+  if (!normalizedPhone && !normalizedEmail) {
+    throw new Error("PROFILE_REQUIRED");
+  }
+  // Legacy JSON data can contain the same phone/email on more than one record
+  // (for example an educator and a staff account). Keep those accounts editable
+  // when a contact is left unchanged, while still rejecting a new duplicate.
+  const phoneChanged = Boolean(normalizedPhone) && !phoneIdentifiersMatch(target.phone, normalizedPhone);
+  const emailChanged = Boolean(normalizedEmail) && String(target.email || "").trim().toLowerCase() !== normalizedEmail;
+  const conflict = allAccounts().find((account) => (
+    account !== target &&
+    (
+      (phoneChanged && phoneIdentifiersMatch(account.phone, normalizedPhone)) ||
+      (emailChanged && String(account.email || "").trim().toLowerCase() === normalizedEmail)
+    )
+  ));
+  if (conflict) {
+    throw new Error("PROFILE_CONFLICT");
+  }
+  const nameParts = normalizedName.split(/\s+/);
+  target.full_name = normalizedName;
+  target.first_name = nameParts[0] || "";
+  target.last_name = nameParts.slice(1).join(" ");
+  target.phone = normalizedPhone || null;
+  target.email = normalizedEmail || null;
+  if (normalizedRole === "teacher") {
+    target.qualification = String(qualification || "").trim() || null;
+    target.specialization = String(specialization || "").trim() || null;
+  }
+  target.updated_at = new Date().toISOString();
+  saveData();
+  return target;
+}
+
 export function toPublicUser(user) {
   if (!user) {
     return null;

@@ -99,7 +99,7 @@ function getPool() {
 
 function mapAccount(row, role) {
   return {
-    id: role === "teacher" ? row.educator_id : (row.student_id || row.id),
+    id: role === "teacher" ? (row.educator_id ?? row.id) : (row.student_id ?? row.id),
     full_name: row.full_name,
     first_name: row.first_name,
     last_name: row.last_name,
@@ -119,6 +119,40 @@ function mapAccount(row, role) {
     created_at: row.created_at,
     updated_at: row.updated_at
   };
+}
+
+const AUTH_TABLE_ROLES = new Set(["student", "admin", "supervisor", "engineer", "accounts"]);
+const authTableMetaCache = new Map();
+
+function studentTableRole(row) {
+  const role = String(row?.role || "").trim().toLowerCase();
+  return AUTH_TABLE_ROLES.has(role) ? role : "student";
+}
+
+function safeMappedAccount(row, role) {
+  const account = mapAccount(row, role);
+  delete account.password;
+  return account;
+}
+
+async function getAuthTableMeta(role) {
+  const normalizedRole = role === "teacher" ? "teacher" : "student";
+  const table = normalizedRole === "teacher" ? "educators" : "students";
+  let meta = authTableMetaCache.get(table);
+  if (!meta) {
+    const columnsResult = await getPool().query(
+      `SELECT column_name
+       FROM information_schema.columns
+       WHERE table_schema = current_schema() AND table_name = $1`,
+      [table]
+    );
+    const columns = new Set(columnsResult.rows.map((row) => row.column_name));
+    const preferredId = normalizedRole === "teacher" ? "educator_id" : "student_id";
+    const idColumn = columns.has(preferredId) ? preferredId : "id";
+    meta = { table, columns, idColumn, normalizedRole };
+    authTableMetaCache.set(table, meta);
+  }
+  return meta;
 }
 
 export async function ensureAuthSchema() {
@@ -231,15 +265,118 @@ export async function listRegisteredAccounts() {
   if (!isAuthDbConfigured()) {
     return [];
   }
-  const result = await getPool().query(`
-    SELECT student_id AS id, full_name, first_name, last_name, phone, email, status, created_at, updated_at, 'student' AS role
-    FROM students
-    UNION ALL
-    SELECT educator_id AS id, full_name, first_name, last_name, phone, email, status, created_at, updated_at, 'teacher' AS role
-    FROM educators
-    ORDER BY created_at DESC
-  `);
-  return result.rows;
+  // Schema variants exist between local dev and hosted Postgres: some tables
+  // use student_id/educator_id, while others use id. SELECT * + JS mapping
+  // supports both and also exposes qualification/specialization for editing.
+  const [studentsResult, educatorsResult] = await Promise.all([
+    getPool().query("SELECT * FROM students"),
+    getPool().query("SELECT * FROM educators")
+  ]);
+  return [
+    ...studentsResult.rows.map((row) => safeMappedAccount(row, studentTableRole(row))),
+    ...educatorsResult.rows.map((row) => safeMappedAccount(row, "teacher"))
+  ].sort((left, right) => new Date(right.created_at || 0).getTime() - new Date(left.created_at || 0).getTime());
+}
+
+export async function getRegisteredAccountById(role, id) {
+  if (!isAuthDbConfigured() || !["student", "teacher"].includes(role)) {
+    return null;
+  }
+  const numericId = Number(id);
+  if (!Number.isFinite(numericId) || numericId <= 0) {
+    return null;
+  }
+  const meta = await getAuthTableMeta(role);
+  const result = await getPool().query(
+    `SELECT * FROM ${meta.table} WHERE ${meta.idColumn} = $1 LIMIT 1`,
+    [numericId]
+  );
+  return result.rows[0] ? safeMappedAccount(result.rows[0], role) : null;
+}
+
+export async function findRegisteredAccountByContact({ role, phone = "", email = "" } = {}) {
+  if (!isAuthDbConfigured() || !["student", "teacher"].includes(role)) {
+    return null;
+  }
+  const meta = await getAuthTableMeta(role);
+  const normalizedEmail = String(email || "").trim().toLowerCase();
+  const normalizedPhone = String(phone || "").replace(/\D/g, "");
+  if (!normalizedEmail && !normalizedPhone) {
+    return null;
+  }
+  const conditions = [];
+  const params = [];
+  if (normalizedEmail) {
+    params.push(normalizedEmail);
+    conditions.push(`LOWER(COALESCE(email, '')) = $${params.length}`);
+  }
+  if (normalizedPhone) {
+    params.push(normalizedPhone);
+    conditions.push(`regexp_replace(COALESCE(phone, ''), '\\D', '', 'g') LIKE '%' || RIGHT($${params.length}, 10)`);
+  }
+  const result = await getPool().query(
+    `SELECT * FROM ${meta.table} WHERE (${conditions.join(" OR ")}) LIMIT 1`,
+    params
+  );
+  return result.rows[0] ? safeMappedAccount(result.rows[0], role) : null;
+}
+
+export async function updateRegisteredAccountProfile({
+  role,
+  id,
+  fullName,
+  phone = "",
+  email = "",
+  qualification = "",
+  specialization = ""
+} = {}) {
+  if (!isAuthDbConfigured() || !["student", "teacher"].includes(role)) {
+    return null;
+  }
+  const numericId = Number(id);
+  const normalizedName = String(fullName || "").trim();
+  if (!Number.isFinite(numericId) || numericId <= 0 || !normalizedName) {
+    return null;
+  }
+  const meta = await getAuthTableMeta(role);
+  const nameParts = normalizedName.split(/\s+/);
+  const firstName = nameParts[0] || "";
+  const lastName = nameParts.slice(1).join(" ");
+  const normalizedPhone = String(phone || "").trim();
+  const normalizedEmail = String(email || "").trim().toLowerCase();
+  const values = [];
+  const updates = [];
+  const setColumn = (column, value) => {
+    if (!meta.columns.has(column)) {
+      return;
+    }
+    values.push(value);
+    updates.push(`${column} = $${values.length}`);
+  };
+  setColumn("full_name", normalizedName);
+  setColumn("first_name", firstName);
+  setColumn("last_name", lastName);
+  setColumn("phone", normalizedPhone || null);
+  setColumn("email", normalizedEmail || null);
+  if (role === "teacher") {
+    setColumn("qualification", String(qualification || "").trim() || null);
+    setColumn("specialization", String(specialization || "").trim() || null);
+  }
+  if (meta.columns.has("updated_at")) {
+    updates.push("updated_at = NOW()");
+  }
+  if (!updates.length) {
+    return null;
+  }
+  values.push(numericId);
+  const result = await getPool().query(
+    `UPDATE ${meta.table}
+     SET ${updates.join(", ")}
+     WHERE ${meta.idColumn} = $${values.length}
+     RETURNING *`,
+    values
+  );
+  return result.rows[0] ? safeMappedAccount(result.rows[0], role) : null;
 }
 
 export async function pingAuthDatabase() {

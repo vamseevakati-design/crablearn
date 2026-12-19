@@ -5,6 +5,7 @@ import ErrorBoundary from "./ErrorBoundary";
 import "../Sample.css";
 import "./premium.css";
 import "./push.css";
+import "./admin-edit.css";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>

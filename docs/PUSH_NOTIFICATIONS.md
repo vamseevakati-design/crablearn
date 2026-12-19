@@ -504,7 +504,7 @@ devices/notifications, snapshot and restore policies, and clean up their rows.
 They refuse to run against a non-local PostgreSQL host unless
 `PUSH_TEST_ALLOW_REMOTE_DB=1` is deliberately set.
 
-At delivery time the suite contains **51 automated tests**, all passing against
+At delivery time the suite contains **58 automated tests**, all passing against
 the local PostgreSQL database with mocked Firebase/Novu/AI providers.
 
 ### Live Firebase verification

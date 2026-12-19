@@ -5,6 +5,7 @@ import JunnuRoom from "./JunnuRoom";
 import NotificationInbox from "./NotificationInbox";
 import PushNotificationControls from "./PushNotificationControls";
 import AdminPushCenter from "./AdminPushCenter";
+import AdminAccountEditModal from "./AdminAccountEditModal";
 import { unregisterCurrentDeviceForLogout } from "./services/pushNotificationService";
 
 const JunnuLargeRoom = lazy(() => import("./JunnuLargeRoom"));
@@ -766,11 +767,11 @@ function buildAdminPeopleRows({ users, roster, classes, assignments }) {
   const rows = [];
 
   const displayName = (loginName, rosterName) => {
-    const names = [String(loginName || "").trim(), String(rosterName || "").trim()].filter(Boolean);
-    if (!names.length) {
-      return "Unnamed account";
+    const login = String(loginName || "").trim();
+    if (login) {
+      return login;
     }
-    return names.sort((left, right) => right.length - left.length)[0];
+    return String(rosterName || "").trim() || "Unnamed account";
   };
 
   const findRosterMatch = (name, rosterEntries, usedSet) => {
@@ -900,6 +901,16 @@ function buildAdminPeopleRows({ users, roster, classes, assignments }) {
     }
     return String(left.fullName || "").localeCompare(String(right.fullName || ""));
   });
+}
+
+function canEditAdminPerson(person) {
+  if (!person || !["student", "teacher"].includes(person.role)) {
+    return false;
+  }
+  if (person.loginUser?.id) {
+    return true;
+  }
+  return Boolean(person.rosterEntry && person.identifier);
 }
 
 function compareAdminText(left, right) {
@@ -1094,6 +1105,14 @@ function AdminActionIcon({ name }) {
       </svg>
     );
   }
+  if (name === "edit") {
+    return (
+      <svg {...common}>
+        <path d="M10.8 2.3l2.9 2.9-7.6 7.6-3.5.6.6-3.5 7.6-7.6Z" />
+        <path d="M9.2 3.9l2.9 2.9" />
+      </svg>
+    );
+  }
   return null;
 }
 
@@ -1258,6 +1277,8 @@ function App() {
   const [adminPeopleSearch, setAdminPeopleSearch] = useState("");
   const [adminPeoplePage, setAdminPeoplePage] = useState(1);
   const [adminPeopleSort, setAdminPeopleSort] = useState({ key: "role", direction: "asc" });
+  const [editingAccount, setEditingAccount] = useState(null);
+  const [adminPeopleNotice, setAdminPeopleNotice] = useState("");
   const [adminClassFilter, setAdminClassFilter] = useState("all");
   const [adminClassSearch, setAdminClassSearch] = useState("");
   const [adminClassPage, setAdminClassPage] = useState(1);
@@ -2140,8 +2161,58 @@ function App() {
     }
   }
 
+  function openEditAccount(person) {
+    if (!canEditAdminPerson(person)) {
+      return;
+    }
+    setAdminPeopleNotice("");
+    setEditingAccount(person);
+  }
+
+  async function handleAdminUpdateAccount(payload) {
+    if (!currentUser) {
+      throw new Error("Please sign in as admin or supervisor first.");
+    }
+    if (!adminPassword) {
+      throw new Error("Enter your admin/supervisor password to continue.");
+    }
+    let response;
+    try {
+      response = await fetch(`${apiBaseUrl}/api/admin/users/update`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          adminIdentifier: currentUser.full_name || currentUser.phone,
+          adminPassword,
+          ...payload
+        })
+      });
+    } catch (error) {
+      throw new Error("Admin service is unavailable. Please check API and try again.");
+    }
+
+    let result = null;
+    try {
+      result = await response.json();
+    } catch (error) {
+      result = null;
+    }
+    if (!response.ok || !result?.ok) {
+      throw new Error(result?.message || "Could not update the account.");
+    }
+
+    setEditingAccount(null);
+    setAdminActionMessage(result.message || "Account profile updated.");
+    await handleAdminListUsers();
+    setAdminPeopleNotice(result.message || "Account profile updated.");
+    return result;
+  }
+
   async function handleAdminListUsers() {
     setAdminUsersLoading(true);
+    setAdminPeopleNotice("");
     const result = await runAdminAction("/api/admin/users/list", {});
     if (result?.ok && Array.isArray(result.users)) {
       setAdminUsers(result.users);
@@ -4448,6 +4519,9 @@ function App() {
                                   <p>{adminFilteredPeople.length} matching record{adminFilteredPeople.length === 1 ? "" : "s"} from login accounts and the Accounts roster.</p>
                                 </div>
                               </div>
+                              {adminPeopleNotice ? (
+                                <div className="admin-people-notice" role="status">{adminPeopleNotice}</div>
+                              ) : null}
                               <div className="admin-table-toolbar">
                                 <label className="admin-filter-field admin-filter-field--search">
                                   <span>search</span>
@@ -4578,6 +4652,14 @@ function App() {
                                                       Classes ({person.scheduledClasses})
                                                     </button>
                                                     <div className="admin-action-icon-row">
+                                                      {canEditAdminPerson(person) ? (
+                                                        <AdminIconButton
+                                                          tone="blue"
+                                                          label={`Edit ${person.fullName}`}
+                                                          icon="edit"
+                                                          onClick={() => openEditAccount(person)}
+                                                        />
+                                                      ) : null}
                                                       <AdminIconButton
                                                         tone="yellow"
                                                         label={`Open details for ${person.fullName}`}
@@ -4641,6 +4723,18 @@ function App() {
                                                         </div>
                                                       </div>
                                                       <div className="admin-detail-actions">
+                                                        {canEditAdminPerson(person) ? (
+                                                          <button
+                                                            className="admin-btn admin-btn--primary admin-btn--small"
+                                                            type="button"
+                                                            onClick={(event) => {
+                                                              event.stopPropagation();
+                                                              openEditAccount(person);
+                                                            }}
+                                                          >
+                                                            Edit profile
+                                                          </button>
+                                                        ) : null}
                                                         {supportsClasses && person.scheduledClasses > 0 ? (
                                                           <button
                                                             className="admin-btn admin-btn--primary admin-btn--small"
@@ -4651,7 +4745,10 @@ function App() {
                                                             }}
                                                           >
                                                             View classes
-                                                          </button>
+                                                            </button>
+                                                        ) : null}
+                                                        {!person.loginUser && canEditAdminPerson(person) ? (
+                                                          <span className="admin-edit-note">Roster-only record — only the Accounts display name can be edited here.</span>
                                                         ) : null}
                                                         {person.mappingNames.length ? (
                                                           <button
@@ -5429,6 +5526,14 @@ function App() {
           </>
         )}
       </main>
+      {editingAccount ? (
+        <AdminAccountEditModal
+          key={editingAccount.key}
+          person={editingAccount}
+          onClose={() => setEditingAccount(null)}
+          onSave={handleAdminUpdateAccount}
+        />
+      ) : null}
     </div>
   );
 }
