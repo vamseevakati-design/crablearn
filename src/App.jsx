@@ -1189,6 +1189,7 @@ function toMeetingStartIso(localValue) {
 
 function App() {
   const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || "";
+  const junnuApiBaseUrl = import.meta.env.VITE_JUNNU_API_BASE_URL || apiBaseUrl;
   const initialPortalSession = readPortalSession();
   const [openNav, setOpenNav] = useState(null);
   const [signInMenuOpen, setSignInMenuOpen] = useState(false);
@@ -1315,7 +1316,7 @@ function App() {
     ? activeMeeting.kind === "m2m" || (Array.isArray(activeMeeting.participant_ids) && activeMeeting.participant_ids.length > 2)
     : false;
   const junnuRoomProps = activeMeeting ? {
-    apiBaseUrl,
+    apiBaseUrl: junnuApiBaseUrl,
     roomId: junnuRoomId(activeMeeting),
     displayName: learnerName,
     identifier: currentUser?.phone || currentUser?.full_name || "",

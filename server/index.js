@@ -885,9 +885,11 @@ app.post("/api/junnu/join", async (req, res) => {
       });
     }
     const roomToken = createJunnuRoomToken({ actor, roomId });
+    const wsSignalingAvailable = process.env.VERCEL !== "1" && process.env.JUNNU_WS_SIGNALING !== "0";
     return res.json({
       ok: true,
       ...payload,
+      ...(wsSignalingAvailable ? { wsSignaling: true } : {}),
       ...(roomToken ? { roomToken: roomToken.token, roomTokenExpiresAt: roomToken.expiresAt } : {})
     });
   } catch (error) {

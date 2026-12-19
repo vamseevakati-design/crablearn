@@ -37,6 +37,17 @@ function junnuWsUrl(apiBaseUrl) {
   return `${protocol}//${window.location.host}/junnu-ws`;
 }
 
+function junnuAssetUrl(url, apiBaseUrl) {
+  const value = String(url || "");
+  if (!value || value.startsWith("data:") || /^[a-z][a-z0-9+.-]*:\/\//i.test(value)) {
+    return value;
+  }
+  if (value.startsWith("/") && apiBaseUrl) {
+    return `${String(apiBaseUrl).replace(/\/+$/, "")}${value}`;
+  }
+  return value;
+}
+
 async function requestMediaWithTimeout(constraints, timeoutMs = 8000) {
   const request = navigator.mediaDevices.getUserMedia(constraints).catch(() => null);
   const timeout = new Promise((resolve) => window.setTimeout(() => resolve(null), timeoutMs));
@@ -655,12 +666,33 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
     let cancelled = false;
     const connections = new Map();
     const iceQueues = new Map();
-    // All Junnu rooms use the durable polling transport so scheduled/group
-    // rooms also work on serverless deployments without a WebSocket server.
-    const directRoom = true;
+    // Junnu rooms default to the durable polling transport. A non-Vercel API
+    // advertises WebSocket signaling in its join response for lower-latency,
+    // lower-request-rate signaling while retaining polling as the fallback.
+    let directRoom = true;
     connectionsRef.current = connections;
     let socket;
     let pollInFlight = false;
+    let socketReconnectTimer = null;
+    let socketRetry = 0;
+    const seenSignalIds = new Set();
+    const seenSignalOrder = [];
+
+    function markSignalSeen(message) {
+      if (!message || message.id == null) {
+        return true;
+      }
+      const key = String(message.id);
+      if (seenSignalIds.has(key)) {
+        return false;
+      }
+      seenSignalIds.add(key);
+      seenSignalOrder.push(key);
+      if (seenSignalOrder.length > 1000) {
+        seenSignalIds.delete(seenSignalOrder.shift());
+      }
+      return true;
+    }
 
     function updateTiles() {
       setRemoteTiles([...connections.entries()].map(([peerId, item]) => ({
@@ -900,13 +932,31 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
       updateTiles();
     }
 
+    function scheduleSocketReconnect() {
+      if (cancelled || directRoom || socketReconnectTimer) {
+        return;
+      }
+      const delay = Math.min(15000, 1000 * 2 ** Math.min(socketRetry, 4));
+      socketRetry += 1;
+      socketReconnectTimer = window.setTimeout(() => {
+        socketReconnectTimer = null;
+        if (!cancelled) {
+          openSocket();
+        }
+      }, delay);
+    }
+
     function openSocket() {
       if (directRoom) {
+        return;
+      }
+      if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) {
         return;
       }
       try {
         socket = new WebSocket(junnuWsUrl(apiBaseUrl));
       } catch (_error) {
+        scheduleSocketReconnect();
         return;
       }
       socket.onopen = () => {
@@ -914,6 +964,8 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
           type: "hello",
           identifier,
           password,
+          role: userRole,
+          roomToken: roomTokenRef.current || undefined,
           roomId,
           peerId: peerIdRef.current
         }));
@@ -926,15 +978,17 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
           return;
         }
         if (payload.kind === "ready") {
+          socketRetry = 0;
           wsReadyRef.current = true;
           return;
         }
-        if (payload.kind === "signal" && payload.message) {
+        if (payload.kind === "signal" && payload.message && markSignalSeen(payload.message)) {
           handleMessage(payload.message);
         }
       };
       socket.onclose = () => {
         wsReadyRef.current = false;
+        scheduleSocketReconnect();
       };
     }
 
@@ -974,6 +1028,7 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
       if (cancelled) {
         return;
       }
+      directRoom = !joined.wsSignaling;
       roomTokenRef.current = String(joined.roomToken || "");
       iceServersRef.current = joined.iceServers || iceServersRef.current;
       afterRef.current = joined.after || 0;
@@ -1009,8 +1064,8 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
             applyPresenter(snapshot.presenter || null);
           }
           await syncPeers(snapshot.peers || []);
-          if (!wsReadyRef.current) {
-            for (const message of snapshot.messages || []) {
+          for (const message of snapshot.messages || []) {
+            if (markSignalSeen(message)) {
               await handleMessage(message);
             }
           }
@@ -1031,9 +1086,23 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
         }
       }
 
-      const timer = window.setInterval(poll, directRoom ? 700 : (wsReadyRef.current ? 2000 : 280));
+      let pollTimer = null;
+      const schedulePoll = () => {
+        if (cancelled) {
+          return;
+        }
+        const delay = directRoom ? 700 : (wsReadyRef.current ? 2000 : 700);
+        pollTimer = window.setTimeout(async () => {
+          if (cancelled) {
+            return;
+          }
+          await poll();
+          schedulePoll();
+        }, delay);
+      };
       await poll();
-      return () => window.clearInterval(timer);
+      schedulePoll();
+      return () => window.clearTimeout(pollTimer);
     }
 
     let stopPoll = () => {};
@@ -1052,6 +1121,10 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
     return () => {
       cancelled = true;
       stopPoll();
+      if (socketReconnectTimer) {
+        window.clearTimeout(socketReconnectTimer);
+        socketReconnectTimer = null;
+      }
       wsReadyRef.current = false;
       socket?.close();
       post("/api/junnu/leave", {
@@ -1390,7 +1463,7 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
         </form>
         <div className="junnu-files">
           <label>Share file<input type="file" onChange={shareFile} /></label>
-          {sharedFiles.map((file) => <a key={file.id} href={file.url} target="_blank" rel="noreferrer">{file.name}</a>)}
+          {sharedFiles.map((file) => <a key={file.id} href={junnuAssetUrl(file.url, apiBaseUrl)} target="_blank" rel="noreferrer">{file.name}</a>)}
         </div>
       </section> : null}</div> : null}
       {workspace === "notes" ? <div className="junnu-board-pane">
@@ -1464,7 +1537,7 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
         {snapshots.length ? (
           <div className="junnu-snapshots">
             {snapshots.slice(-4).map((item) => (
-              <a key={item.id} href={item.url} target="_blank" rel="noreferrer">Board {(item.page_index || 0) + 1}</a>
+              <a key={item.id} href={junnuAssetUrl(item.url, apiBaseUrl)} target="_blank" rel="noreferrer">Board {(item.page_index || 0) + 1}</a>
             ))}
           </div>
         ) : null}

@@ -150,6 +150,14 @@ export function junnuBroadcast(roomId, message, exceptPeerId) {
   }
 }
 
+export function junnuSendToPeer(roomId, peerId, message) {
+  const socket = sockets.get(String(roomId || "").trim())?.get(String(peerId || "").trim());
+  if (!socket || socket.readyState !== 1) {
+    return;
+  }
+  socket.send(JSON.stringify(message));
+}
+
 export function junnuJoin({ roomId, peerId, name }) {
   const room = getRoom(roomId);
   if (!room || !peerId) {
