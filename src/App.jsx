@@ -3,6 +3,9 @@ import AccountsPage from "./AccountsPage";
 import ErrorBoundary from "./ErrorBoundary";
 import JunnuRoom from "./JunnuRoom";
 import NotificationInbox from "./NotificationInbox";
+import PushNotificationControls from "./PushNotificationControls";
+import AdminPushCenter from "./AdminPushCenter";
+import { unregisterCurrentDeviceForLogout } from "./services/pushNotificationService";
 
 const JunnuLargeRoom = lazy(() => import("./JunnuLargeRoom"));
 
@@ -1216,6 +1219,7 @@ function App() {
   const [passwordRequestId, setPasswordRequestId] = useState("");
   const whyViewportRef = useRef(null);
   const sessionPasswordRef = useRef(initialPortalSession?.password || "");
+  const [pushSessionToken, setPushSessionToken] = useState(initialPortalSession?.sessionToken || "");
   const [currentUser, setCurrentUser] = useState(initialPortalSession?.user || null);
   const [mappedRoster, setMappedRoster] = useState(initialPortalSession?.assignments || []);
   const [classPack, setClassPack] = useState(initialPortalSession?.classes || { month_label: "", eligible: 0, pending: 0, sessions: [] });
@@ -1457,6 +1461,12 @@ function App() {
       count: adminPendingTotal
     },
     {
+      id: "push",
+      label: "Push",
+      description: "Review AI-drafted notifications and configure automated push policies.",
+      count: 0
+    },
+    {
       id: "tools",
       label: "Tools",
       description: "Admin verification, scheduling, and account management.",
@@ -1538,10 +1548,11 @@ function App() {
     window.sessionStorage.setItem(PORTAL_SESSION_KEY, JSON.stringify({
       user: currentUser,
       password: sessionPasswordRef.current,
+      sessionToken: pushSessionToken,
       assignments: mappedRoster,
       classes: classPack
     }));
-  }, [currentUser, mappedRoster, classPack]);
+  }, [currentUser, mappedRoster, classPack, pushSessionToken]);
 
   useEffect(() => {
     const handlePopState = () => {
@@ -1589,6 +1600,23 @@ function App() {
       return isPrivilegedAccount(currentUser?.role) ? "admin-dashboard" : "dashboard";
     });
   }, [routeRole, currentUser]);
+
+  useEffect(() => {
+    if (!currentUser || !isAdmin) {
+      return;
+    }
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.get("open") === "push-approvals") {
+        setAdminWorkspaceTab("push");
+        setPortalScreen("admin-dashboard");
+        url.searchParams.delete("open");
+        window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
+      }
+    } catch (_error) {
+      // Notification deep links are best effort.
+    }
+  }, [currentUser, isAdmin]);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -1895,6 +1923,7 @@ function App() {
       const signedInRole = String(signedInUser?.role || "").toLowerCase();
 
       setCurrentUser(signedInUser);
+      setPushSessionToken(String(payload.sessionToken || ""));
       sessionPasswordRef.current = password;
       if (isPrivilegedAccount(signedInRole)) {
         setAdminPassword(password);
@@ -2604,9 +2633,12 @@ function App() {
     goToBookEducator();
   }
 
-  function handleLogout() {
+  async function handleLogout() {
+    const logoutPushSessionToken = pushSessionToken;
+    const logoutUser = currentUser;
     window.sessionStorage.removeItem(PORTAL_SESSION_KEY);
     setCurrentUser(null);
+    setPushSessionToken("");
     sessionPasswordRef.current = "";
     setMappedRoster([]);
     setClassPack({ month_label: "", eligible: 0, pending: 0, sessions: [] });
@@ -2633,6 +2665,15 @@ function App() {
     setPortalScreen(showPortalSection ? "login" : "home");
     setLoginMessage("Use your username or registered phone number with password to continue.");
     setAuthMessage("Signed out successfully.");
+    try {
+      await unregisterCurrentDeviceForLogout({
+        apiBaseUrl,
+        sessionToken: logoutPushSessionToken,
+        user: logoutUser
+      });
+    } catch (_error) {
+      // Signing out must not be blocked by push cleanup.
+    }
   }
 
   function handleSignInRole(role) {
@@ -2922,6 +2963,13 @@ function App() {
             ) : null}
             {currentUser ? <div className="session-pill">{roleLabel} signed in</div> : null}
             {currentUser ? <NotificationInbox subscriber={currentUser} /> : null}
+            {currentUser ? (
+              <PushNotificationControls
+                apiBaseUrl={apiBaseUrl}
+                sessionToken={pushSessionToken}
+                currentUser={currentUser}
+              />
+            ) : null}
             {!currentUser && showPublicPage ? (
               <button className="login-register-btn" type="button" onClick={handleSignInToggle} aria-haspopup="dialog" aria-expanded={signInMenuOpen} data-testid="signin-trigger">
                 Login/Register
@@ -4316,7 +4364,7 @@ function App() {
                             <span>{item.label}</span>
                             {item.id === "approvals" ? (
                               item.count > 0 ? <span className="admin-sidebar-count admin-sidebar-count--alert">{item.count}</span> : null
-                            ) : item.id !== "tools" ? (
+                            ) : item.id !== "tools" && item.id !== "push" ? (
                               <span className="admin-sidebar-count">{item.count}</span>
                             ) : null}
                           </button>
@@ -5116,6 +5164,14 @@ function App() {
                               </div>
                               <button className="admin-btn admin-btn--primary audit-refresh" type="button" onClick={handleAdminListUsers} disabled={adminUsersLoading}>Refresh audit queue</button>
                             </section>
+                          ) : null}
+
+                          {adminWorkspaceTab === "push" ? (
+                            <AdminPushCenter
+                              apiBaseUrl={apiBaseUrl}
+                              sessionToken={pushSessionToken}
+                              currentUser={currentUser}
+                            />
                           ) : null}
 
                           {adminWorkspaceTab === "tools" ? (

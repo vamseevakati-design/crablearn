@@ -48,6 +48,32 @@ export async function queryAuthDatabase(sql, params = []) {
   return getPool().query(sql, params);
 }
 
+// Push device/notification transactions share the existing auth database pool
+// instead of opening a second pool (important on the Supabase pooler limit).
+export async function withAuthDbClient(callback) {
+  if (!isAuthDbConfigured()) {
+    const error = new Error("AUTH_DB_NOT_CONFIGURED");
+    error.code = "AUTH_DB_NOT_CONFIGURED";
+    throw error;
+  }
+  const client = await getPool().connect();
+  try {
+    await client.query("BEGIN");
+    const result = await callback(client);
+    await client.query("COMMIT");
+    return result;
+  } catch (error) {
+    try {
+      await client.query("ROLLBACK");
+    } catch (_rollbackError) {
+      // Keep the original error.
+    }
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 function getPool() {
   if (pool) return pool;
   const connectionString = normalizeConnectionString(process.env.DATABASE_URL || process.env.POSTGRES_URL);

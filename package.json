@@ -15,7 +15,9 @@
     "docker:down": "docker compose down",
     "build": "vite build",
     "preview": "vite preview",
-    "start": "node server/index.js"
+    "start": "node server/index.js",
+    "db:migrate:push": "node scripts/run-push-migration.mjs",
+    "test": "node --env-file-if-exists=.env --test --test-concurrency=1 tests/push-core.test.mjs tests/push-provider.test.mjs tests/push-service.test.mjs tests/push-api.test.mjs tests/push-frontend.test.mjs tests/push-sw.test.mjs"
   },
   "dependencies": {
     "@livekit/components-react": "^2.9.26",
@@ -29,6 +31,8 @@
     "cors": "^2.8.5",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
+    "firebase": "^13.5.1",
+    "firebase-admin": "^14.7.0",
     "livekit-client": "^2.26.3",
     "livekit-server-sdk": "^2.21.0",
     "lucide-react": "^1.38.0",
@@ -45,6 +49,7 @@
     "@vitejs/plugin-react": "^5.0.0",
     "concurrently": "^9.2.1",
     "nodemon": "^3.1.10",
+    "supertest": "^7.3.2",
     "vite": "^7.0.6"
   }
 }

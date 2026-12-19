@@ -30,6 +30,7 @@ import {
   createMeeting,
   createStudent,
   cancelMeeting,
+  rescheduleMeeting,
   markSessionStartedByRoom,
   settleClassStatuses,
   deleteAssignment,
@@ -58,6 +59,15 @@ import {
   sendPasswordUpdatedNotification,
   triggerOnboardingWorkflow
 } from "./notifications.js";
+import { issuePushSessionToken } from "./pushSession.js";
+import { ensurePushSchema } from "./pushDb.js";
+import pushRouter from "./pushRoutes.js";
+import {
+  notifyAssignmentCreated,
+  notifyClassCancelled,
+  notifyClassRescheduled,
+  scheduleClassRemindersForMeeting
+} from "./pushService.js";
 import {
   closeAccountsDb,
   createAccountEntry,
@@ -198,6 +208,32 @@ function sanitizeStudent(student) {
     role: student.role,
     created_at: student.created_at
   };
+}
+
+function issueOptionalPushSessionToken(user) {
+  try {
+    return issuePushSessionToken(user);
+  } catch (error) {
+    console.error("Push session token could not be issued:", error.message);
+    return null;
+  }
+}
+
+function meetingPushRecipients(meeting) {
+  const recipients = [];
+  for (const id of meeting?.student_ids || []) {
+    const numericId = Number(id);
+    if (Number.isFinite(numericId) && numericId > 0) {
+      recipients.push({ id: numericId, role: "student" });
+    }
+  }
+  for (const id of meeting?.teacher_ids || []) {
+    const numericId = Number(id);
+    if (Number.isFinite(numericId) && numericId > 0) {
+      recipients.push({ id: numericId, role: "teacher" });
+    }
+  }
+  return recipients;
 }
 
 function requirePrivilegedActor(req, res) {
@@ -481,6 +517,7 @@ app.post("/api/auth/login", async (req, res) => {
           ok: true,
           message: `Welcome back, ${account.full_name}.`,
           student: sanitizeStudent(account),
+          sessionToken: issueOptionalPushSessionToken(account),
           assignments: getAssignmentsForUser(account),
           classes: getClassesForUser(account)
         });
@@ -515,6 +552,7 @@ app.post("/api/auth/login", async (req, res) => {
       ok: true,
       message: `Welcome back, ${student.full_name}.`,
       student: sanitizeStudent(student),
+      sessionToken: issueOptionalPushSessionToken(student),
       assignments: getAssignmentsForUser(student),
       classes: getClassesForUser(student)
     });
@@ -837,12 +875,23 @@ app.post("/api/meetings", async (req, res) => {
       .filter((user, index, list) => list.findIndex((item) => `${item.role}:${item.id}` === `${user.role}:${user.id}`) === index)
       .filter((user) => meeting.participant_ids.includes(Number(user.id)));
     const notifications = await Promise.all(meetings.map((item) => sendMeetingNotifications({ meeting: item, recipients: participants })));
+    let pushReminders = [];
+    try {
+      pushReminders = await Promise.all(meetings.map((item) => scheduleClassRemindersForMeeting({
+        meeting: item,
+        recipients: meetingPushRecipients(item),
+        requestedBy: actor
+      })));
+    } catch (pushError) {
+      console.error("Class reminder push scheduling failed:", pushError.message);
+    }
     return res.status(201).json({
       ok: true,
       message: `${repeatCount > 1 ? `${repeatCount} weekly ` : ""}${meeting.mode_label} Junnu call scheduled.`,
       meeting,
       meetingsCreated: meetings,
       notifications,
+      pushReminders,
       classes: getClassesForUser(actor),
       meetings: listMeetings()
     });
@@ -1131,7 +1180,7 @@ app.post("/api/junnu/file", async (req, res) => {
   return res.status(201).json({ ok: true, file: shared });
 });
 
-app.post("/api/admin/meetings/:id/cancel", (req, res) => {
+app.post("/api/admin/meetings/:id/cancel", async (req, res) => {
   const actor = requirePrivilegedActor(req, res);
   if (!actor) {
     return;
@@ -1140,15 +1189,68 @@ app.post("/api/admin/meetings/:id/cancel", (req, res) => {
   if (!removed) {
     return res.status(404).json({ ok: false, message: "Meeting not found." });
   }
+  let pushNotifications = null;
+  try {
+    pushNotifications = await notifyClassCancelled({
+      meeting: removed,
+      recipients: meetingPushRecipients(removed),
+      requestedBy: actor
+    });
+  } catch (pushError) {
+    console.error("Class cancellation push failed:", pushError.message);
+  }
   return res.json({
     ok: true,
     message: "Call cancelled.",
     meetings: listMeetings(),
-    classes: getClassesForUser(actor)
+    classes: getClassesForUser(actor),
+    pushNotifications
   });
 });
 
-app.post("/api/admin/assignments", (req, res) => {
+app.patch("/api/admin/meetings/:id", async (req, res) => {
+  const actor = requirePrivilegedActor(req, res);
+  if (!actor) {
+    return;
+  }
+  try {
+    const result = rescheduleMeeting(req.params.id, {
+      startsAt: req.body?.startsAt,
+      title: req.body?.title,
+      durationMin: req.body?.durationMin
+    });
+    if (!result) {
+      return res.status(404).json({ ok: false, message: "Meeting not found." });
+    }
+    let pushNotifications = null;
+    try {
+      pushNotifications = await notifyClassRescheduled({
+        meeting: result.meeting,
+        previousStartsAt: result.previousStartsAt,
+        recipients: meetingPushRecipients(result.meeting),
+        requestedBy: actor
+      });
+    } catch (pushError) {
+      console.error("Class reschedule push failed:", pushError.message);
+    }
+    return res.json({
+      ok: true,
+      message: "Call rescheduled.",
+      meeting: result.meeting,
+      meetings: listMeetings(),
+      classes: getClassesForUser(actor),
+      pushNotifications
+    });
+  } catch (error) {
+    if (String(error.message) === "START_REQUIRED") {
+      return res.status(400).json({ ok: false, message: "Choose a valid new start time." });
+    }
+    console.error("Meeting reschedule failed:", error.message);
+    return res.status(500).json({ ok: false, message: "Could not reschedule the call." });
+  }
+});
+
+app.post("/api/admin/assignments", async (req, res) => {
   const actor = requirePrivilegedActor(req, res);
   if (!actor) {
     return;
@@ -1160,11 +1262,18 @@ app.post("/api/admin/assignments", (req, res) => {
       teacherId,
       mappedBy: actor.full_name
     });
+    let pushNotifications = null;
+    try {
+      pushNotifications = await notifyAssignmentCreated({ assignment, requestedBy: actor });
+    } catch (pushError) {
+      console.error("Assignment push failed:", pushError.message);
+    }
     return res.status(201).json({
       ok: true,
       message: `Mapped ${assignment.student.full_name} with ${assignment.teacher.full_name}.`,
       assignment,
-      assignments: listAssignments()
+      assignments: listAssignments(),
+      pushNotifications
     });
   } catch (error) {
     if (String(error.message) === "STUDENT_NOT_FOUND") {
@@ -1633,6 +1742,8 @@ try {
 }
 app.use("/junnu-snapshots", express.static(snapshotDir));
 
+app.use(pushRouter);
+
 app.use("/api", (_req, res) => {
   res.status(404).json({ ok: false, message: "API endpoint not found." });
 });
@@ -1662,6 +1773,11 @@ function start() {
         await ensureRatesSchema();
       } catch (ratesError) {
         console.warn("Rates schema initialization skipped:", ratesError.message);
+      }
+      try {
+        await ensurePushSchema();
+      } catch (pushError) {
+        console.warn("Push notification schema initialization skipped:", pushError.message);
       }
       const server = http.createServer(app);
       attachJunnuWs(server);
@@ -1701,6 +1817,11 @@ export async function ensureReady() {
         await ensureRatesSchema();
       } catch (ratesError) {
         console.warn("Rates schema initialization skipped:", ratesError.message);
+      }
+      try {
+        await ensurePushSchema();
+      } catch (pushError) {
+        console.warn("Push notification schema initialization skipped:", pushError.message);
       }
     })();
   }

@@ -4,7 +4,11 @@ import { fileURLToPath } from "url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const bundledDbPath = path.join(__dirname, "../crablearn-data.json");
-const dbPath = process.env.VERCEL ? path.join("/tmp", "crablearn-data.json") : bundledDbPath;
+const dbPath = process.env.CRABLEARN_DATA_PATH
+  ? path.resolve(process.env.CRABLEARN_DATA_PATH)
+  : process.env.VERCEL
+    ? path.join("/tmp", "crablearn-data.json")
+    : bundledDbPath;
 
 let data = {
   students: [
@@ -702,6 +706,32 @@ export function cancelMeeting(id) {
   meeting.updated_at = new Date().toISOString();
   saveData();
   return hydrateMeeting({ ...meeting, status: "scheduled" });
+}
+
+export function rescheduleMeeting(id, { startsAt, title = null, durationMin = null } = {}) {
+  const numericId = Number(String(id).replace(/^meet-/, ""));
+  const meeting = (data.meetings || []).find((item) => Number(item.id) === numericId);
+  if (!meeting) {
+    return null;
+  }
+  if (!startsAt || Number.isNaN(new Date(startsAt).getTime())) {
+    throw new Error("START_REQUIRED");
+  }
+  const previousStartsAt = meeting.starts_at;
+  meeting.starts_at = new Date(startsAt).toISOString();
+  if (title && String(title).trim()) {
+    meeting.title = String(title).trim().slice(0, 200);
+  }
+  if (durationMin != null) {
+    meeting.duration_min = Math.max(15, Number(durationMin) || meeting.duration_min || 45);
+  }
+  meeting.status = "scheduled";
+  meeting.updated_at = new Date().toISOString();
+  saveData();
+  return {
+    meeting: hydrateMeeting(meeting),
+    previousStartsAt
+  };
 }
 
 function sessionEndTime(row) {

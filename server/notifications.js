@@ -1,3 +1,5 @@
+import { getPushEvent } from "../shared/pushCatalog.js";
+
 function normalizedEmail(student) {
   const email = String(student?.email || "").trim();
   if (email.includes("@")) {
@@ -114,15 +116,58 @@ export async function sendMeetingNotifications({ meeting, recipients }) {
     recipients,
     workflowId: process.env.NOVU_MEETING_WORKFLOW || "meeting-scheduled",
     payload: { subject: `Crab Learn meeting scheduled: ${meeting.title}`, message, meeting },
-    logLabel: "meeting-scheduled"
+    logLabel: "meeting-scheduled",
+    transactionId: (recipient) => `meeting-scheduled:${meeting.meeting_id || meeting.id}:${recipient.role || "user"}:${recipient.id || recipient.phone || recipient.email}`
   });
+}
+
+// Bridges already-approved FCM push notifications to the existing Novu
+// workflow trigger mechanism. Novu remains responsible for email/SMS/WhatsApp;
+// FCM push delivery is performed by server/providers/fcmProvider.js.
+export async function triggerNovuPushEvent({ eventType, recipient, notification, transactionId }) {
+  const definition = getPushEvent(eventType);
+  const workflowEnv = definition?.workflowEnv;
+  const workflowId = workflowEnv ? String(process.env[workflowEnv] || "").trim() : "";
+  const apiKey = String(process.env.NOVU_API_KEY || "").trim();
+  if (!definition || !workflowEnv) {
+    return { status: "unsupported_event", workflowId: null };
+  }
+  if (!apiKey || !workflowId) {
+    return { status: "not_configured", workflowId: workflowId || null };
+  }
+  if (!recipient || (!normalizedEmail(recipient) && !normalizedPhone(recipient))) {
+    return { status: "skipped", workflowId, reason: "no_contact" };
+  }
+  const subject = String(notification?.title || definition.label).slice(0, 180);
+  const message = String(notification?.body || subject).slice(0, 1200);
+  const deliveries = await sendNotifications({
+    recipients: [recipient],
+    workflowId,
+    payload: {
+      subject,
+      title: notification?.title || definition.label,
+      message,
+      body: notification?.body || message,
+      eventType,
+      notificationId: notification?.id || null,
+      data: notification?.data && typeof notification.data === "object" ? notification.data : {}
+    },
+    logLabel: eventType,
+    transactionId: transactionId || notification?.dedupe_key || undefined
+  });
+  const delivery = deliveries[0] || notConfiguredDelivery();
+  return {
+    status: delivery.novu || "not_configured",
+    workflowId,
+    delivery
+  };
 }
 
 function notConfiguredDelivery() {
   return { novu: "not_configured", email: "not_configured", sms: "not_configured", whatsapp: "not_configured" };
 }
 
-async function sendNotifications({ recipients, workflowId, payload, logLabel }) {
+async function sendNotifications({ recipients, workflowId, payload, logLabel, transactionId = null }) {
   const uniqueRecipients = Array.from(new Map(
     recipients
       .filter(Boolean)
@@ -146,6 +191,9 @@ async function sendNotifications({ recipients, workflowId, payload, logLabel }) 
         headers: { Authorization: `ApiKey ${apiKey}`, "Content-Type": "application/json" },
         body: JSON.stringify({
           name: workflow,
+          ...(typeof transactionId === "function"
+            ? (transactionId(recipient) ? { transactionId: transactionId(recipient) } : {})
+            : (transactionId ? { transactionId } : {})),
           to: {
             subscriberId: String(recipient.id || recipient.phone || recipient.email || recipient.full_name),
             ...(email ? { email } : {}),

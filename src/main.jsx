@@ -4,6 +4,7 @@ import App from "./App";
 import ErrorBoundary from "./ErrorBoundary";
 import "../Sample.css";
 import "./premium.css";
+import "./push.css";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
