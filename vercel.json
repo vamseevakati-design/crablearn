@@ -1,6 +1,7 @@
 {
   "version": 2,
   "fluid": true,
+  "regions": ["hnd1"],
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "framework": "vite",
