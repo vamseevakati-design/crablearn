@@ -1,8 +1,10 @@
-import { Fragment, useMemo, useState, useEffect, useRef } from "react";
+import { Fragment, Suspense, lazy, useMemo, useState, useEffect, useRef } from "react";
 import AccountsPage from "./AccountsPage";
 import ErrorBoundary from "./ErrorBoundary";
 import JunnuRoom from "./JunnuRoom";
 import NotificationInbox from "./NotificationInbox";
+
+const JunnuLargeRoom = lazy(() => import("./JunnuLargeRoom"));
 
 const subjectGroups = [
   {
@@ -1272,6 +1274,21 @@ function App() {
   const canScheduleClasses = ["student", "teacher"].includes(currentUserRole) || isAdmin;
   const learnerName = currentUser?.full_name || currentUser?.name || "Learner";
   const roleLabel = formatPortalRoleLabel(currentUserRole || activePortalRole);
+  const usesLargeJunnuRoom = activeMeeting
+    ? activeMeeting.kind === "m2m" || (Array.isArray(activeMeeting.participant_ids) && activeMeeting.participant_ids.length > 2)
+    : false;
+  const junnuRoomProps = activeMeeting ? {
+    apiBaseUrl,
+    roomId: junnuRoomId(activeMeeting),
+    displayName: learnerName,
+    identifier: currentUser?.phone || currentUser?.full_name || "",
+    password: sessionPasswordRef.current || "",
+    title: meetingDisplayTitle(activeMeeting),
+    waitingFor: activeMeeting.kind === "m2m" ? "other participants" : sessionPeopleLabel(activeMeeting),
+    invite: directInviteFor(activeMeeting),
+    userRole: currentUser?.role,
+    onLeave: leaveMeeting
+  } : null;
   const instantClassOptions = useMemo(() => {
     if (!currentUser) {
       return [];
@@ -3807,18 +3824,21 @@ function App() {
           <section className="meet-room meet-room--overlay">
             <ErrorBoundary onReset={leaveMeeting}>
               <div className={`meet-focus${activeMeeting.kind === "m2m" ? " meet-focus--group" : ""}`}>
-                <JunnuRoom
-                  apiBaseUrl={apiBaseUrl}
-                  roomId={junnuRoomId(activeMeeting)}
-                  displayName={learnerName}
-                  identifier={currentUser?.phone || currentUser?.full_name || ""}
-                  password={sessionPasswordRef.current || ""}
-                  title={meetingDisplayTitle(activeMeeting)}
-                  waitingFor={activeMeeting.kind === "m2m" ? "other participants" : sessionPeopleLabel(activeMeeting)}
-                  invite={directInviteFor(activeMeeting)}
-                  userRole={currentUser?.role}
-                  onLeave={leaveMeeting}
-                />
+                {usesLargeJunnuRoom ? (
+                  <Suspense
+                    fallback={(
+                      <div className="junnu-stage junnu-stage--teams junnu-stage--ocean junnu-large-room">
+                        <div className="junnu-large-room__frame junnu-large-room__frame--loading" role="status">
+                          <strong>Preparing large class room…</strong>
+                        </div>
+                      </div>
+                    )}
+                  >
+                    <JunnuLargeRoom {...junnuRoomProps} />
+                  </Suspense>
+                ) : (
+                  <JunnuRoom {...junnuRoomProps} />
+                )}
               </div>
             </ErrorBoundary>
           </section>

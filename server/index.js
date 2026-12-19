@@ -16,6 +16,7 @@ import {
 } from "./junnu.js";
 import { attachJunnuWs } from "./junnuWs.js";
 import { directJunnuJoin, directJunnuLeave, directJunnuPoll, directJunnuSignal } from "./junnuDirectDb.js";
+import { createJunnuLiveKitToken, getLiveKitConfig } from "./junnuLiveKit.js";
 import { authenticateAccount, closeAuthDb, ensureAuthSchema, isAuthDbConfigured, listRegisteredAccounts, pingAuthDatabase, registerAccount, updateRegisteredAccountStatus } from "./authDb.js";
 import {
   authenticateStudent,
@@ -878,6 +879,47 @@ app.post("/api/junnu/join", async (req, res) => {
   } catch (error) {
     console.error("Junnu join failed:", error.message);
     return res.status(400).json({ ok: false, message: "Could not join Junnu." });
+  }
+});
+
+app.post("/api/junnu/livekit-token", async (req, res) => {
+  const actor = await requireJunnuActor(req, res);
+  if (!actor) {
+    return;
+  }
+  const roomId = String(req.body?.roomId || "").trim();
+  const peerId = String(req.body?.peerId || "").trim();
+  if (!roomId || !peerId) {
+    return res.status(400).json({ ok: false, message: "Junnu room and participant are required." });
+  }
+  if (!isAllowedJunnuRoomActor(actor, roomId)) {
+    return res.status(403).json({
+      ok: false,
+      message: "This Junnu room is only visible to the mapped educator, student, and admin."
+    });
+  }
+  const config = getLiveKitConfig();
+  if (!config) {
+    return res.status(503).json({
+      ok: false,
+      code: "LIVEKIT_NOT_CONFIGURED",
+      message: "Large-class media is not configured."
+    });
+  }
+  try {
+    const issued = await createJunnuLiveKitToken({
+      roomId,
+      peerId,
+      actor,
+      config
+    });
+    return res.json({ ok: true, ...issued });
+  } catch (error) {
+    console.error("Junnu LiveKit token failed:", error.message);
+    return res.status(500).json({
+      ok: false,
+      message: "Could not start large-class media."
+    });
   }
 });
 

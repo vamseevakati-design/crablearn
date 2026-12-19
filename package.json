@@ -18,6 +18,9 @@
     "start": "node server/index.js"
   },
   "dependencies": {
+    "@livekit/components-react": "^2.9.26",
+    "@livekit/components-styles": "^1.2.0",
+    "@livekit/krisp-noise-filter": "^0.4.6",
     "@mediapipe/selfie_segmentation": "^0.1.1675465747",
     "@novu/react": "^3.19.0",
     "@supabase/ssr": "^0.12.4",
@@ -26,6 +29,8 @@
     "cors": "^2.8.5",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
+    "livekit-client": "^2.26.3",
+    "livekit-server-sdk": "^2.21.0",
     "lucide-react": "^1.38.0",
     "node-fetch": "^3.3.2",
     "pg": "^8.22.0",
