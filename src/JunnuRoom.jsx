@@ -25,16 +25,17 @@ function shouldOffer(localId, remoteId) {
   return String(localId) < String(remoteId);
 }
 
-function junnuWsUrl(apiBaseUrl) {
+function junnuWsUrl(apiBaseUrl, wsPath = "/junnu-ws") {
+  const path = wsPath.startsWith("/") ? wsPath : `/${wsPath}`;
   if (apiBaseUrl) {
     const base = new URL(apiBaseUrl, window.location.origin);
     base.protocol = base.protocol === "https:" ? "wss:" : "ws:";
-    base.pathname = "/junnu-ws";
+    base.pathname = path;
     base.search = "";
     return base.toString();
   }
   const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-  return `${protocol}//${window.location.host}/junnu-ws`;
+  return `${protocol}//${window.location.host}${path}`;
 }
 
 function junnuAssetUrl(url, apiBaseUrl) {
@@ -670,6 +671,7 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
     // advertises WebSocket signaling in its join response for lower-latency,
     // lower-request-rate signaling while retaining polling as the fallback.
     let directRoom = true;
+    let socketPath = "/junnu-ws";
     connectionsRef.current = connections;
     let socket;
     let pollInFlight = false;
@@ -954,7 +956,7 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
         return;
       }
       try {
-        socket = new WebSocket(junnuWsUrl(apiBaseUrl));
+        socket = new WebSocket(junnuWsUrl(apiBaseUrl, socketPath));
       } catch (_error) {
         scheduleSocketReconnect();
         return;
@@ -1029,6 +1031,7 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
         return;
       }
       directRoom = !joined.wsSignaling;
+      socketPath = joined.wsPath || "/junnu-ws";
       roomTokenRef.current = String(joined.roomToken || "");
       iceServersRef.current = joined.iceServers || iceServersRef.current;
       afterRef.current = joined.after || 0;

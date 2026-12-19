@@ -43,13 +43,11 @@ async function authenticateSocketHello(message) {
   return { actor, roomId };
 }
 
-export function attachJunnuWs(httpServer) {
-  const wss = new WebSocketServer({
-    server: httpServer,
-    path: "/junnu-ws",
-    maxPayload: MAX_SOCKET_PAYLOAD_BYTES
-  });
+function bindJunnuWs(wss) {
   wss.on("connection", (socket) => {
+    if (process.env.JUNNU_WS_DEBUG === "1") {
+      console.error("[junnu-ws] connected");
+    }
     let messageChain = Promise.resolve();
     socket.directJunnuDb = isAuthDbConfigured();
 
@@ -70,6 +68,14 @@ export function attachJunnuWs(httpServer) {
         }
         const { actor, roomId } = await authenticateSocketHello(message);
         if (!actor || !roomId || !message.peerId || !isAllowedJunnuRoomActor(actor, roomId)) {
+          if (process.env.JUNNU_WS_DEBUG === "1") {
+            console.error("[junnu-ws] hello rejected", {
+              hasActor: Boolean(actor),
+              roomId,
+              hasPeerId: Boolean(message.peerId),
+              hasRoomToken: Boolean(message.roomToken)
+            });
+          }
           socket.close();
           return;
         }
@@ -128,7 +134,11 @@ export function attachJunnuWs(httpServer) {
       // Preserve offer/answer/ICE and board operation ordering from one peer.
       messageChain = messageChain
         .then(() => handleRaw(raw))
-        .catch(() => {});
+        .catch((error) => {
+          if (process.env.JUNNU_WS_DEBUG === "1") {
+            console.error("[junnu-ws] message failed:", error?.message || String(error));
+          }
+        });
     });
     socket.on("close", () => {
       junnuUnbindSocket(socket.roomId, socket.peerId);
@@ -141,4 +151,16 @@ export function attachJunnuWs(httpServer) {
       }
     });
   });
+}
+
+export function attachJunnuWs(httpServer, options = {}) {
+  const requestedPath = typeof options === "string" ? options : options?.path;
+  const path = requestedPath === null
+    ? null
+    : String(requestedPath || "/junnu-ws").trim() || "/junnu-ws";
+  bindJunnuWs(new WebSocketServer({
+    server: httpServer,
+    ...(path ? { path } : {}),
+    maxPayload: MAX_SOCKET_PAYLOAD_BYTES
+  }));
 }
