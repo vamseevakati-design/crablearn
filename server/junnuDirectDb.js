@@ -120,10 +120,17 @@ export async function directJunnuPoll({ roomId, peerId, after }) {
   await ensureDirectJunnuSchema();
   const cursor = Number(after) || 0;
   const result = await queryAuthDatabase(`
-    WITH updated AS (
+    WITH known_peer AS (
+      SELECT peer_id
+      FROM junnu_direct_peers
+      WHERE room_id = $1 AND peer_id = $2
+    ),
+    touched AS (
       UPDATE junnu_direct_peers
       SET seen_at = NOW()
-      WHERE room_id = $1 AND peer_id = $2
+      WHERE room_id = $1
+        AND peer_id = $2
+        AND seen_at < NOW() - INTERVAL '5 seconds'
       RETURNING peer_id
     ),
     peers AS (
@@ -148,7 +155,7 @@ export async function directJunnuPoll({ roomId, peerId, after }) {
       WHERE room_id = $1
     )
     SELECT
-      (SELECT COUNT(*) FROM updated) AS updated,
+      (SELECT COUNT(*) FROM known_peer) AS known,
       COALESCE((
         SELECT JSON_AGG(JSON_BUILD_OBJECT('peerId', p.peer_id, 'name', p.name))
         FROM peers p
@@ -169,7 +176,7 @@ export async function directJunnuPoll({ roomId, peerId, after }) {
       (SELECT max_id FROM latest) AS max_id;
   `, [roomId, peerId, cursor]);
   const row = result.rows[0] || {};
-  if (Number(row.updated) === 0) {
+  if (Number(row.known) === 0) {
     return {
       peers: [],
       messages: [],

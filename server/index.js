@@ -17,6 +17,7 @@ import {
 import { attachJunnuWs } from "./junnuWs.js";
 import { directJunnuJoin, directJunnuLeave, directJunnuPoll, directJunnuSignal } from "./junnuDirectDb.js";
 import { createJunnuLiveKitToken, getLiveKitConfig } from "./junnuLiveKit.js";
+import { createJunnuRoomToken, verifyJunnuRoomToken } from "./junnuRoomToken.js";
 import { authenticateAccount, closeAuthDb, ensureAuthSchema, isAuthDbConfigured, listRegisteredAccounts, pingAuthDatabase, registerAccount, updateRegisteredAccountStatus } from "./authDb.js";
 import {
   authenticateStudent,
@@ -226,6 +227,14 @@ function requirePrivilegedActor(req, res) {
 }
 
 async function requireJunnuActor(req, res) {
+  const roomToken = String(req.body?.roomToken || "").trim();
+  const tokenRoomId = String(req.body?.roomId || "").trim();
+  if (roomToken && tokenRoomId) {
+    const tokenActor = verifyJunnuRoomToken(roomToken, tokenRoomId);
+    if (tokenActor) {
+      return tokenActor;
+    }
+  }
   const { identifier, phone, password } = req.body ?? {};
   const loginId = String(phone || identifier || "").trim();
   if (!loginId || !password) {
@@ -875,7 +884,12 @@ app.post("/api/junnu/join", async (req, res) => {
         name: req.body?.name || actor.full_name
       });
     }
-    return res.json({ ok: true, ...payload });
+    const roomToken = createJunnuRoomToken({ actor, roomId });
+    return res.json({
+      ok: true,
+      ...payload,
+      ...(roomToken ? { roomToken: roomToken.token, roomTokenExpiresAt: roomToken.expiresAt } : {})
+    });
   } catch (error) {
     console.error("Junnu join failed:", error.message);
     return res.status(400).json({ ok: false, message: "Could not join Junnu." });

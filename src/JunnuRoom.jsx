@@ -245,6 +245,7 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
   const shareModeRef = useRef("camera");
   const presenterRef = useRef(null);
   const statusLockRef = useRef(0);
+  const roomTokenRef = useRef("");
   const sendBoardRef = useRef(async () => {});
   const sendControlRef = useRef(async () => {});
   const sendChatRef = useRef(async () => {});
@@ -663,8 +664,12 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
     async function post(path, body) {
       const response = await fetch(`${apiBaseUrl}${path}`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...body, role: userRole })
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...body,
+        role: userRole,
+        roomToken: roomTokenRef.current || undefined
+      })
       });
       const contentType = response.headers.get("content-type") || "";
       if (!contentType.includes("application/json")) {
@@ -960,6 +965,7 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
       if (cancelled) {
         return;
       }
+      roomTokenRef.current = String(joined.roomToken || "");
       iceServersRef.current = joined.iceServers || iceServersRef.current;
       afterRef.current = joined.after || 0;
       boardStateRef.current = normalizeBoard(joined.board);
