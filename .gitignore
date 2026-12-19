@@ -3,6 +3,7 @@ node_modules/
 dist/
 .env
 .env.docker
+.env.signaling
 .env.local
 .env.*.local
 deepseek_key.py

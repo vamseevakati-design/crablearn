@@ -110,6 +110,10 @@ function shouldUseDirectJunnuDb(roomId) {
 app.use(cors());
 app.use(express.json({ limit: "8mb" }));
 
+app.get("/healthz", (_req, res) => {
+  res.status(200).json({ ok: true, service: "crablearn-signaling" });
+});
+
 const APPROVAL_CONTACTS = {
   admin: {
     role: "admin",

@@ -1,0 +1,50 @@
+services:
+  signaling:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: crablearn-signaling
+    restart: unless-stopped
+    env_file:
+      - .env.signaling
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      PGPOOL_MAX: ${SIGNALING_PGPOOL_MAX:-20}
+      JUNNU_WS_SIGNALING: "1"
+    expose:
+      - "4000"
+    volumes:
+      - signaling_snapshots:/app/junnu-snapshots
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:4000/healthz').then((response) => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: crablearn-signaling-caddy
+    restart: unless-stopped
+    depends_on:
+      signaling:
+        condition: service_healthy
+    environment:
+      JUNNU_DOMAIN: ${JUNNU_DOMAIN:-junnu.crablearn.co.in}
+    ports:
+      - "${SIGNALING_HTTP_PORT:-80}:80"
+      - "${SIGNALING_HTTPS_PORT:-443}:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  signaling_snapshots:
+  caddy_data:
+  caddy_config:

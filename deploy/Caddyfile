@@ -1,0 +1,12 @@
+{$JUNNU_DOMAIN} {
+	encode zstd gzip
+
+	@signaling path /api/junnu /api/junnu/* /junnu-ws /junnu-snapshots/* /healthz
+	handle @signaling {
+		reverse_proxy signaling:4000
+	}
+
+	handle {
+		respond "Not found" 404
+	}
+}
