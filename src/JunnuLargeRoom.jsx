@@ -1,16 +1,75 @@
 import { useEffect, useRef, useState } from "react";
-import { LiveKitRoom, VideoConference } from "@livekit/components-react";
-import { DisconnectReason } from "livekit-client";
+import { LiveKitRoom, VideoConference, useLocalParticipant, useParticipants } from "@livekit/components-react";
+import { DisconnectReason, RoomEvent } from "livekit-client";
+import { UsersRound } from "lucide-react";
 import "@livekit/components-styles";
 import JunnuRoom from "./JunnuRoom";
 
 const JUNNU_CAPTURE_HANDLE = "crablearn-junnu-room";
+const MAX_P2P_FALLBACK_PARTICIPANTS = 6;
+const ROSTER_EVENTS = [
+  RoomEvent.ParticipantConnected,
+  RoomEvent.ParticipantDisconnected,
+  RoomEvent.ConnectionStateChanged
+];
 
 function makePeerId() {
   if (typeof crypto !== "undefined" && crypto.randomUUID) {
     return `p-${crypto.randomUUID()}`;
   }
   return `p-${Date.now()}-${Math.random()}`;
+}
+
+function participantRole(participant) {
+  try {
+    const metadata = JSON.parse(participant?.metadata || "{}");
+    return String(metadata.role || "").trim().toLowerCase();
+  } catch (_error) {
+    return "";
+  }
+}
+
+function LargeRoomPresence({ onChange }) {
+  const participants = useParticipants({ updateOnlyOn: ROSTER_EVENTS });
+  useEffect(() => {
+    onChange(participants.length);
+  }, [participants.length, onChange]);
+  return null;
+}
+
+function LargeRoomRoster({ onClose }) {
+  const participants = useParticipants({ updateOnlyOn: ROSTER_EVENTS });
+  const { localParticipant } = useLocalParticipant();
+  const ordered = [...participants].sort((left, right) => {
+    const leftSelf = left.identity === localParticipant?.identity ? 0 : 1;
+    const rightSelf = right.identity === localParticipant?.identity ? 0 : 1;
+    if (leftSelf !== rightSelf) {
+      return leftSelf - rightSelf;
+    }
+    return String(left.name || left.identity).localeCompare(String(right.name || right.identity));
+  });
+  return (
+    <aside className="junnu-large-room__roster" aria-label="Participants">
+      <header>
+        <strong>{`People (${participants.length})`}</strong>
+        <button type="button" title="Close people" aria-label="Close people" onClick={onClose}>×</button>
+      </header>
+      <ul>
+        {ordered.length ? ordered.map((participant) => {
+          const isLocal = participant.identity === localParticipant?.identity;
+          const role = participantRole(participant);
+          return (
+            <li key={participant.identity}>
+              <span className="junnu-large-room__roster-name">{`${participant.name || participant.identity}${isLocal ? " (You)" : ""}`}</span>
+              {role ? <span className="junnu-large-room__roster-role">{role}</span> : null}
+            </li>
+          );
+        }) : (
+          <li className="junnu-large-room__roster-empty">Waiting for participants…</li>
+        )}
+      </ul>
+    </aside>
+  );
 }
 
 export default function JunnuLargeRoom({
@@ -22,6 +81,7 @@ export default function JunnuLargeRoom({
   title,
   waitingFor,
   invite,
+  participantCount = 0,
   userRole,
   onLeave
 }) {
@@ -32,6 +92,12 @@ export default function JunnuLargeRoom({
   const [status, setStatus] = useState("Connecting to Junnu large class…");
   const [error, setError] = useState("");
   const [fallback, setFallback] = useState(false);
+  const [liveParticipantCount, setLiveParticipantCount] = useState(0);
+  const [rosterOpen, setRosterOpen] = useState(false);
+  const expectedParticipants = Number(participantCount);
+  const canFallbackToP2P = Number.isFinite(expectedParticipants)
+    && expectedParticipants > 0
+    && expectedParticipants <= MAX_P2P_FALLBACK_PARTICIPANTS;
 
   useEffect(() => {
     if (fallback) {
@@ -113,6 +179,8 @@ export default function JunnuLargeRoom({
     setSession(null);
     setFallback(false);
     setError("");
+    setRosterOpen(false);
+    setLiveParticipantCount(0);
     setStatus("Connecting to Junnu large class…");
     fetch(`${apiBaseUrl}/api/junnu/livekit-token`, {
       method: "POST",
@@ -137,6 +205,13 @@ export default function JunnuLargeRoom({
         }
         if (!response.ok || !payload?.ok) {
           if (payload?.code === "LIVEKIT_NOT_CONFIGURED") {
+            if (!canFallbackToP2P) {
+              setStatus("Large-class media unavailable.");
+              setError(
+                `Large-class media is not configured for this ${Number.isFinite(expectedParticipants) && expectedParticipants > 0 ? `${expectedParticipants}-participant` : "multi-participant"} class.`
+              );
+              return;
+            }
             setFallback(true);
             return;
           }
@@ -152,13 +227,14 @@ export default function JunnuLargeRoom({
       })
       .catch((requestError) => {
         if (!cancelled) {
+          setStatus("Large-class media unavailable.");
           setError(requestError?.message || "Could not start large-class media.");
         }
       });
     return () => {
       cancelled = true;
     };
-  }, [apiBaseUrl, roomId, identifier, password, userRole, attempt]);
+  }, [apiBaseUrl, roomId, identifier, password, userRole, attempt, expectedParticipants, canFallbackToP2P]);
 
   if (fallback) {
     return (
@@ -184,6 +260,18 @@ export default function JunnuLargeRoom({
         <span>{status}</span>
       </div>
       <div className="junnu-header-tools">
+        {session ? (
+          <button
+            className={rosterOpen ? "active" : ""}
+            type="button"
+            title="People"
+            aria-expanded={rosterOpen}
+            onClick={() => setRosterOpen((value) => !value)}
+          >
+            <UsersRound size={19} />
+            <span>{`People${liveParticipantCount ? ` (${liveParticipantCount})` : ""}`}</span>
+          </button>
+        ) : null}
         <span className="junnu-large-room__badge">Large class</span>
       </div>
     </header>
@@ -230,18 +318,23 @@ export default function JunnuLargeRoom({
               setStatus("Junnu HD connected");
             }}
             onDisconnected={(reason) => {
+              setRosterOpen(false);
+              setLiveParticipantCount(0);
               if (reason === DisconnectReason.CLIENT_INITIATED) {
                 onLeave?.();
                 return;
               }
               setSession(null);
+              setStatus("Large-class connection closed.");
               setError("The large-class connection closed. You can try again or leave.");
             }}
             onError={(roomError) => {
               console.warn("Junnu large-class media error:", roomError);
             }}
           >
+            <LargeRoomPresence onChange={setLiveParticipantCount} />
             <VideoConference />
+            {rosterOpen ? <LargeRoomRoster onClose={() => setRosterOpen(false)} /> : null}
           </LiveKitRoom>
         ) : (
           <div className="junnu-large-room__frame--loading" role="status">

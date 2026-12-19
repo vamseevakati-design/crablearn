@@ -635,6 +635,43 @@ function sessionParticipantNames(session) {
   };
 }
 
+function sessionParticipantCount(session) {
+  if (!session) {
+    return 0;
+  }
+  const ids = new Set();
+  for (const list of [session.participant_ids, session.student_ids, session.teacher_ids]) {
+    if (Array.isArray(list)) {
+      list.forEach((value) => {
+        const id = Number(value);
+        if (Number.isFinite(id) && id > 0) {
+          ids.add(id);
+        }
+      });
+    }
+  }
+  if (ids.size) {
+    return ids.size;
+  }
+  for (const value of [session.student_id, session.teacher_id, session.host_id]) {
+    const id = Number(value);
+    if (Number.isFinite(id) && id > 0) {
+      ids.add(id);
+    }
+  }
+  if (ids.size) {
+    return ids.size;
+  }
+  const names = new Set();
+  for (const person of [session.student, session.teacher, ...(session.students || []), ...(session.teachers || [])]) {
+    const key = String(person?.full_name || person?.id || "").trim();
+    if (key) {
+      names.add(key);
+    }
+  }
+  return names.size;
+}
+
 function classCountForUser(user, classes) {
   const id = Number(user?.id);
   const role = String(user?.role || "").trim().toLowerCase();
@@ -1286,6 +1323,7 @@ function App() {
     title: meetingDisplayTitle(activeMeeting),
     waitingFor: activeMeeting.kind === "m2m" ? "other participants" : sessionPeopleLabel(activeMeeting),
     invite: directInviteFor(activeMeeting),
+    participantCount: sessionParticipantCount(activeMeeting),
     userRole: currentUser?.role,
     onLeave: leaveMeeting
   } : null;
