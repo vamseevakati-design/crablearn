@@ -126,6 +126,7 @@ for (let roomIndex = 0; roomIndex < ROOMS; roomIndex += 1) {
       ready: false,
       receivedSignals: 0,
       signalSource: null,
+      pollSignalSource: null,
       pendingPolls: new Map(),
       pollSequence: 0
     });
@@ -260,6 +261,14 @@ function pollPeerOverSocket(peer, after) {
   });
 }
 
+function recordPolledSignals(peer, payload) {
+  for (const message of payload?.messages || []) {
+    if (message?.type === "offer" && message.from) {
+      peer.pollSignalSource = message.from;
+    }
+  }
+}
+
 const wsStart = Date.now();
 await runPool(peers.filter((peer) => peer.token), WS_CONCURRENCY, connectPeer);
 console.log(`wsReady=${wsReady}/${peers.filter((peer) => peer.token).length} failures=${wsFailures} in ${((Date.now() - wsStart) / 1000).toFixed(2)}s`);
@@ -304,6 +313,7 @@ const pollLoops = peers.filter((peer) => peer.token).map(async (peer) => {
       try {
         const result = await pollPeerOverSocket(peer, peer.after);
         peer.after = result.payload.after || peer.after;
+        recordPolledSignals(peer, result.payload);
         latencies.poll.push(result.latency);
         pollSuccess += 1;
       } catch (error) {
@@ -322,6 +332,7 @@ const pollLoops = peers.filter((peer) => peer.token).map(async (peer) => {
           roomToken: peer.token
         }, "poll", pollMessages);
         peer.after = response.after || peer.after;
+        recordPolledSignals(peer, response);
         pollSuccess += 1;
       } catch (_error) {
         pollFailures += 1;
@@ -334,6 +345,27 @@ const pollLoops = peers.filter((peer) => peer.token).map(async (peer) => {
 await Promise.all(pollLoops);
 const pollElapsed = (Date.now() - pollStart) / 1000;
 console.log(`polls success=${pollSuccess} failures=${pollFailures} elapsed=${pollElapsed.toFixed(2)}s rate=${(pollSuccess / Math.max(0.001, pollElapsed)).toFixed(1)}/s`);
+if (SIGNAL_CHECK) {
+  let immediate = 0;
+  let viaPoll = 0;
+  let delivered = 0;
+  for (const roomPeers of peersByRoom.values()) {
+    if (roomPeers.length < 2) continue;
+    const receiver = roomPeers[1];
+    if (receiver?.signalSource) {
+      immediate += 1;
+    }
+    if (receiver?.pollSignalSource) {
+      viaPoll += 1;
+    }
+    if (receiver?.signalSource || receiver?.pollSignalSource) {
+      delivered += 1;
+    }
+  }
+  const missing = Math.max(0, signalsSent - delivered);
+  failures += missing;
+  console.log(`signal delivery total=${delivered}/${signalsSent} immediateWs=${immediate} viaPoll=${viaPoll} missing=${missing}`);
+}
 
 for (const peer of peers) {
   try { peer.socket?.close(); } catch (_error) {}
