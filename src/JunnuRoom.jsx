@@ -677,6 +677,8 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
     let pollInFlight = false;
     let socketReconnectTimer = null;
     let socketRetry = 0;
+    let pollRequestId = 0;
+    const pendingPolls = new Map();
     const seenSignalIds = new Set();
     const seenSignalOrder = [];
 
@@ -694,6 +696,36 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
         seenSignalIds.delete(seenSignalOrder.shift());
       }
       return true;
+    }
+
+    function pollOverSocket(after) {
+      return new Promise((resolve, reject) => {
+        if (!socket || socket.readyState !== WebSocket.OPEN || !wsReadyRef.current) {
+          reject(new Error("WebSocket polling is not available."));
+          return;
+        }
+        const id = `poll-${++pollRequestId}`;
+        const timer = window.setTimeout(() => {
+          pendingPolls.delete(id);
+          reject(new Error("WebSocket poll timed out."));
+        }, 15000);
+        pendingPolls.set(id, { resolve, reject, timer });
+        try {
+          socket.send(JSON.stringify({ type: "poll", id, after }));
+        } catch (error) {
+          window.clearTimeout(timer);
+          pendingPolls.delete(id);
+          reject(error);
+        }
+      });
+    }
+
+    function rejectPendingPolls(error) {
+      for (const [id, entry] of pendingPolls) {
+        window.clearTimeout(entry.timer);
+        entry.reject(error);
+        pendingPolls.delete(id);
+      }
     }
 
     function updateTiles() {
@@ -984,12 +1016,27 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
           wsReadyRef.current = true;
           return;
         }
+        if (payload.kind === "poll") {
+          const entry = pendingPolls.get(String(payload.id));
+          if (!entry) {
+            return;
+          }
+          pendingPolls.delete(String(payload.id));
+          window.clearTimeout(entry.timer);
+          if (payload.error) {
+            entry.reject(new Error(String(payload.error)));
+          } else {
+            entry.resolve(payload.payload);
+          }
+          return;
+        }
         if (payload.kind === "signal" && payload.message && markSignalSeen(payload.message)) {
           handleMessage(payload.message);
         }
       };
       socket.onclose = () => {
         wsReadyRef.current = false;
+        rejectPendingPolls(new Error("WebSocket closed."));
         scheduleSocketReconnect();
       };
     }
@@ -1051,13 +1098,31 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
       }
       pollInFlight = true;
       try {
-          const snapshot = await post("/api/junnu/poll", {
-            identifier,
-            password,
-            roomId,
-            peerId: peerIdRef.current,
-            after: afterRef.current
-          });
+          let snapshot;
+          if (!directRoom && wsReadyRef.current && socket?.readyState === WebSocket.OPEN) {
+            try {
+              snapshot = await pollOverSocket(afterRef.current);
+            } catch (_wsPollError) {
+              if (cancelled) {
+                throw _wsPollError;
+              }
+              snapshot = await post("/api/junnu/poll", {
+                identifier,
+                password,
+                roomId,
+                peerId: peerIdRef.current,
+                after: afterRef.current
+              });
+            }
+          } else {
+            snapshot = await post("/api/junnu/poll", {
+              identifier,
+              password,
+              roomId,
+              peerId: peerIdRef.current,
+              after: afterRef.current
+            });
+          }
           afterRef.current = snapshot.after || afterRef.current;
           iceServersRef.current = snapshot.iceServers || iceServersRef.current;
           if (snapshot.snapshots) {
@@ -1124,6 +1189,7 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
     return () => {
       cancelled = true;
       stopPoll();
+      rejectPendingPolls(new Error("Junnu room closed."));
       if (socketReconnectTimer) {
         window.clearTimeout(socketReconnectTimer);
         socketReconnectTimer = null;

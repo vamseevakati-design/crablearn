@@ -5,11 +5,12 @@ import {
   isAllowedJunnuRoomActor,
   junnuBindSocket,
   junnuBroadcast,
+  junnuPoll,
   junnuSendToPeer,
   junnuSignal,
   junnuUnbindSocket
 } from "./junnu.js";
-import { directJunnuSignal } from "./junnuDirectDb.js";
+import { directJunnuPoll, directJunnuSignal } from "./junnuDirectDb.js";
 import { verifyJunnuRoomToken } from "./junnuRoomToken.js";
 
 const MAX_SOCKET_PAYLOAD_BYTES = 8 * 1024 * 1024;
@@ -81,10 +82,43 @@ function bindJunnuWs(wss) {
         }
         socket.roomId = roomId;
         socket.peerId = String(message.peerId);
+        socket.junnuActor = actor;
         socket.directJunnuDb = isAuthDbConfigured();
         junnuBindSocket(roomId, socket.peerId, socket);
         if (socket.readyState === 1) {
           socket.send(JSON.stringify({ kind: "ready" }));
+        }
+        return;
+      }
+
+      if (message.type === "poll" && socket.peerId && socket.roomId) {
+        const requestId = message.id == null ? null : String(message.id);
+        try {
+          if (!socket.junnuActor || !isAllowedJunnuRoomActor(socket.junnuActor, socket.roomId)) {
+            throw new Error("FORBIDDEN");
+          }
+          const payload = socket.directJunnuDb
+            ? await directJunnuPoll({
+              roomId: socket.roomId,
+              peerId: socket.peerId,
+              after: message.after
+            })
+            : junnuPoll({
+              roomId: socket.roomId,
+              peerId: socket.peerId,
+              after: message.after
+            });
+          if (socket.readyState === 1) {
+            socket.send(JSON.stringify({ kind: "poll", id: requestId, payload }));
+          }
+        } catch (error) {
+          if (socket.readyState === 1) {
+            socket.send(JSON.stringify({
+              kind: "poll",
+              id: requestId,
+              error: String(error?.message || "poll failed")
+            }));
+          }
         }
         return;
       }

@@ -7,10 +7,11 @@
 //
 // The script joins each peer, authenticates a WebSocket with the room token,
 // sends one directed signal per room, polls at the app's WebSocket-mode
-// interval, then leaves every peer. Use only where creating/removing Direct
-// rooms is safe. Overrides: LOAD_PEERS_PER_ROOM, LOAD_ROOM_START,
-// LOAD_POLL_MS, LOAD_JOIN_CONCURRENCY, LOAD_WS_CONCURRENCY,
-// LOAD_WS_SIGNAL_CHECK, LOAD_WS_URL.
+// interval, then leaves every peer. Set LOAD_WS_POLL=1 to send polls over the
+// WebSocket (matching the browser client) instead of HTTP. Use only where
+// creating/removing Direct rooms is safe. Overrides: LOAD_PEERS_PER_ROOM,
+// LOAD_ROOM_START, LOAD_POLL_MS, LOAD_JOIN_CONCURRENCY, LOAD_WS_CONCURRENCY,
+// LOAD_WS_SIGNAL_CHECK, LOAD_WS_URL, LOAD_WS_POLL.
 
 import process from "node:process";
 import WebSocket from "ws";
@@ -24,6 +25,7 @@ const JOIN_CONCURRENCY = Number(process.env.LOAD_JOIN_CONCURRENCY || 25);
 const WS_CONCURRENCY = Number(process.env.LOAD_WS_CONCURRENCY || 50);
 const ROOM_START = Number(process.env.LOAD_ROOM_START || 960001);
 const SIGNAL_CHECK = process.env.LOAD_WS_SIGNAL_CHECK !== "0";
+const WS_POLL = process.env.LOAD_WS_POLL === "1";
 const IDENTIFIER = process.env.LOAD_IDENTIFIER || "";
 const PASSWORD = process.env.LOAD_PASSWORD || "";
 const ROLE = process.env.LOAD_ROLE || "supervisor";
@@ -123,14 +125,16 @@ for (let roomIndex = 0; roomIndex < ROOMS; roomIndex += 1) {
       socket: null,
       ready: false,
       receivedSignals: 0,
-      signalSource: null
+      signalSource: null,
+      pendingPolls: new Map(),
+      pollSequence: 0
     });
   }
 }
 
 const joinMessages = new Set();
 const wsMessages = new Set();
-console.log(`BASE=${BASE} WS=${WS_URL} rooms=${ROOMS} peers=${peers.length} duration=${DURATION_SEC}s pollMs=${POLL_MS}`);
+console.log(`BASE=${BASE} WS=${WS_URL} rooms=${ROOMS} peers=${peers.length} duration=${DURATION_SEC}s pollMs=${POLL_MS} wsPoll=${WS_POLL ? "on" : "off"}`);
 const joinStart = Date.now();
 await runPool(peers, JOIN_CONCURRENCY, async (peer) => {
   try {
@@ -198,6 +202,20 @@ function connectPeer(peer) {
         finish(true);
         return;
       }
+      if (payload.kind === "poll") {
+        const entry = peer.pendingPolls.get(String(payload.id));
+        if (!entry) {
+          return;
+        }
+        peer.pendingPolls.delete(String(payload.id));
+        clearTimeout(entry.timer);
+        if (payload.error) {
+          entry.reject(new Error(payload.error));
+        } else {
+          entry.resolve({ payload: payload.payload, latency: performance.now() - entry.started });
+        }
+        return;
+      }
       if (payload.kind === "signal" && payload.message) {
         if (peer.signalSource == null && payload.message.from) {
           peer.signalSource = payload.message.from;
@@ -209,8 +227,36 @@ function connectPeer(peer) {
       if (!peer.ready) finish(false, error);
     });
     socket.on("close", () => {
+      for (const [id, entry] of peer.pendingPolls) {
+        clearTimeout(entry.timer);
+        entry.reject(new Error("WebSocket closed."));
+        peer.pendingPolls.delete(id);
+      }
       if (!peer.ready) finish(false, new Error("WebSocket closed before ready"));
     });
+  });
+}
+
+function pollPeerOverSocket(peer, after) {
+  return new Promise((resolve, reject) => {
+    if (!peer.socket || peer.socket.readyState !== WebSocket.OPEN) {
+      reject(new Error("WebSocket polling is not available."));
+      return;
+    }
+    const id = `${peer.peerId}-poll-${++peer.pollSequence}`;
+    const started = performance.now();
+    const timer = setTimeout(() => {
+      peer.pendingPolls.delete(id);
+      reject(new Error("WebSocket poll timed out."));
+    }, 15000);
+    peer.pendingPolls.set(id, { resolve, reject, timer, started });
+    try {
+      peer.socket.send(JSON.stringify({ type: "poll", id, after }));
+    } catch (error) {
+      clearTimeout(timer);
+      peer.pendingPolls.delete(id);
+      reject(error);
+    }
   });
 }
 
@@ -254,17 +300,32 @@ const pollStart = Date.now();
 const pollMessages = new Set();
 const pollLoops = peers.filter((peer) => peer.token).map(async (peer) => {
   while (Date.now() < pollingEndsAt) {
-    try {
-      const response = await timedFetch(`${BASE}/api/junnu/poll`, {
-        roomId: peer.roomId,
-        peerId: peer.peerId,
-        after: peer.after,
-        roomToken: peer.token
-      }, "poll", pollMessages);
-      peer.after = response.after || peer.after;
-      pollSuccess += 1;
-    } catch (_error) {
-      pollFailures += 1;
+    if (WS_POLL && peer.ready && peer.socket?.readyState === WebSocket.OPEN) {
+      try {
+        const result = await pollPeerOverSocket(peer, peer.after);
+        peer.after = result.payload.after || peer.after;
+        latencies.poll.push(result.latency);
+        pollSuccess += 1;
+      } catch (error) {
+        pollFailures += 1;
+        failures += 1;
+        if (pollFailures <= 3) {
+          console.error("ws poll failed:", error.message);
+        }
+      }
+    } else {
+      try {
+        const response = await timedFetch(`${BASE}/api/junnu/poll`, {
+          roomId: peer.roomId,
+          peerId: peer.peerId,
+          after: peer.after,
+          roomToken: peer.token
+        }, "poll", pollMessages);
+        peer.after = response.after || peer.after;
+        pollSuccess += 1;
+      } catch (_error) {
+        pollFailures += 1;
+      }
     }
     const next = POLL_MS - ((Date.now() - pollStart) % POLL_MS);
     await new Promise((resolve) => setTimeout(resolve, Math.max(0, next)));
