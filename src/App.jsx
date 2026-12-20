@@ -3333,7 +3333,6 @@ function App() {
             <p>Inside the classroom</p>
             <h3>Built for focused live learning</h3>
           </div>
-          <span className="ws2-feature-badge"><Video size={14} /> BigBlueButton-style</span>
         </div>
         <div className="ws2-feature-grid">
           {[

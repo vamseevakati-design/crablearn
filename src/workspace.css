@@ -797,20 +797,6 @@
     #ffffff;
 }
 
-.ws2-feature-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.32rem;
-  padding: 0.3rem 0.55rem;
-  border: 1px solid #d6e8fb;
-  border-radius: 999px;
-  background: #f0f8ff;
-  color: #0b5fc2;
-  font-size: 0.58rem;
-  font-weight: 800;
-  white-space: nowrap;
-}
-
 .ws2-feature-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1419,10 +1405,6 @@
   .ws2-card-head {
     align-items: flex-start;
     flex-wrap: wrap;
-  }
-
-  .ws2-feature-badge {
-    display: none;
   }
 
   .ws2-nav-item {
