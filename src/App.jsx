@@ -1,5 +1,5 @@
 import { Fragment, Suspense, lazy, useMemo, useState, useEffect, useRef } from "react";
-import { Users, GraduationCap, CalendarDays, GitBranch, Inbox, ShieldCheck, Wallet, BellRing, Wrench, Sparkles, RefreshCw, LayoutDashboard, Video, CalendarPlus, History, LogOut, ArrowRight, PlayCircle, Clock3, Presentation } from "lucide-react";
+import { Users, GraduationCap, CalendarDays, GitBranch, Inbox, ShieldCheck, Wallet, BellRing, Wrench, Sparkles, RefreshCw, LayoutDashboard, Video, CalendarPlus, History, LogOut, ArrowRight, PlayCircle, Clock3, Presentation, Settings } from "lucide-react";
 import AccountsPage from "./AccountsPage";
 import ErrorBoundary from "./ErrorBoundary";
 import JunnuRoom from "./JunnuRoom";
