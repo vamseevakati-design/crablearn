@@ -3642,7 +3642,9 @@ function App() {
                 <a className="nav-link" href="#top" onClick={(event) => handleHomeHashNav(event, "top")}>Home</a>
               )
             ) : null}
-            <a className="nav-link" href="#about" onClick={(event) => handleHomeHashNav(event, "about")}>About</a>
+            {(!currentUser || showPublicPage) ? (
+              <a className="nav-link" href="#about" onClick={(event) => handleHomeHashNav(event, "about")}>About</a>
+            ) : null}
             {showMarketingContent ? (
             <div className="menu-anchor">
               <button
@@ -4792,7 +4794,6 @@ function App() {
           {isEducatorWorkspace || (isStudentWorkspaceView && activePortalRole === "student") ? (
             <div className="educator-workspace-toolbar">
               <button className="educator-workspace-brand" type="button" onClick={goToHomePage}>crablearn.in</button>
-              <a href="#about" onClick={(event) => handleHomeHashNav(event, "about")}>About</a>
               <div className="educator-workspace-actions">
                 {currentUser ? (
                   <PushNotificationControls
