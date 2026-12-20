@@ -44,3 +44,18 @@ No server/database migration was needed. Existing chat/file signals are unchange
 - Local two-participant classroom test: student started an instant class; educator joined via the room link; both video tiles rendered; People count showed 2; educator raised a hand and student saw the hand badge and status announcement; chat delivered; raised hand appeared in both participant panels; reaction picker worked; no browser errors.
 - Local workspace checks for both roles across Classes, Classroom, Schedule, History, Security; mobile 390px width had zero horizontal overflow; Security status loaded with a valid session.
 - Production verification is performed after deployment.
+
+## BigBlueButton-style meeting room
+
+Starting an instant or scheduled class now opens a full-screen dark meeting room modelled on BigBlueButton (see `src/meeting.css` and `JunnuRoom.jsx`):
+
+- **Far-left icon rail:** profile, participants (with live count), chat, whiteboard, shared files, settings.
+- **Left panel:** defaults to **Profile settings** on desktop — avatar/name, Available/Away/Do not disturb status, microphone and webcam switches, virtual background, a red **Stop sharing webcam** button, copy invite link, and leave. Participants, chat, and shared files reuse this panel from the rail. On mobile the panel starts closed and opens as an overlay.
+- **Top bar:** Live indicator + connection status on the left, class title in the centre, meeting options and red **Leave** button on the right.
+- **Webcam strip + whiteboard stage:** the default view has small webcam tiles across the top (participants plus You) and a large white presentation/whiteboard canvas underneath.
+- **Right annotation toolbar:** undo/redo, pen, highlighter, eraser, text, sticky note, line, box, circle, laser, and five ink colours.
+- **Slide footer:** background style, brush size, Clear, Make clear, previous/next slide, + Slide, Save to class, PNG and PDF export.
+- **Bottom dock:** round mic, camera, screen-share, reactions and raise-hand controls; bottom-right switches between **Whiteboard** and **Video gallery** layouts.
+- **Video gallery:** full-size remote videos and self preview using the existing Junnu WebRTC streams.
+
+All prior collaboration features remain: live video/audio, screen sharing, shared whiteboard, chat with replies/reactions/files, participants, raised hands and reactions. The profile panel, rail, topbar, stage, toolbar, footer, and bottom dock were verified with two live participants at 1440×960.

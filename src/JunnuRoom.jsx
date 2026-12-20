@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { SelfieSegmentation } from "@mediapipe/selfie_segmentation";
-import { Camera, ChevronDown, CircleEllipsis, Hand, LayoutPanelTop, Mic, MonitorUp, PhoneOff, SmilePlus, UsersRound, MessageCircle } from "lucide-react";
+import { Camera, Hand, LayoutPanelTop, Mic, MicOff, MonitorUp, PhoneOff, SmilePlus, UsersRound, MessageCircle, Settings, VideoOff, Paperclip, Pencil, Highlighter, Eraser, Type, StickyNote, Minus, Square, Circle, MousePointer2, Undo2, Redo2, ChevronLeft, ChevronRight, X, Grid2x2, MoreVertical, Save } from "lucide-react";
 import { applyBoardOp, currentPage, normalizeBoard } from "../shared/junnuBoard.js";
 
 const AUDIO_CONSTRAINTS = {
@@ -278,7 +278,10 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
   const [aiStatus, setAiStatus] = useState("");
   const [aiBusy, setAiBusy] = useState(false);
   const [shareMode, setShareMode] = useState("camera");
-  const [workspace, setWorkspace] = useState("video");
+  const [workspace, setWorkspace] = useState("notes");
+  const [profileOpen, setProfileOpen] = useState(() => (typeof window !== "undefined" ? window.innerWidth > 900 : true));
+  const [presenceStatus, setPresenceStatus] = useState("Available");
+  const [meetingMenuOpen, setMeetingMenuOpen] = useState(false);
   const [theme, setTheme] = useState("ocean");
   const [videoBackground, setVideoBackground] = useState("none");
   const [cameraReady, setCameraReady] = useState(false);
@@ -687,7 +690,7 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
     resize();
     window.addEventListener("resize", resize);
     return () => window.removeEventListener("resize", resize);
-  }, []);
+  }, [workspace]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1277,7 +1280,18 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
         node.srcObject = tile.stream;
       }
     });
-  }, [remoteTiles]);
+    if (localVideoRef.current) {
+      localVideoRef.current.srcObject = virtualStreamRef.current || streamRef.current || null;
+    }
+  }, [remoteTiles, workspace]);
+
+  useEffect(() => {
+    if (workspace !== "notes") {
+      return undefined;
+    }
+    const frame = window.requestAnimationFrame(() => redraw());
+    return () => window.cancelAnimationFrame(frame);
+  }, [workspace]);
 
   function emit(op) {
     applyLocalOp(op, true);
@@ -1509,238 +1523,474 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
     }
   }
 
+  const activePanel = peopleOpen ? "people" : chatOpen ? "chat" : profileOpen ? "profile" : "";
+  const roleLabel = String(userRole || "").toLowerCase() === "teacher" ? "Educator" : "Student";
+
+  function toggleProfilePanel() {
+    const opening = activePanel !== "profile";
+    setProfileOpen(opening);
+    if (opening) {
+      setChatOpen(false);
+      setPeopleOpen(false);
+    }
+  }
+
+  function togglePeoplePanel() {
+    const opening = activePanel !== "people";
+    setPeopleOpen(opening);
+    if (opening) {
+      setChatOpen(false);
+      setProfileOpen(false);
+    }
+  }
+
+  function toggleChatPanel() {
+    const opening = activePanel !== "chat";
+    setChatOpen(opening);
+    if (opening) {
+      setPeopleOpen(false);
+      setProfileOpen(false);
+    }
+  }
+
   return (
-    <div className={`junnu-stage junnu-stage--teams junnu-stage--${theme}`}>
-      <header className="junnu-call-header">
-        <div className="junnu-call-title">
-          <span className="junnu-live-chip"><span className="junnu-live-dot" />Live classroom</span>
-          <strong>{title || "Junnu class"}</strong>
-          <span>{status}</span>
-        </div>
-        <div className="junnu-header-tools">
+    <div className={`junnu-stage junnu-stage--teams bbb-room junnu-stage--${theme}`}>
+      <aside className="bbb-rail" aria-label="Meeting tools">
+        <button
+          className={`bbb-rail-logo${activePanel === "profile" ? " active" : ""}`}
+          type="button"
+          title="Profile settings"
+          aria-label="Profile settings"
+          onClick={toggleProfilePanel}
+        >
+          {initials || "CL"}
+        </button>
+        <div className="bbb-rail-group">
           <button
-            className={peopleOpen ? "active" : ""}
+            className={`bbb-rail-btn${activePanel === "people" ? " active" : ""}`}
             type="button"
             title="Participants"
+            aria-label="Participants"
             aria-pressed={peopleOpen}
-            onClick={() => { setPeopleOpen((open) => !open); setChatOpen(false); setReactionPickerOpen(false); }}
+            onClick={togglePeoplePanel}
           >
-            <UsersRound size={19} /><span>People{remoteTiles.length ? ` (${remoteTiles.length + 1})` : ""}</span>
+            <UsersRound size={20} />
+            <span className="bbb-rail-count">{remoteTiles.length + 1}</span>
           </button>
           <button
-            className={chatOpen ? "active" : ""}
+            className={`bbb-rail-btn${activePanel === "chat" ? " active" : ""}`}
             type="button"
             title="Chat"
+            aria-label="Chat"
             aria-pressed={chatOpen}
-            onClick={() => { setChatOpen((open) => !open); setPeopleOpen(false); setReactionPickerOpen(false); }}
+            onClick={toggleChatPanel}
           >
-            <MessageCircle size={19} /><span>Chat</span>
+            <MessageCircle size={20} />
           </button>
           <button
-            className={handRaised ? "active junnu-hand-active" : ""}
+            className={`bbb-rail-btn${workspace === "notes" ? " active" : ""}`}
             type="button"
-            title={handRaised ? "Lower hand" : "Raise hand"}
-            aria-pressed={handRaised}
-            onClick={toggleHand}
+            title="Whiteboard"
+            aria-label="Whiteboard"
+            aria-pressed={workspace === "notes"}
+            onClick={() => setWorkspace("notes")}
           >
-            <Hand size={19} /><span>{handRaised ? "Hand up" : "Raise hand"}</span>
+            <LayoutPanelTop size={20} />
           </button>
           <button
-            className={reactionPickerOpen ? "active" : ""}
+            className={`bbb-rail-btn${activePanel === "chat" ? " active" : ""}`}
             type="button"
-            title="React"
-            aria-expanded={reactionPickerOpen}
-            onClick={() => setReactionPickerOpen((open) => !open)}
+            title="Shared files"
+            aria-label="Shared files"
+            onClick={toggleChatPanel}
           >
-            <SmilePlus size={19} /><span>React</span>
+            <Paperclip size={19} />
           </button>
-          {reactionPickerOpen ? (
-            <div className="junnu-reaction-picker" role="menu" aria-label="Send a reaction">
-              {["👍", "👏", "❤️", "😂", "🎉", "🙋"].map((emoji) => (
-                <button key={emoji} type="button" onClick={() => sendReaction(emoji)} aria-label={`React ${emoji}`}>{emoji}</button>
+        </div>
+        <div className="bbb-rail-spacer" />
+        <button
+          className={`bbb-rail-btn${activePanel === "profile" ? " active" : ""}`}
+          type="button"
+          title="Profile and audio-video settings"
+          aria-label="Profile and audio-video settings"
+          onClick={toggleProfilePanel}
+        >
+          <Settings size={20} />
+        </button>
+      </aside>
+
+      <aside className={`bbb-left-panel${activePanel ? "" : " is-closed"}`} aria-label="Meeting panel">
+        {activePanel === "profile" ? (
+          <section className="bbb-profile">
+            <div className="bbb-panel-head">
+              <span>Profile settings</span>
+              <button type="button" onClick={() => setProfileOpen(false)} aria-label="Close profile settings"><Minus size={17} /></button>
+            </div>
+            <div className={`bbb-profile-preview${!videoEnabled ? " is-camera-off" : ""}`}>
+              <span className="bbb-profile-avatar">{initials || "Y"}</span>
+              {!videoEnabled ? <span className="bbb-profile-preview-state"><VideoOff size={15} /> Camera off</span> : null}
+            </div>
+            <div className="bbb-profile-name">
+              <small>Username</small>
+              <strong>{displayName}</strong>
+              <span>{roleLabel} · {title || "Live classroom"}</span>
+            </div>
+            <label className="bbb-profile-field">
+              <span>Status</span>
+              <select value={presenceStatus} onChange={(event) => setPresenceStatus(event.target.value)}>
+                <option>Available</option>
+                <option>Away</option>
+                <option>Do not disturb</option>
+              </select>
+            </label>
+            <div className="bbb-device-row">
+              <span className={`bbb-device-icon${audioEnabled ? "" : " is-off"}`}>{audioEnabled ? <Mic size={17} /> : <MicOff size={17} />}</span>
+              <div><small>Microphone</small><strong>{audioEnabled ? "On · default microphone" : "Muted"}</strong></div>
+              <button type="button" className={`bbb-switch${audioEnabled ? " is-on" : ""}`} aria-label={audioEnabled ? "Mute microphone" : "Unmute microphone"} aria-pressed={audioEnabled} onClick={toggleAudio}><span /></button>
+            </div>
+            <div className="bbb-device-row">
+              <span className={`bbb-device-icon${videoEnabled ? "" : " is-off"}`}>{videoEnabled ? <Camera size={17} /> : <VideoOff size={17} />}</span>
+              <div><small>Webcam</small><strong>{videoEnabled ? "On · default camera" : "Camera off"}</strong></div>
+              <button type="button" className={`bbb-switch${videoEnabled ? " is-on" : ""}`} aria-label={videoEnabled ? "Stop camera" : "Start camera"} aria-pressed={videoEnabled} onClick={toggleVideo}><span /></button>
+            </div>
+            <label className="bbb-profile-field">
+              <span>Virtual background</span>
+              <select value={videoBackground} onChange={(event) => { videoBackgroundRef.current = event.target.value; setVideoBackground(event.target.value); }}>
+                <option value="none">None</option>
+                <option value="ocean">Ocean</option>
+                <option value="dawn">Dawn</option>
+                <option value="forest">Forest</option>
+              </select>
+            </label>
+            <p className="bbb-profile-note">You are signed in as {roleLabel}. Mute your microphone or stop your webcam at any time without leaving the class.</p>
+            <button className="bbb-camera-stop" type="button" onClick={toggleVideo}>
+              {videoEnabled ? <><VideoOff size={17} /> Stop sharing webcam</> : <><Camera size={17} /> Start webcam</>}
+            </button>
+            {invite?.link ? (
+              <button className="bbb-invite-button" type="button" onClick={copyInviteLink}><Paperclip size={15} /> {inviteCopied ? "Invite link copied" : "Copy class invite link"}</button>
+            ) : null}
+            <button className="bbb-modal-close-btn" type="button" onClick={onLeave}><PhoneOff size={16} /> Leave meeting</button>
+          </section>
+        ) : null}
+
+        {activePanel === "people" ? (
+          <section className="junnu-chat junnu-people bbb-panel-content" aria-label="Participants">
+            <div className="junnu-chat-header">
+              <strong>Participants</strong>
+              <span className="junnu-people-count">{remoteTiles.length + 1}</span>
+            </div>
+            <div className="junnu-people-list">
+              <div className="junnu-person">
+                <span className="junnu-person-avatar">{initials || "Y"}</span>
+                <div className="junnu-person-copy">
+                  <strong>{displayName} <em>You</em></strong>
+                  <small>{roleLabel}{presenter?.peerId === peerIdRef.current ? " · Presenter" : ""}</small>
+                </div>
+                {handRaised ? <div className="junnu-person-badges"><span title="Hand raised"><Hand size={14} /> Hand raised</span></div> : null}
+              </div>
+              {remoteTiles.map((tile) => (
+                <div className="junnu-person" key={tile.peerId}>
+                  <span className="junnu-person-avatar">{String(tile.name || "?").trim().split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase() || "?"}</span>
+                  <div className="junnu-person-copy">
+                    <strong>{tile.name}{presenter?.peerId === tile.peerId ? <em>Presenter</em> : null}</strong>
+                    <small>{raisedHands[tile.peerId] ? "Hand raised" : "In the room"}</small>
+                  </div>
+                  {raisedHands[tile.peerId] ? <div className="junnu-person-badges"><span title="Hand raised"><Hand size={14} /> Hand raised</span></div> : null}
+                </div>
               ))}
             </div>
-          ) : null}
-        </div>
-      </header>
-      {workspace === "video" ? <div className={`junnu-call-body${chatOpen || peopleOpen ? " has-chat" : ""}`}>
-        <section className="junnu-video-canvas" aria-label="Live cameras">
-          {remoteTiles.length ? remoteTiles.map((tile) => (
-            <figure key={tile.peerId} className={`junnu-main-video${raisedHands[tile.peerId] ? " has-raised-hand" : ""}`}>
-              <video id={`junnu-remote-${tile.peerId}`} autoPlay playsInline disablePictureInPicture />
-              <figcaption>
-                {tile.name}
-                {presenter?.peerId === tile.peerId ? <span className="junnu-presenter-badge">Presenter</span> : null}
-                {raisedHands[tile.peerId] ? <span className="junnu-hand-badge"><Hand size={12} /> Hand raised</span> : null}
-              </figcaption>
-            </figure>
-          )) : (
-            <div className="junnu-waiting-state">
-              <span>{initials}</span>
-              <strong>{`Waiting for ${waitingFor || "the other participant"} to join...`}</strong>
-              {invite?.link ? (
-                <div className="junnu-waiting-invite">
-                  <p>{`Share the room link with ${invite.name || "the other participant"} while you wait.`}</p>
-                  <div className="junnu-waiting-actions">
-                    <a
-                      className="junnu-share-btn junnu-share-btn--whatsapp"
-                      href={inviteWhatsAppHref}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      WhatsApp
-                    </a>
-                    <a className="junnu-share-btn" href={inviteEmailHref}>Email</a>
-                    <button className="junnu-share-btn" type="button" onClick={copyInviteLink}>
-                      {inviteCopied ? "Link copied" : "Copy link"}
-                    </button>
+            <p className="junnu-people-note">People appear here as they join the classroom. Raised hands are shown to everyone in the room.</p>
+          </section>
+        ) : null}
+
+        {activePanel === "chat" ? (
+          <section className="junnu-chat bbb-panel-content" aria-label="Meeting chat">
+            <div className="junnu-chat-header">
+              <strong>Chat</strong>
+              {replyTo ? <button type="button" onClick={() => setReplyTo(null)}>Cancel reply</button> : null}
+            </div>
+            <div className="junnu-chat-list">
+              {chatMessages.length ? chatMessages.map((message) => (
+                <article className="junnu-chat-message" key={message.id}>
+                  <strong>{message.name}</strong>
+                  {message.replyTo ? <span className="junnu-chat-reply">Replying to a message</span> : null}
+                  <p>{message.text}</p>
+                  <div className="junnu-chat-actions">
+                    <button type="button" onClick={() => setReplyTo(message)}>Reply</button>
+                    {["👍", "❤️", "😂"].map((emoji) => <button key={emoji} type="button" onClick={() => sendChatRef.current("chat-reaction", { messageId: message.id, emoji })}>{emoji}{message.reactions?.[emoji]?.length ? ` ${message.reactions[emoji].length}` : ""}</button>)}
                   </div>
+                </article>
+              )) : <p className="bbb-chat-empty">No messages yet. Say hello or ask a question.</p>}
+            </div>
+            <form className="junnu-chat-compose" onSubmit={submitChat}>
+              <input value={chatText} onChange={(event) => setChatText(event.target.value)} placeholder={replyTo ? `Reply to ${replyTo.name}` : "Message everyone"} maxLength="1200" />
+              <button type="submit">Send</button>
+            </form>
+            <div className="junnu-files">
+              <label>Share file<input type="file" onChange={shareFile} /></label>
+              {sharedFiles.map((file) => <a key={file.id} href={junnuAssetUrl(file.url, apiBaseUrl)} target="_blank" rel="noreferrer">{file.name}</a>)}
+            </div>
+          </section>
+        ) : null}
+      </aside>
+
+      <main className="bbb-main">
+        <header className="bbb-topbar">
+          <div className="bbb-topbar-left">
+            <span className="bbb-live-chip"><span className="bbb-live-dot" /> Live</span>
+            <span className="bbb-connection"><span className={`bbb-signal${cameraReady ? " is-on" : ""}`} /> {status}</span>
+          </div>
+          <div className="bbb-topbar-title">
+            <strong>{title || "Junnu class"}</strong>
+            <span aria-hidden="true">⌄</span>
+          </div>
+          <div className="bbb-topbar-actions">
+            <button className="bbb-menu-btn" type="button" title="Meeting options" aria-label="Meeting options" aria-expanded={meetingMenuOpen} onClick={() => setMeetingMenuOpen((open) => !open)}><MoreVertical size={20} /></button>
+            <button className="bbb-leave-top" type="button" onClick={onLeave}><PhoneOff size={18} /><span>Leave</span></button>
+            {meetingMenuOpen ? (
+              <div className="bbb-meeting-menu" role="menu">
+                {invite?.link ? <button type="button" onClick={() => { copyInviteLink(); setMeetingMenuOpen(false); }}><Paperclip size={15} /> {inviteCopied ? "Invite link copied" : "Copy invite link"}</button> : null}
+                <button type="button" onClick={() => { setWorkspace(workspace === "notes" ? "video" : "notes"); setMeetingMenuOpen(false); }}>{workspace === "notes" ? "Switch to video gallery" : "Open whiteboard"}</button>
+                <button type="button" onClick={() => { setMeetingMenuOpen(false); onLeave?.(); }}>Leave meeting</button>
+              </div>
+            ) : null}
+          </div>
+        </header>
+
+        {workspace === "notes" ? (
+          <section className="bbb-board-area" aria-label="Whiteboard and presentation">
+            <div className="bbb-video-strip" aria-label="Webcams">
+              {remoteTiles.length ? remoteTiles.map((tile) => (
+                <figure key={tile.peerId} className={`bbb-video-tile${raisedHands[tile.peerId] ? " has-raised-hand" : ""}`}>
+                  <video id={`junnu-remote-${tile.peerId}`} autoPlay playsInline disablePictureInPicture />
+                  <figcaption>
+                    <span>{tile.name}</span>
+                    <span className="bbb-tile-badges">
+                      {presenter?.peerId === tile.peerId ? <span className="junnu-presenter-badge">Presenter</span> : null}
+                      {raisedHands[tile.peerId] ? <span className="junnu-hand-badge"><Hand size={12} /> Hand raised</span> : null}
+                    </span>
+                  </figcaption>
+                </figure>
+              )) : (
+                <div className="bbb-waiting-tile">
+                  <span className="bbb-waiting-avatar">{initials || "Y"}</span>
+                  <div>
+                    <strong>{`Waiting for ${waitingFor || "the other participant"}…`}</strong>
+                    {invite?.link ? (
+                      <div className="bbb-invite-actions">
+                        <a href={inviteWhatsAppHref} target="_blank" rel="noreferrer">WhatsApp</a>
+                        <a href={inviteEmailHref}>Email</a>
+                        <button type="button" onClick={copyInviteLink}>{inviteCopied ? "Copied" : "Copy link"}</button>
+                      </div>
+                    ) : <small>Share the class link to invite them.</small>}
+                  </div>
+                </div>
+              )}
+              <figure className={`bbb-video-tile bbb-video-tile--self${!videoEnabled ? " is-camera-off" : ""}`}>
+                <video ref={localVideoRef} autoPlay muted playsInline disablePictureInPicture />
+                {!videoEnabled ? <span className="bbb-camera-off"><VideoOff size={20} /><small>Camera off</small></span> : null}
+                <figcaption>
+                  <span>You · {displayName}</span>
+                  {handRaised ? <span className="junnu-hand-badge"><Hand size={12} /> Hand raised</span> : null}
+                </figcaption>
+              </figure>
+            </div>
+
+            <div className="bbb-board-stage">
+              <div className="bbb-board-wrap junnu-board-wrap">
+                <canvas
+                  ref={boardRef}
+                  className="junnu-board"
+                  onPointerDown={onBoardPointerDown}
+                  onPointerMove={onBoardPointerMove}
+                  onPointerUp={onBoardPointerUp}
+                />
+                {laser ? <span className="junnu-laser" style={{ left: `${laser.x * 100}%`, top: `${laser.y * 100}%` }} /> : null}
+                {textDraft ? (
+                  <form className="junnu-text-draft" style={{ left: `${textDraft.x * 100}%`, top: `${textDraft.y * 100}%` }} onSubmit={commitText}>
+                    <input
+                      autoFocus
+                      value={textDraft.value}
+                      onChange={(event) => setTextDraft({ ...textDraft, value: event.target.value })}
+                      onBlur={commitText}
+                      placeholder="Type and press Enter"
+                    />
+                  </form>
+                ) : null}
+              </div>
+
+              <div className="bbb-board-toolbar" role="toolbar" aria-label="Whiteboard tools">
+                <button type="button" title="Undo" aria-label="Undo" disabled={!boardMeta.canUndo} onClick={() => emit({ action: "undo" })}><Undo2 size={17} /></button>
+                <button type="button" title="Redo" aria-label="Redo" disabled={!boardMeta.canRedo} onClick={() => emit({ action: "redo" })}><Redo2 size={17} /></button>
+                <span className="bbb-tool-sep" />
+                <button className={tool === "pen" ? "active" : ""} type="button" title="Pen" aria-label="Pen" onClick={() => setTool("pen")}><Pencil size={17} /></button>
+                <button className={tool === "highlight" ? "active" : ""} type="button" title="Highlighter" aria-label="Highlighter" onClick={() => setTool("highlight")}><Highlighter size={17} /></button>
+                <button className={tool === "erase" ? "active" : ""} type="button" title="Eraser" aria-label="Eraser" onClick={() => setTool("erase")}><Eraser size={17} /></button>
+                <button className={tool === "text" ? "active" : ""} type="button" title="Text" aria-label="Text" onClick={() => setTool("text")}><Type size={17} /></button>
+                <button className={tool === "sticky" ? "active" : ""} type="button" title="Sticky note" aria-label="Sticky note" onClick={() => setTool("sticky")}><StickyNote size={17} /></button>
+                <button className={tool === "line" ? "active" : ""} type="button" title="Line" aria-label="Line" onClick={() => setTool("line")}><Minus size={17} /></button>
+                <button className={tool === "rect" ? "active" : ""} type="button" title="Box" aria-label="Box" onClick={() => setTool("rect")}><Square size={17} /></button>
+                <button className={tool === "ellipse" ? "active" : ""} type="button" title="Circle" aria-label="Circle" onClick={() => setTool("ellipse")}><Circle size={17} /></button>
+                <button className={tool === "laser" ? "active" : ""} type="button" title="Laser pointer" aria-label="Laser pointer" onClick={() => setTool("laser")}><MousePointer2 size={17} /></button>
+                <span className="bbb-tool-sep" />
+                <div className="bbb-color-row" aria-label="Ink color">
+                  {BOARD_COLORS.map((value) => (
+                    <button
+                      key={value}
+                      className={`bbb-color-dot${color === value ? " active" : ""}`}
+                      type="button"
+                      style={{ background: value }}
+                      onClick={() => setColor(value)}
+                      aria-label={`Ink ${value}`}
+                    />
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="bbb-board-footer">
+              <div className="bbb-board-footer-left">
+                <label>Background
+                  <select value={boardMeta.background} onChange={(event) => emit({ action: "background", value: event.target.value })}>
+                    <option value="white">Blank</option>
+                    <option value="ruled">Lined</option>
+                    <option value="graph">Graph</option>
+                  </select>
+                </label>
+                <label className="bbb-size-control">Size<input type="range" min="2" max="18" value={brush} onChange={(event) => setBrush(Number(event.target.value))} /></label>
+                <button type="button" onClick={() => emit({ action: "clear" })}>Clear</button>
+                <button type="button" disabled={aiBusy} onClick={makeWritingClear}>{aiBusy ? "Reading…" : "Make clear"}</button>
+              </div>
+              <div className="bbb-board-footer-center">
+                <button type="button" title="Previous slide" aria-label="Previous slide" onClick={() => emit({ action: "page", dir: "prev" })}><ChevronLeft size={17} /></button>
+                <strong>Slide {boardMeta.pageIndex + 1}</strong>
+                <span>of {boardMeta.pageCount}</span>
+                <button type="button" title="Next slide" aria-label="Next slide" onClick={() => emit({ action: "page", dir: "next" })}><ChevronRight size={17} /></button>
+              </div>
+              <div className="bbb-board-footer-right">
+                <button type="button" onClick={() => emit({ action: "page", dir: "add" })}>+ Slide</button>
+                <button type="button" title="Save board to class" onClick={saveToClass}><Save size={15} /><span>Save</span></button>
+                <button type="button" title="Download PNG" onClick={savePng}>PNG</button>
+                <button type="button" title="Download PDF" onClick={savePdf}>PDF</button>
+              </div>
+            </div>
+            {(aiStatus || snapshots.length) ? (
+              <div className="bbb-board-meta">
+                {aiStatus ? <span>{aiStatus}</span> : null}
+                {snapshots.slice(-4).map((item) => (
+                  <a key={item.id} href={junnuAssetUrl(item.url, apiBaseUrl)} target="_blank" rel="noreferrer">Board {(item.page_index || 0) + 1}</a>
+                ))}
+              </div>
+            ) : null}
+          </section>
+        ) : (
+          <section className="bbb-video-area" aria-label="Live cameras">
+            <div className="junnu-video-canvas bbb-video-canvas">
+              {remoteTiles.length ? remoteTiles.map((tile) => (
+                <figure key={tile.peerId} className={`junnu-main-video${raisedHands[tile.peerId] ? " has-raised-hand" : ""}`}>
+                  <video id={`junnu-remote-${tile.peerId}`} autoPlay playsInline disablePictureInPicture />
+                  <figcaption>
+                    {tile.name}
+                    {presenter?.peerId === tile.peerId ? <span className="junnu-presenter-badge">Presenter</span> : null}
+                    {raisedHands[tile.peerId] ? <span className="junnu-hand-badge"><Hand size={12} /> Hand raised</span> : null}
+                  </figcaption>
+                </figure>
+              )) : (
+                <div className="junnu-waiting-state">
+                  <span>{initials}</span>
+                  <strong>{`Waiting for ${waitingFor || "the other participant"} to join...`}</strong>
+                  {invite?.link ? (
+                    <div className="junnu-waiting-invite">
+                      <p>{`Share the room link with ${invite.name || "the other participant"} while you wait.`}</p>
+                      <div className="junnu-waiting-actions">
+                        <a className="junnu-share-btn junnu-share-btn--whatsapp" href={inviteWhatsAppHref} target="_blank" rel="noreferrer">WhatsApp</a>
+                        <a className="junnu-share-btn" href={inviteEmailHref}>Email</a>
+                        <button className="junnu-share-btn" type="button" onClick={copyInviteLink}>{inviteCopied ? "Link copied" : "Copy link"}</button>
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+              )}
+              <figure className={`junnu-self-preview${presenter || shareMode === "screen" ? " is-hidden" : ""}`}>
+                <video ref={localVideoRef} autoPlay muted playsInline disablePictureInPicture />
+                <figcaption>You · {displayName}{handRaised ? <span className="junnu-hand-badge"><Hand size={12} /> Hand raised</span> : null}</figcaption>
+              </figure>
+            </div>
+          </section>
+        )}
+
+        <footer className="bbb-bottom">
+          <div className="bbb-bottom-left">
+            <span className="bbb-session-label">{workspace === "notes" ? "Whiteboard" : "Video gallery"}</span>
+          </div>
+          <div className="bbb-dock" role="toolbar" aria-label="Classroom controls">
+            <button
+              className={`bbb-dock-btn${audioEnabled ? " is-on" : " is-off"}`}
+              type="button"
+              title={audioEnabled ? "Mute microphone" : "Unmute microphone"}
+              aria-label={audioEnabled ? "Mute microphone" : "Unmute microphone"}
+              aria-pressed={audioEnabled}
+              onClick={toggleAudio}
+            >
+              {audioEnabled ? <Mic size={20} /> : <MicOff size={20} />}
+            </button>
+            <button
+              className={`bbb-dock-btn${videoEnabled ? " is-on" : " is-off"}`}
+              type="button"
+              title={videoEnabled ? "Stop camera" : "Start camera"}
+              aria-label={videoEnabled ? "Stop camera" : "Start camera"}
+              aria-pressed={videoEnabled}
+              onClick={toggleVideo}
+            >
+              {videoEnabled ? <Camera size={20} /> : <VideoOff size={20} />}
+            </button>
+            <button
+              className={`bbb-dock-btn${shareMode === "screen" ? " is-on" : ""}`}
+              type="button"
+              title="Share screen"
+              aria-label="Share screen"
+              aria-pressed={shareMode === "screen"}
+              onClick={toggleScreenShare}
+            >
+              <MonitorUp size={20} />
+            </button>
+            <div className="bbb-react-anchor">
+              <button
+                className={`bbb-dock-btn${reactionPickerOpen ? " is-on" : ""}`}
+                type="button"
+                title="React"
+                aria-label="React"
+                aria-expanded={reactionPickerOpen}
+                onClick={() => setReactionPickerOpen((open) => !open)}
+              >
+                <SmilePlus size={20} />
+              </button>
+              {reactionPickerOpen ? (
+                <div className="junnu-reaction-picker" role="menu" aria-label="Send a reaction">
+                  {["👍", "👏", "❤️", "😂", "🎉", "🙋"].map((emoji) => (
+                    <button key={emoji} type="button" onClick={() => sendReaction(emoji)} aria-label={`React ${emoji}`}>{emoji}</button>
+                  ))}
                 </div>
               ) : null}
             </div>
-          )}
-          <figure className={`junnu-self-preview${presenter || shareMode === "screen" ? " is-hidden" : ""}`}>
-            <video ref={localVideoRef} autoPlay muted playsInline disablePictureInPicture />
-            <figcaption>You · {displayName}{handRaised ? <span className="junnu-hand-badge"><Hand size={12} /> Hand raised</span> : null}</figcaption>
-          </figure>
-          <div className="junnu-media-dock">
-            <button className={!videoEnabled ? "is-off" : ""} type="button" title={videoEnabled ? "Stop camera" : "Start camera"} onClick={toggleVideo}><Camera size={20} /><span>Camera</span><ChevronDown size={13} /></button>
-            <button className={!audioEnabled ? "is-off" : ""} type="button" title={audioEnabled ? "Mute microphone" : "Unmute microphone"} onClick={toggleAudio}><Mic size={20} /><span>Mic</span><ChevronDown size={13} /></button>
-            <button className={shareMode === "screen" ? "is-on" : ""} type="button" title="Share screen" onClick={toggleScreenShare}><MonitorUp size={20} /><span>Share</span></button>
-            <button type="button" title="Background options"><label><span>Background</span><select value={videoBackground} onChange={(event) => { videoBackgroundRef.current = event.target.value; setVideoBackground(event.target.value); }}><option value="none">None</option><option value="ocean">Ocean</option><option value="dawn">Dawn</option><option value="forest">Forest</option></select></label></button>
-            {["student", "teacher"].includes(String(userRole || "").toLowerCase()) ? <button type="button" title="Open digital notes" onClick={() => setWorkspace("notes")}><LayoutPanelTop size={20} /><span>Notes</span></button> : null}
-            <button className="junnu-leave-control" type="button" title="Leave meeting" onClick={onLeave}><PhoneOff size={21} /><span>Leave</span></button>
-          </div>
-        </section>
-      {peopleOpen ? (
-        <section className="junnu-chat junnu-people" aria-label="Participants">
-          <div className="junnu-chat-header">
-            <strong>Participants</strong>
-            <span className="junnu-people-count">{remoteTiles.length + 1}</span>
-          </div>
-          <div className="junnu-people-list">
-            <div className="junnu-person">
-              <span className="junnu-person-avatar">{initials || "Y"}</span>
-              <div className="junnu-person-copy">
-                <strong>{displayName} <em>You</em></strong>
-                <small>{String(userRole || "").toLowerCase() === "teacher" ? "Educator" : "Student"}{presenter?.peerId === peerIdRef.current ? " · Presenter" : ""}</small>
-              </div>
-              {handRaised ? <div className="junnu-person-badges"><span title="Hand raised"><Hand size={14} /> Hand raised</span></div> : null}
-            </div>
-            {remoteTiles.map((tile) => (
-              <div className="junnu-person" key={tile.peerId}>
-                <span className="junnu-person-avatar">{String(tile.name || "?").trim().split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase() || "?"}</span>
-                <div className="junnu-person-copy">
-                  <strong>{tile.name}{presenter?.peerId === tile.peerId ? <em>Presenter</em> : null}</strong>
-                  <small>{raisedHands[tile.peerId] ? "Hand raised" : "In the room"}</small>
-                </div>
-                {raisedHands[tile.peerId] ? <div className="junnu-person-badges"><span title="Hand raised"><Hand size={14} /> Hand raised</span></div> : null}
-              </div>
-            ))}
-          </div>
-          <p className="junnu-people-note">People appear here as they join the classroom. Raised hands are shown to everyone in the room.</p>
-        </section>
-      ) : null}
-      {chatOpen ? <section className="junnu-chat" aria-label="Meeting chat">
-        <div className="junnu-chat-header"><strong>Chat</strong>{replyTo ? <button type="button" onClick={() => setReplyTo(null)}>Cancel reply</button> : null}</div>
-        <div className="junnu-chat-list">
-          {chatMessages.map((message) => (
-            <article className="junnu-chat-message" key={message.id}>
-              <strong>{message.name}</strong>
-              {message.replyTo ? <span className="junnu-chat-reply">Replying to a message</span> : null}
-              <p>{message.text}</p>
-              <div className="junnu-chat-actions">
-                <button type="button" onClick={() => setReplyTo(message)}>Reply</button>
-                {["👍", "❤️", "😂"].map((emoji) => <button key={emoji} type="button" onClick={() => sendChatRef.current("chat-reaction", { messageId: message.id, emoji })}>{emoji}{message.reactions?.[emoji]?.length ? ` ${message.reactions[emoji].length}` : ""}</button>)}
-              </div>
-            </article>
-          ))}
-        </div>
-        <form className="junnu-chat-compose" onSubmit={submitChat}>
-          <input value={chatText} onChange={(event) => setChatText(event.target.value)} placeholder={replyTo ? `Reply to ${replyTo.name}` : "Message everyone"} maxLength="1200" />
-          <button type="submit">Send</button>
-        </form>
-        <div className="junnu-files">
-          <label>Share file<input type="file" onChange={shareFile} /></label>
-          {sharedFiles.map((file) => <a key={file.id} href={junnuAssetUrl(file.url, apiBaseUrl)} target="_blank" rel="noreferrer">{file.name}</a>)}
-        </div>
-      </section> : null}</div> : null}
-      {workspace === "notes" ? <div className="junnu-board-pane">
-        <div className="junnu-notes-header"><button type="button" onClick={() => setWorkspace("video")}>Back to video</button><label>Theme<select value={theme} onChange={(event) => setTheme(event.target.value)}><option value="ocean">Ocean</option><option value="dawn">Dawn</option><option value="forest">Forest</option></select></label></div>
-        <div className="junnu-board-tools">
-          <strong>Whiteboard</strong>
-          <button type="button" disabled={!boardMeta.canUndo} onClick={() => emit({ action: "undo" })}>Undo</button>
-          <button type="button" disabled={!boardMeta.canRedo} onClick={() => emit({ action: "redo" })}>Redo</button>
-          <button className={tool === "pen" ? "active" : ""} type="button" onClick={() => setTool("pen")}>Pen</button>
-          <button className={tool === "highlight" ? "active" : ""} type="button" onClick={() => setTool("highlight")}>Highlight</button>
-          <button className={tool === "erase" ? "active" : ""} type="button" onClick={() => setTool("erase")}>Eraser</button>
-          <button className={tool === "text" ? "active" : ""} type="button" onClick={() => setTool("text")}>Text</button>
-          <button className={tool === "sticky" ? "active" : ""} type="button" onClick={() => setTool("sticky")}>Sticky note</button>
-          <button className={tool === "line" ? "active" : ""} type="button" onClick={() => setTool("line")}>Line</button>
-          <button className={tool === "rect" ? "active" : ""} type="button" onClick={() => setTool("rect")}>Box</button>
-          <button className={tool === "ellipse" ? "active" : ""} type="button" onClick={() => setTool("ellipse")}>Circle</button>
-          <button className={tool === "laser" ? "active" : ""} type="button" onClick={() => setTool("laser")}>Laser</button>
-          {BOARD_COLORS.map((value) => (
             <button
-              key={value}
-              className={`junnu-swatch${color === value ? " active" : ""}`}
+              className={`bbb-dock-btn${handRaised ? " is-raised" : ""}`}
               type="button"
-              style={{ background: value }}
-              onClick={() => setColor(value)}
-              aria-label={`Ink ${value}`}
-            />
-          ))}
-          <label>
-            Size
-            <input type="range" min="2" max="18" value={brush} onChange={(event) => setBrush(Number(event.target.value))} />
-          </label>
-          <button className={boardMeta.background === "white" ? "active" : ""} type="button" onClick={() => emit({ action: "background", value: "white" })}>Blank</button>
-          <button className={boardMeta.background === "ruled" ? "active" : ""} type="button" onClick={() => emit({ action: "background", value: "ruled" })}>Lined</button>
-          <button className={boardMeta.background === "graph" ? "active" : ""} type="button" onClick={() => emit({ action: "background", value: "graph" })}>Graph</button>
-          <button type="button" onClick={() => emit({ action: "page", dir: "prev" })}>Prev</button>
-          <span className="junnu-page-flag">Board {boardMeta.pageIndex + 1} / {boardMeta.pageCount}</span>
-          <button type="button" onClick={() => emit({ action: "page", dir: "next" })}>Next</button>
-          <button type="button" onClick={() => emit({ action: "page", dir: "add" })}>New board</button>
-          <button type="button" disabled={aiBusy} onClick={makeWritingClear}>{aiBusy ? "Reading…" : "Make clear"}</button>
-          <button type="button" onClick={() => emit({ action: "clear" })}>Clear</button>
-          <button type="button" onClick={savePng}>PNG</button>
-          <button type="button" onClick={savePdf}>PDF</button>
-          <button type="button" onClick={saveToClass}>Save to class</button>
-        </div>
-        <div className="junnu-board-wrap">
-          <canvas
-            ref={boardRef}
-            className="junnu-board"
-            onPointerDown={onBoardPointerDown}
-            onPointerMove={onBoardPointerMove}
-            onPointerUp={onBoardPointerUp}
-          />
-          {laser ? <span className="junnu-laser" style={{ left: `${laser.x * 100}%`, top: `${laser.y * 100}%` }} /> : null}
-          {textDraft ? (
-            <form className="junnu-text-draft" style={{ left: `${textDraft.x * 100}%`, top: `${textDraft.y * 100}%` }} onSubmit={commitText}>
-              <input
-                autoFocus
-                value={textDraft.value}
-                onChange={(event) => setTextDraft({ ...textDraft, value: event.target.value })}
-                onBlur={commitText}
-                placeholder="Type and press Enter"
-              />
-            </form>
-          ) : null}
-        </div>
-        <p className="junnu-board-hint">
-          Faces stay in the video strip. The board below is for writing together.
-          {aiStatus ? ` ${aiStatus}` : ""}
-          {snapshots.length ? ` Saved: ${snapshots.length} snapshot${snapshots.length === 1 ? "" : "s"}.` : ""}
-        </p>
-        {snapshots.length ? (
-          <div className="junnu-snapshots">
-            {snapshots.slice(-4).map((item) => (
-              <a key={item.id} href={junnuAssetUrl(item.url, apiBaseUrl)} target="_blank" rel="noreferrer">Board {(item.page_index || 0) + 1}</a>
-            ))}
+              title={handRaised ? "Lower hand" : "Raise hand"}
+              aria-label={handRaised ? "Lower hand" : "Raise hand"}
+              aria-pressed={handRaised}
+              onClick={toggleHand}
+            >
+              <Hand size={20} />
+            </button>
           </div>
-        ) : null}
-      </div> : null}
+          <div className="bbb-bottom-right">
+            <button className={`bbb-layout-btn${workspace === "notes" ? " active" : ""}`} type="button" title="Whiteboard" aria-label="Show whiteboard" aria-pressed={workspace === "notes"} onClick={() => setWorkspace("notes")}><LayoutPanelTop size={18} /></button>
+            <button className={`bbb-layout-btn${workspace === "video" ? " active" : ""}`} type="button" title="Video gallery" aria-label="Show video gallery" aria-pressed={workspace === "video"} onClick={() => setWorkspace("video")}><Grid2x2 size={18} /></button>
+          </div>
+        </footer>
+      </main>
+
       {reactionBurst.length ? (
         <div className="junnu-reaction-burst" aria-live="polite">
           {reactionBurst.map((item) => (

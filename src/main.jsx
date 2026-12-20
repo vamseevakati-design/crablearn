@@ -12,6 +12,7 @@ import "./zero-cost-auth.css";
 import "./auth-clean.css";
 import "./workspace.css";
 import "./classroom.css";
+import "./meeting.css";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
