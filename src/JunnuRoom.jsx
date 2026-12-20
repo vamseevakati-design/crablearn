@@ -1767,7 +1767,7 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
               ref={notesEditorRef}
               contentEditable
               suppressContentEditableWarning
-              data-placeholder="Enter text or type '/' for commands"
+              data-placeholder="Write shared notes together…"
               role="textbox"
               aria-multiline="true"
               aria-label="Shared notes"
