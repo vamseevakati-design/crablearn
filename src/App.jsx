@@ -1618,6 +1618,10 @@ function App() {
     const sanitizedPhone = String(loginIdentifier || "").replace(/\D/g, "");
     return teacherPhoneRoleOverrides[sanitizedPhone] || signInRole;
   }, [loginIdentifier, signInRole]);
+  // Signup must always follow the portal the user opened (Student portal or
+  // Teacher portal). A saved/prefilled phone number must never switch the
+  // registration form into the other role.
+  const registrationRole = activePortalRole === "teacher" ? "teacher" : "student";
 
   useEffect(() => {
     if (!currentUser || (!sessionPasswordRef.current && !pushSessionToken)) {
@@ -1640,8 +1644,10 @@ function App() {
         setRouteRole(getRoleFromPathname(path));
         if (isEducatorAuthPath(path)) {
           setSignInRole("teacher");
+          setLoginIdentifier("");
         } else if (isStudentJoinPath(path)) {
           setSignInRole("student");
+          setLoginIdentifier("");
         }
         setPortalScreen(publicScreen);
         return;
@@ -2373,7 +2379,7 @@ function App() {
       setLoginMessage("Password and Confirm password do not match.");
       return;
     }
-    if (String(signInRole || "").toLowerCase() === "teacher" && (!qualification || !specialization)) {
+    if (registrationRole === "teacher" && (!qualification || !specialization)) {
       setLoginMessage("Educator accounts need both a qualification and a specialization.");
       return;
     }
@@ -2399,7 +2405,7 @@ function App() {
           qualification,
           specialization,
           password,
-          role: signInRole
+          role: registrationRole
         })
       });
 
@@ -2983,6 +2989,7 @@ function App() {
   function goToLoginPanel(role = "student", mode = "login") {
     const nextRole = signInProfiles[role] ? role : "student";
     setSignInRole(nextRole);
+    setLoginIdentifier("");
     setAuthMode(mode);
     setLoginTotpRequired(false);
     setGoogleAuthLoading(false);
@@ -3019,6 +3026,7 @@ function App() {
     setSignInMenuOpen(false);
     setOpenNav(null);
     setSignInRole("teacher");
+    setLoginIdentifier("");
     setAuthMode(mode);
     setLoginTotpRequired(false);
     setGoogleAuthLoading(false);
@@ -3045,6 +3053,7 @@ function App() {
     setSignInMenuOpen(false);
     setOpenNav(null);
     setSignInRole("student");
+    setLoginIdentifier("");
     setAuthMode("login");
     setLoginTotpRequired(false);
     setGoogleAuthLoading(false);
@@ -4863,7 +4872,7 @@ function App() {
                   {!isAccountsPortal ? (
                   <div className="login-card login-summary-card" data-testid="auth-login-card">
                       <div className="badge success">{`Secure ${activeSignInProfile.badgeText} access`}</div>
-                    <h3 data-testid="auth-login-title">{authMode === "change-password" ? "Reset your password" : authMode === "register" ? (activeAuthRole === "teacher" ? "Create educator account" : "Create student account") : activeSignInProfile.welcomeTitle}</h3>
+                    <h3 data-testid="auth-login-title">{authMode === "change-password" ? "Reset your password" : authMode === "register" ? (registrationRole === "teacher" ? "Create educator account" : "Create student account") : activeSignInProfile.welcomeTitle}</h3>
                     <p>{loginMessage}</p>
                   </div>
                   ) : (
@@ -4943,6 +4952,7 @@ function App() {
                             type="button"
                             onClick={() => {
                               setLoginTotpRequired(false);
+                              setLoginIdentifier("");
                               setLoginMessage("Create your account with your email, phone number, and a confirmed password. An admin or supervisor will review it before first sign-in.");
                               setAuthMode("register");
                             }}
@@ -4974,7 +4984,7 @@ function App() {
                         <input id="registerEmail" name="email" type="email" placeholder="name@example.com" autoComplete="email" required />
                         <label htmlFor="registerPhone">Phone number</label>
                         <input id="registerPhone" name="phone" type="tel" placeholder="Enter your phone number" autoComplete="tel" required />
-                        {activeAuthRole === "teacher" ? (
+                        {registrationRole === "teacher" ? (
                           <>
                             <label htmlFor="registerQualification">Qualification</label>
                             <input id="registerQualification" name="qualification" type="text" placeholder="e.g. B.Ed, M.Sc, B.Tech" required />
