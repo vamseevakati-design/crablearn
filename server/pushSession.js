@@ -51,11 +51,19 @@ export function issuePushSessionToken(actor, options = {}) {
   }
   const now = Math.floor(Date.now() / 1000);
   const ttlSeconds = Math.max(60, Number(options.ttlSeconds || process.env.PUSH_SESSION_TTL_SECONDS || 86400));
+  const requestedSource = String(options.accountSource || actor?.accountSource || "").trim().toLowerCase();
+  const accountSource = ["postgres", "local"].includes(requestedSource) ? requestedSource : "";
+  const email = String(options.email || actor?.email || "").trim().toLowerCase().slice(0, 254);
+  const requestedProvider = String(options.loginProvider || actor?.loginProvider || "").trim().toLowerCase();
+  const loginProvider = ["password", "google"].includes(requestedProvider) ? requestedProvider : "";
   const header = { alg: "HS256", typ: "JWT" };
   const payload = {
     sub: String(id),
     role: normalizeRole(actor?.role),
     name: String(actor?.full_name || actor?.name || "").trim().slice(0, 160),
+    ...(accountSource ? { accountSource } : {}),
+    ...(email ? { email } : {}),
+    ...(loginProvider ? { loginProvider } : {}),
     iss: TOKEN_ISSUER,
     aud: TOKEN_AUDIENCE,
     iat: now,
@@ -104,6 +112,9 @@ export function verifyPushSessionToken(token) {
     user_id: id,
     role: normalizeRole(payload.role),
     full_name: String(payload.name || ""),
+    accountSource: ["postgres", "local"].includes(payload.accountSource) ? payload.accountSource : null,
+    email: String(payload.email || "").trim().toLowerCase(),
+    loginProvider: ["password", "google"].includes(payload.loginProvider) ? payload.loginProvider : null,
     auth_provider: "crablearn-session"
   };
 }

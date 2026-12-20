@@ -78,8 +78,11 @@ import {
 } from "./notifications.js";
 import { generatePasswordOtp, hashPasswordOtp, normalizeOtpInput, passwordOtpTtlMinutes } from "./passwordOtp.js";
 import { consumeRateLimit } from "./rateLimit.js";
-import { maskMobile, normalizeMobile, resolveSmsProvider, sendSmsOtp } from "./smsProvider.js";
-import { issuePushSessionToken } from "./pushSession.js";
+import { isValidEmail, maskEmail, normalizeEmail, resolveEmailProvider, sendEmailOtp } from "./emailProvider.js";
+import { verifyFirebaseIdToken } from "./firebaseAdmin.js";
+import { getAuthorizationBearer, issuePushSessionToken, verifyPushSessionToken } from "./pushSession.js";
+import { buildTotpQrDataUrl, buildTotpUri, normalizeTotpCode } from "./totp.js";
+import { clearTotpForAccount, confirmTotpSetup, disableTotp, getTotpStatus, startTotpSetup, verifyAccountTotp } from "./totpDb.js";
 import { ensurePushSchema } from "./pushDb.js";
 import pushRouter from "./pushRoutes.js";
 import {
@@ -247,9 +250,9 @@ function adminUserIdentityKey(user) {
   return `${role}:${email || phone || user?.id}`;
 }
 
-function issueOptionalPushSessionToken(user) {
+function issueOptionalPushSessionToken(user, extra = {}) {
   try {
-    return issuePushSessionToken(user);
+    return issuePushSessionToken({ ...user, ...extra });
   } catch (error) {
     console.error("Push session token could not be issued:", error.message);
     return null;
@@ -529,8 +532,131 @@ app.get("/api/cron/keepalive", async (req, res) => {
   }
 });
 
+async function loginTotpChallenge({ source, role, id, totpCode }) {
+  if (!["student", "teacher"].includes(String(role || "").trim().toLowerCase())) {
+    return null;
+  }
+  const status = await getTotpStatus({ source, role, id });
+  if (!status.enabled) {
+    return null;
+  }
+  const code = normalizeTotpCode(totpCode);
+  if (!code) {
+    return {
+      status: 401,
+      body: {
+        ok: false,
+        code: "TOTP_REQUIRED",
+        message: "Enter the 6-digit code from your authenticator app to continue."
+      }
+    };
+  }
+  if (!/^\d{6}$/.test(code)) {
+    return {
+      status: 401,
+      body: {
+        ok: false,
+        code: "TOTP_INVALID",
+        message: "Enter the 6-digit code from your authenticator app."
+      }
+    };
+  }
+  const verification = await verifyAccountTotp({ source, role, id }, code);
+  if (!verification.enabled) {
+    return null;
+  }
+  if (!verification.valid) {
+    return {
+      status: 401,
+      body: {
+        ok: false,
+        code: "TOTP_INVALID",
+        message: "That authenticator code is incorrect or expired. Enter the current code from your app."
+      }
+    };
+  }
+  return null;
+}
+
+async function resolveGoogleAuthAccount(email, roleHint) {
+  const normalizedEmail = normalizeEmail(email);
+  if (!isValidEmail(normalizedEmail)) {
+    return null;
+  }
+  const requestedRole = String(roleHint || "").trim().toLowerCase();
+  const rolesToTry = ["student", "teacher"].includes(requestedRole) ? [requestedRole] : ["student", "teacher"];
+  if (isAuthDbConfigured()) {
+    for (const role of rolesToTry) {
+      try {
+        const account = await findRegisteredAccountByContact({ role, email: normalizedEmail });
+        if (account) {
+          return { source: "postgres", role, account };
+        }
+      } catch (error) {
+        console.error("Google account lookup error:", error.message);
+      }
+    }
+  }
+  const localAccount = findStudentByIdentifier(normalizedEmail);
+  if (
+    localAccount &&
+    ["student", "teacher"].includes(String(localAccount.role || "").toLowerCase()) &&
+    (!requestedRole || localAccount.role === requestedRole)
+  ) {
+    return { source: "local", role: localAccount.role, account: localAccount };
+  }
+  return null;
+}
+
+async function getSecurityContext(req, res) {
+  const actor = verifyPushSessionToken(getAuthorizationBearer(req));
+  if (!actor || !["student", "teacher"].includes(actor.role)) {
+    res.status(401).json({ ok: false, code: "SESSION_REQUIRED", message: "Please sign in as a student or educator to manage account security." });
+    return null;
+  }
+  if (!actor.accountSource || !["postgres", "local"].includes(actor.accountSource)) {
+    res.status(401).json({
+      ok: false,
+      code: "SESSION_REAUTH_REQUIRED",
+      message: "Please sign out and sign in again to manage your authentication settings."
+    });
+    return null;
+  }
+  let account = null;
+  if (actor.accountSource === "postgres") {
+    account = await getRegisteredAccountById(actor.role, actor.id);
+  } else {
+    account = findLocalAccountById(actor.role, actor.id);
+  }
+  if (!account) {
+    res.status(401).json({ ok: false, code: "SESSION_REQUIRED", message: "Your account session is no longer valid. Please sign in again." });
+    return null;
+  }
+  return {
+    actor,
+    target: { source: actor.accountSource, role: actor.role, id: actor.id },
+    account
+  };
+}
+
+async function resolveSessionAccount(req) {
+  const actor = verifyPushSessionToken(getAuthorizationBearer(req));
+  if (!actor || !["student", "teacher"].includes(actor.role) || !actor.accountSource) {
+    return null;
+  }
+  try {
+    if (actor.accountSource === "postgres") {
+      return await getRegisteredAccountById(actor.role, actor.id);
+    }
+    return findLocalAccountById(actor.role, actor.id);
+  } catch (error) {
+    console.error("Session account lookup error:", error.message);
+    return null;
+  }
+}
+
 app.post("/api/auth/login", async (req, res) => {
-  const { phone, identifier, password, role } = req.body ?? {};
+  const { phone, identifier, password, role, totpCode } = req.body ?? {};
   const loginId = String(phone || identifier || "").trim();
 
   if (!loginId || !password) {
@@ -550,11 +676,20 @@ app.post("/api/auth/login", async (req, res) => {
         if (account.status !== "approved") {
           return res.status(403).json({ ok: false, message: "Your account is awaiting approval from admin or supervisor." });
         }
+        const totpChallenge = await loginTotpChallenge({
+          source: "postgres",
+          role: requestedRole,
+          id: account.id,
+          totpCode
+        });
+        if (totpChallenge) {
+          return res.status(totpChallenge.status).json(totpChallenge.body);
+        }
         return res.json({
           ok: true,
           message: `Welcome back, ${account.full_name}.`,
           student: sanitizeStudent(account),
-          sessionToken: issueOptionalPushSessionToken(account),
+          sessionToken: issueOptionalPushSessionToken(account, { accountSource: "postgres", loginProvider: "password" }),
           assignments: getAssignmentsForUser(account),
           classes: getClassesForUser(account)
         });
@@ -585,17 +720,198 @@ app.post("/api/auth/login", async (req, res) => {
       });
     }
 
+    const totpChallenge = await loginTotpChallenge({
+      source: "local",
+      role: student.role,
+      id: student.id,
+      totpCode
+    });
+    if (totpChallenge) {
+      return res.status(totpChallenge.status).json(totpChallenge.body);
+    }
+
     return res.json({
       ok: true,
       message: `Welcome back, ${student.full_name}.`,
       student: sanitizeStudent(student),
-      sessionToken: issueOptionalPushSessionToken(student),
+      sessionToken: issueOptionalPushSessionToken(student, { accountSource: "local", loginProvider: "password" }),
       assignments: getAssignmentsForUser(student),
       classes: getClassesForUser(student)
     });
   } catch (error) {
     console.error("Login error:", error);
     return res.status(500).json({ ok: false, message: "Login failed. Please try again." });
+  }
+});
+
+app.post("/api/auth/google", async (req, res) => {
+  const { credential, role } = req.body ?? {};
+  if (!credential || typeof credential !== "string") {
+    return res.status(400).json({ ok: false, message: "A Google sign-in credential is required." });
+  }
+  try {
+    const decoded = await verifyFirebaseIdToken(credential);
+    const provider = String(decoded?.firebase?.sign_in_provider || "").toLowerCase();
+    if (provider !== "google.com") {
+      return res.status(401).json({ ok: false, code: "GOOGLE_PROVIDER_REQUIRED", message: "Please use the Continue with Google option." });
+    }
+    const emailVerified = decoded?.email_verified === true || decoded?.email_verified === "true";
+    if (!emailVerified) {
+      return res.status(403).json({ ok: false, code: "GOOGLE_EMAIL_UNVERIFIED", message: "Your Google email address must be verified to sign in." });
+    }
+    const email = normalizeEmail(decoded?.email);
+    if (!isValidEmail(email)) {
+      return res.status(400).json({ ok: false, code: "GOOGLE_EMAIL_MISSING", message: "Google did not share a verified email address." });
+    }
+    const requestedRole = ["student", "teacher"].includes(String(role || "").trim().toLowerCase())
+      ? String(role).trim().toLowerCase()
+      : "";
+    const target = await resolveGoogleAuthAccount(email, requestedRole);
+    if (!target) {
+      return res.status(404).json({
+        ok: false,
+        code: "GOOGLE_ACCOUNT_NOT_FOUND",
+        message: "No CrabLearn account matches this Google email. Use your password or ask the administrator to add this email to your account."
+      });
+    }
+    if (String(target.account.status || "").toLowerCase() !== "approved") {
+      return res.status(403).json({ ok: false, code: "ACCOUNT_NOT_APPROVED", message: "Your account is awaiting approval from admin or supervisor." });
+    }
+    return res.json({
+      ok: true,
+      message: `Welcome back, ${target.account.full_name}. Signed in with Google.`,
+      student: sanitizeStudent(target.account),
+      sessionToken: issueOptionalPushSessionToken(target.account, {
+        accountSource: target.source,
+        loginProvider: "google"
+      }),
+      assignments: getAssignmentsForUser(target.account),
+      classes: getClassesForUser(target.account)
+    });
+  } catch (error) {
+    if (error?.code === "GOOGLE_AUTH_NOT_CONFIGURED" || error?.code === "GOOGLE_TOKEN_MISSING") {
+      return res.status(error.code === "GOOGLE_TOKEN_MISSING" ? 400 : 503).json({
+        ok: false,
+        code: error.code,
+        message: error.code === "GOOGLE_TOKEN_MISSING"
+          ? "A Google sign-in credential is required."
+          : "Google Sign-In is not configured on the server yet."
+      });
+    }
+    console.error("Google sign-in verification failed:", error.message);
+    return res.status(401).json({ ok: false, code: "GOOGLE_AUTH_FAILED", message: "Google sign-in could not be verified. Please try again." });
+  }
+});
+
+app.get("/api/auth/security", async (req, res) => {
+  try {
+    const context = await getSecurityContext(req, res);
+    if (!context) {
+      return;
+    }
+    const status = await getTotpStatus(context.target);
+    return res.json({
+      ok: true,
+      email: normalizeEmail(context.account.email),
+      totpEnabled: status.enabled,
+      confirmedAt: status.confirmedAt || null,
+      totpAvailable: status.available
+    });
+  } catch (error) {
+    console.error("Security status error:", error.message);
+    return res.status(500).json({ ok: false, message: "Could not load your security settings." });
+  }
+});
+
+app.post("/api/auth/totp/setup/start", async (req, res) => {
+  try {
+    const context = await getSecurityContext(req, res);
+    if (!context) {
+      return;
+    }
+    const status = await getTotpStatus(context.target);
+    if (status.enabled) {
+      return res.status(409).json({ ok: false, code: "TOTP_ALREADY_ENABLED", message: "An authenticator app is already enabled for this account." });
+    }
+    const email = normalizeEmail(context.account.email);
+    const accountName = email || context.account.phone || context.account.full_name || "account";
+    const setup = await startTotpSetup({
+      ...context.target,
+      email: email || null,
+      accountName
+    });
+    if (setup.error === "TOTP_ALREADY_ENABLED") {
+      return res.status(409).json({ ok: false, code: "TOTP_ALREADY_ENABLED", message: "An authenticator app is already enabled for this account." });
+    }
+    const otpauthUri = buildTotpUri({ secret: setup.secret, accountName, issuer: "CrabLearn" });
+    const qrDataUrl = await buildTotpQrDataUrl(otpauthUri);
+    return res.json({
+      ok: true,
+      secret: setup.secret,
+      otpauthUri,
+      qrDataUrl,
+      accountName
+    });
+  } catch (error) {
+    if (error?.code === "TOTP_ENCRYPTION_NOT_CONFIGURED") {
+      return res.status(503).json({ ok: false, code: error.code, message: "Authenticator setup is not configured on the server yet." });
+    }
+    console.error("Authenticator setup start error:", error.message);
+    return res.status(500).json({ ok: false, message: "Could not start authenticator setup. Please try again." });
+  }
+});
+
+app.post("/api/auth/totp/setup/confirm", async (req, res) => {
+  const code = normalizeTotpCode(req.body?.code);
+  if (!/^\d{6}$/.test(code)) {
+    return res.status(400).json({ ok: false, code: "TOTP_INVALID", message: "Enter the 6-digit code shown in your authenticator app." });
+  }
+  try {
+    const context = await getSecurityContext(req, res);
+    if (!context) {
+      return;
+    }
+    const result = await confirmTotpSetup(context.target, code);
+    if (result.error === "TOTP_INVALID") {
+      return res.status(400).json({ ok: false, code: result.error, message: "That code did not match. Check your authenticator app and try the current code." });
+    }
+    if (result.error === "TOTP_SETUP_NOT_STARTED") {
+      return res.status(409).json({ ok: false, code: result.error, message: "Start authenticator setup before confirming a code." });
+    }
+    if (result.error === "TOTP_ALREADY_ENABLED") {
+      return res.status(409).json({ ok: false, code: result.error, message: "An authenticator app is already enabled for this account." });
+    }
+    return res.json({ ok: true, message: "Authenticator app enabled. Your next password sign-in will ask for a 6-digit code." });
+  } catch (error) {
+    if (error?.code === "TOTP_ENCRYPTION_NOT_CONFIGURED") {
+      return res.status(503).json({ ok: false, code: error.code, message: "Authenticator setup is not configured on the server yet." });
+    }
+    console.error("Authenticator confirmation error:", error.message);
+    return res.status(500).json({ ok: false, message: "Could not enable the authenticator app. Please try again." });
+  }
+});
+
+app.post("/api/auth/totp/disable", async (req, res) => {
+  const code = normalizeTotpCode(req.body?.code);
+  if (!/^\d{6}$/.test(code)) {
+    return res.status(400).json({ ok: false, code: "TOTP_INVALID", message: "Enter the current 6-digit code from your authenticator app to turn it off." });
+  }
+  try {
+    const context = await getSecurityContext(req, res);
+    if (!context) {
+      return;
+    }
+    const result = await disableTotp(context.target, code);
+    if (result.error === "TOTP_NOT_ENABLED") {
+      return res.status(409).json({ ok: false, code: result.error, message: "No authenticator app is enabled for this account." });
+    }
+    if (result.error === "TOTP_INVALID") {
+      return res.status(400).json({ ok: false, code: result.error, message: "That code did not match. Enter the current code from your authenticator app." });
+    }
+    return res.json({ ok: true, message: "Authenticator app disabled. Password sign-in will no longer ask for a code." });
+  } catch (error) {
+    console.error("Authenticator disable error:", error.message);
+    return res.status(500).json({ ok: false, message: "Could not disable the authenticator app. Please try again." });
   }
 });
 
@@ -748,59 +1064,60 @@ app.post("/api/auth/change-password", async (req, res) => {
     if (!accountLimit.allowed) {
       return sendPasswordOtpRateLimit(res, accountLimit);
     }
-    const mobile = normalizeMobile(target.account.phone);
-    if (!mobile.valid) {
+    const email = normalizeEmail(target.account.email);
+    if (!isValidEmail(email)) {
       return res.status(400).json({
         ok: false,
-        code: "MOBILE_REQUIRED",
-        message: "No valid registered mobile number is linked to this account. Please contact the administrator."
+        code: "EMAIL_REQUIRED",
+        message: "No valid registered email address is linked to this account. Please contact the administrator."
       });
     }
-    const provider = resolveSmsProvider();
+    const provider = resolveEmailProvider();
     if (!provider.configured) {
-      console.error(`[password-otp] SMS delivery is not configured (${provider.provider}); missing: ${(provider.missing || []).join(", ")}`);
+      console.error(`[password-otp] Email delivery is not configured (${provider.provider}); missing: ${(provider.missing || []).join(", ")}`);
       return res.status(503).json({
         ok: false,
-        code: "SMS_NOT_CONFIGURED",
-        message: "Mobile OTP delivery is not configured yet. Please contact the administrator."
+        code: "EMAIL_NOT_CONFIGURED",
+        message: "Email OTP delivery is not configured yet. Please contact the administrator."
       });
     }
 
     const otp = generatePasswordOtp();
     const ttlMinutes = passwordOtpTtlMinutes();
-    const delivery = await sendSmsOtp({ to: mobile.e164, otp, ttlMinutes });
+    const delivery = await sendEmailOtp({ to: email, otp, ttlMinutes });
     if (!delivery.ok) {
       console.error(`[password-otp] ${delivery.provider} delivery failed for ${target.account.full_name}: ${delivery.detail || delivery.error}`);
-      if (delivery.error === "SMS_NOT_CONFIGURED") {
-        return res.status(503).json({ ok: false, code: "SMS_NOT_CONFIGURED", message: "Mobile OTP delivery is not configured yet. Please contact the administrator." });
+      if (delivery.error === "EMAIL_NOT_CONFIGURED") {
+        return res.status(503).json({ ok: false, code: "EMAIL_NOT_CONFIGURED", message: "Email OTP delivery is not configured yet. Please contact the administrator." });
       }
       return res.status(502).json({
         ok: false,
-        code: "SMS_DELIVERY_FAILED",
-        message: "We could not send the OTP SMS right now. Please try again shortly or contact the administrator."
+        code: "EMAIL_DELIVERY_FAILED",
+        message: "We could not send the OTP email right now. Please try again shortly or contact the administrator."
       });
     }
 
     const request = createPasswordChangeRequest({
-      student: { ...target.account, role: target.role },
+      student: { ...target.account, role: target.role, email },
       accountSource: target.source,
       otpHash: hashPasswordOtp(otp),
       otpExpiresAt: new Date(Date.now() + ttlMinutes * 60 * 1000).toISOString(),
       delivery: {
         status: "sent",
+        channel: "email",
         provider: delivery.provider,
         reference: delivery.reference,
         sentAt: new Date().toISOString()
       }
     });
-    const mobileHint = maskMobile(mobile.e164);
+    const emailHint = maskEmail(email);
     return res.status(202).json({
       ok: true,
       pending: true,
       approvalRequired: true,
       requestId: request.id,
-      mobileHint,
-      message: `A 6-digit code was sent by SMS to your registered mobile ${mobileHint}. Your request is pending supervisor approval; after it is approved, enter the code here to finish.`
+      emailHint,
+      message: `A 6-digit code was sent by email to ${emailHint}. Your request is pending supervisor approval; after it is approved, enter the code here to finish.`
     });
   } catch (error) {
     console.error("Password change request error:", error.message);
@@ -831,25 +1148,25 @@ app.post("/api/auth/change-password/resend", async (req, res) => {
     if (!limit.allowed) {
       return sendPasswordOtpRateLimit(res, limit);
     }
-    const mobile = normalizeMobile(request.student_phone);
-    if (!mobile.valid) {
-      return res.status(400).json({ ok: false, code: "MOBILE_REQUIRED", message: "No valid registered mobile number is linked to this account. Please contact the administrator." });
+    const email = normalizeEmail(request.student_email);
+    if (!isValidEmail(email)) {
+      return res.status(400).json({ ok: false, code: "EMAIL_REQUIRED", message: "No valid registered email address is linked to this account. Please contact the administrator." });
     }
-    const provider = resolveSmsProvider();
+    const provider = resolveEmailProvider();
     if (!provider.configured) {
-      return res.status(503).json({ ok: false, code: "SMS_NOT_CONFIGURED", message: "Mobile OTP delivery is not configured yet. Please contact the administrator." });
+      return res.status(503).json({ ok: false, code: "EMAIL_NOT_CONFIGURED", message: "Email OTP delivery is not configured yet. Please contact the administrator." });
     }
     const otp = generatePasswordOtp();
     const ttlMinutes = passwordOtpTtlMinutes();
-    const delivery = await sendSmsOtp({ to: mobile.e164, otp, ttlMinutes });
+    const delivery = await sendEmailOtp({ to: email, otp, ttlMinutes });
     if (!delivery.ok) {
       console.error(`[password-otp] resend via ${delivery.provider} failed for ${request.student_name}: ${delivery.detail || delivery.error}`);
-      return res.status(delivery.error === "SMS_NOT_CONFIGURED" ? 503 : 502).json({
+      return res.status(delivery.error === "EMAIL_NOT_CONFIGURED" ? 503 : 502).json({
         ok: false,
-        code: delivery.error === "SMS_NOT_CONFIGURED" ? "SMS_NOT_CONFIGURED" : "SMS_DELIVERY_FAILED",
-        message: delivery.error === "SMS_NOT_CONFIGURED"
-          ? "Mobile OTP delivery is not configured yet. Please contact the administrator."
-          : "We could not resend the OTP SMS right now. Please try again shortly."
+        code: delivery.error === "EMAIL_NOT_CONFIGURED" ? "EMAIL_NOT_CONFIGURED" : "EMAIL_DELIVERY_FAILED",
+        message: delivery.error === "EMAIL_NOT_CONFIGURED"
+          ? "Email OTP delivery is not configured yet. Please contact the administrator."
+          : "We could not resend the OTP email right now. Please try again shortly."
       });
     }
     const renewed = renewPasswordChangeRequestOtp(request.id, {
@@ -857,6 +1174,7 @@ app.post("/api/auth/change-password/resend", async (req, res) => {
       otpExpiresAt: new Date(Date.now() + ttlMinutes * 60 * 1000).toISOString(),
       delivery: {
         status: "sent",
+        channel: "email",
         provider: delivery.provider,
         reference: delivery.reference,
         sentAt: new Date().toISOString()
@@ -865,12 +1183,12 @@ app.post("/api/auth/change-password/resend", async (req, res) => {
     if (renewed.error) {
       return res.status(409).json({ ok: false, code: renewed.error, message: "This password request can no longer be updated. Submit a new request." });
     }
-    const mobileHint = maskMobile(mobile.e164);
+    const emailHint = maskEmail(email);
     return res.json({
       ok: true,
       requestId: request.id,
-      mobileHint,
-      message: `A new 6-digit code was sent by SMS to your registered mobile ${mobileHint}. ${request.status === "approved" ? "Your request is approved; enter the new code to finish." : "Your request is still awaiting supervisor approval."}`
+      emailHint,
+      message: `A new 6-digit code was sent by email to ${emailHint}. ${request.status === "approved" ? "Your request is approved; enter the new code to finish." : "Your request is still awaiting supervisor approval."}`
     });
   } catch (error) {
     console.error("Password OTP resend error:", error.message);
@@ -924,6 +1242,16 @@ app.post("/api/auth/change-password/complete", async (req, res) => {
     }
     if (result.error) {
       return res.status(404).json({ ok: false, code: result.error, message: "The account for this password request could not be found." });
+    }
+    // A supervisor-approved email-OTP reset is also the recovery path when the
+    // user has lost their authenticator app. Requiring a fresh setup afterwards
+    // avoids locking them out while keeping the reset gated by admin approval.
+    if (result.request?.account_source && result.request?.role && result.request?.student_id) {
+      await clearTotpForAccount({
+        source: result.request.account_source,
+        role: result.request.role,
+        id: result.request.student_id
+      });
     }
     const deliveries = await sendPasswordUpdatedNotification({ student: result.student });
     return res.json({
@@ -1193,10 +1521,8 @@ app.post("/api/assignments/mine", (req, res) => {
 app.post("/api/classes/mine", async (req, res) => {
   const { phone, identifier, password } = req.body ?? {};
   const loginId = String(phone || identifier || "").trim();
-  if (!loginId || !password) {
-    return res.status(400).json({ ok: false, message: "Username/phone and password are required." });
-  }
-  const actor = authenticateStudent(loginId, String(password));
+  const actor = (loginId && password ? authenticateStudent(loginId, String(password)) : null)
+    || await resolveSessionAccount(req);
   if (!actor) {
     return res.status(401).json({ ok: false, message: "Invalid login credentials." });
   }
@@ -1223,10 +1549,8 @@ app.post("/api/classes/mine", async (req, res) => {
 app.post("/api/meetings", async (req, res) => {
   const { phone, identifier, password, title, kind, startsAt, durationMin, platform, joinUrl, studentIds, teacherIds, recurrence, occurrences } = req.body ?? {};
   const loginId = String(phone || identifier || "").trim();
-  if (!loginId || !password) {
-    return res.status(400).json({ ok: false, message: "Sign in is required to schedule a call." });
-  }
-  const actor = authenticateStudent(loginId, String(password));
+  const actor = (loginId && password ? authenticateStudent(loginId, String(password)) : null)
+    || await resolveSessionAccount(req);
   if (!actor) {
     return res.status(401).json({ ok: false, message: "Invalid login credentials." });
   }
@@ -1845,7 +2169,7 @@ app.post("/api/admin/password-change-requests/:id/:decision", (req, res) => {
   return res.json({
     ok: true,
     message: decision === "approved"
-      ? `Password change approved for ${request.student_name} by ${actor.full_name}. They can now finish with the OTP sent to their registered mobile.`
+      ? `Password change approved for ${request.student_name} by ${actor.full_name}. They can now finish with the OTP sent to their registered email.`
       : `Password change denied for ${request.student_name} by ${actor.full_name}.`,
     request
   });

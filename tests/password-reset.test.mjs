@@ -17,11 +17,10 @@ if (!process.env.DATABASE_URL && !process.env.POSTGRES_URL) {
 }
 assertLocalDatabase();
 
-// Use a deterministic mock for Twilio; the test suite must never send real SMS.
-process.env.SMS_PROVIDER = "twilio";
-process.env.TWILIO_ACCOUNT_SID = "ACpasswordresettest";
-process.env.TWILIO_AUTH_TOKEN = "password-reset-test-token";
-process.env.TWILIO_FROM_NUMBER = "+15005550006";
+// Use a deterministic mock for Resend; the test suite must never send real email.
+process.env.EMAIL_PROVIDER = "resend";
+process.env.RESEND_API_KEY = "re_password_reset_test";
+process.env.EMAIL_FROM = "CrabLearn <no-reply@example.test>";
 process.env.PASSWORD_OTP_SECRET = "password-reset-test-otp-secret";
 process.env.PASSWORD_OTP_TTL_MINUTES = "10";
 process.env.PASSWORD_OTP_MAX_ATTEMPTS = "5";
@@ -56,7 +55,7 @@ function makeLocalTeacher(label, index) {
     first_name: "PW",
     last_name: `Reset ${label} ${runId}`,
     phone: uniquePhone(index),
-    email: emailFor(`local-${label}`),
+    email: emailFor(`local-${label.toLowerCase()}`),
     password: "LocalOldPass!123",
     role: "teacher",
     status: "approved",
@@ -75,7 +74,7 @@ data.nextId = nextId;
 fs.writeFileSync(dataPath, JSON.stringify(data, null, 2));
 
 const { default: app } = await import("../server/index.js");
-const { setSmsFetchForTests, resetSmsFetchForTests } = await import("../server/smsProvider.js");
+const { setEmailFetchForTests, resetEmailProviderForTests } = await import("../server/emailProvider.js");
 const { resetRateLimits } = await import("../server/rateLimit.js");
 const { closeDb, getDb } = await import("../server/db.js");
 const {
@@ -86,21 +85,14 @@ const {
 } = await import("../server/authDb.js");
 const { ensureAccountsSchema, closeAccountsDb } = await import("../server/accountsDb.js");
 
-const smsCalls = [];
-let smsShouldFail = false;
-setSmsFetchForTests(async (url, options = {}) => {
-  const params = new URLSearchParams(String(options?.body || ""));
-  const body = params.get("Body") || "";
-  smsCalls.push({ url: String(url), to: params.get("To"), body });
-  if (smsShouldFail) {
-    return new Response(JSON.stringify({ code: 21211, message: "Simulated SMS rejection" }), {
-      status: 400,
-      headers: { "content-type": "application/json" }
-    });
-  }
-  const sid = `SM${crypto.randomUUID().replace(/-/g, "").slice(0, 30)}`;
-  return new Response(JSON.stringify({ sid, status: "queued" }), {
-    status: 201,
+const emailCalls = [];
+setEmailFetchForTests(async (url, options = {}) => {
+  const payload = JSON.parse(String(options?.body || "{}"));
+  const to = Array.isArray(payload.to) ? payload.to[0] : payload.to;
+  emailCalls.push({ url: String(url), to, body: payload.text || "", subject: payload.subject || "" });
+  const id = `email_${crypto.randomUUID().replace(/-/g, "").slice(0, 24)}`;
+  return new Response(JSON.stringify({ id }), {
+    status: 200,
     headers: { "content-type": "application/json" }
   });
 });
@@ -111,7 +103,7 @@ const dbTeacherOldPassword = "DbOldPass!123";
 let dbTeacherId = null;
 
 function otpFromCall(call) {
-  return call?.body.match(/verification code: (\d{6})/)?.[1] || "";
+  return call?.body.match(/verification code is (\d{6})/)?.[1] || "";
 }
 
 function readDataFile() {
@@ -145,8 +137,7 @@ test.before(async () => {
 
 test.beforeEach(() => {
   resetRateLimits();
-  smsCalls.length = 0;
-  smsShouldFail = false;
+  emailCalls.length = 0;
 });
 
 test.after(async () => {
@@ -155,7 +146,7 @@ test.after(async () => {
       await queryAuthDatabase("DELETE FROM educators WHERE educator_id = $1", [dbTeacherId]);
     }
   } finally {
-    resetSmsFetchForTests();
+    resetEmailProviderForTests();
     closeAuthDb();
     closeDb();
     await closeAccountsDb();
@@ -163,19 +154,21 @@ test.after(async () => {
   }
 });
 
-test("password change fails honestly and creates no pending request when SMS is not configured", async () => {
+test("password change fails honestly and creates no pending request when email delivery is not configured", async () => {
   const savedEnv = {
-    SMS_PROVIDER: process.env.SMS_PROVIDER,
-    TWILIO_ACCOUNT_SID: process.env.TWILIO_ACCOUNT_SID,
-    TWILIO_AUTH_TOKEN: process.env.TWILIO_AUTH_TOKEN,
-    TWILIO_FROM_NUMBER: process.env.TWILIO_FROM_NUMBER,
-    TWILIO_MESSAGING_SERVICE_SID: process.env.TWILIO_MESSAGING_SERVICE_SID
+    EMAIL_PROVIDER: process.env.EMAIL_PROVIDER,
+    RESEND_API_KEY: process.env.RESEND_API_KEY,
+    EMAIL_FROM: process.env.EMAIL_FROM,
+    SMTP_HOST: process.env.SMTP_HOST,
+    SMTP_USER: process.env.SMTP_USER,
+    SMTP_PASS: process.env.SMTP_PASS
   };
-  delete process.env.SMS_PROVIDER;
-  delete process.env.TWILIO_ACCOUNT_SID;
-  delete process.env.TWILIO_AUTH_TOKEN;
-  delete process.env.TWILIO_FROM_NUMBER;
-  delete process.env.TWILIO_MESSAGING_SERVICE_SID;
+  delete process.env.EMAIL_PROVIDER;
+  delete process.env.RESEND_API_KEY;
+  delete process.env.EMAIL_FROM;
+  delete process.env.SMTP_HOST;
+  delete process.env.SMTP_USER;
+  delete process.env.SMTP_PASS;
   try {
     const response = await request(app).post("/api/auth/change-password").send({
       identifier: localTeacherA.phone,
@@ -184,12 +177,12 @@ test("password change fails honestly and creates no pending request when SMS is 
     });
     assert.equal(response.status, 503);
     assert.equal(response.body.ok, false);
-    assert.equal(response.body.code, "SMS_NOT_CONFIGURED");
-    assert.equal(smsCalls.length, 0);
+    assert.equal(response.body.code, "EMAIL_NOT_CONFIGURED");
+    assert.equal(emailCalls.length, 0);
     const pending = (readDataFile().password_change_requests || []).filter((item) => (
-      item.student_phone === localTeacherA.phone && item.status === "pending"
+      item.student_email === localTeacherA.email && item.status === "pending"
     ));
-    assert.equal(pending.length, 0, "no fake pending request may be created when the SMS cannot be sent");
+    assert.equal(pending.length, 0, "no fake pending request may be created when the email cannot be sent");
   } finally {
     for (const [name, value] of Object.entries(savedEnv)) {
       if (value === undefined) {
@@ -214,20 +207,22 @@ test("local account: OTP request stays pending until admin approval; resend inva
   assert.equal(started.body.pending, true);
   assert.equal(started.body.approvalRequired, true);
   assert.match(started.body.message, /pending supervisor approval/i);
-  assert.match(started.body.message, /••••••/);
+  assert.match(started.body.message, /•••@/);
   const requestId = String(started.body.requestId || "");
   assert.match(requestId, /^[0-9a-f-]{36}$/i, "new password requests should use unguessable IDs");
-  assert.equal(smsCalls.length, 1);
-  assert.equal(smsCalls[0].to, `+91${localTeacherA.phone}`);
-  const otp1 = otpFromCall(smsCalls[0]);
+  assert.equal(emailCalls.length, 1);
+  assert.equal(emailCalls[0].to, localTeacherA.email);
+  const otp1 = otpFromCall(emailCalls[0]);
   assert.match(otp1, /^\d{6}$/);
 
   const stored = storedRequest(requestId);
   assert.equal(stored.status, "pending");
   assert.equal(stored.account_source, "local");
   assert.equal(stored.student_id, localTeacherA.id);
+  assert.equal(stored.student_email, localTeacherA.email);
   assert.equal(stored.delivery_status, "sent");
-  assert.equal(stored.delivery_provider, "twilio");
+  assert.equal(stored.delivery_channel, "email");
+  assert.equal(stored.delivery_provider, "resend");
   assert.equal(stored.new_password, undefined, "the new password must not be stored before verification");
   assert.ok(stored.otp_hash);
   assert.notEqual(stored.otp_hash, otp1, "OTP must be stored as a hash, not plaintext");
@@ -261,8 +256,8 @@ test("local account: OTP request stays pending until admin approval; resend inva
 
   const resent = await request(app).post("/api/auth/change-password/resend").send({ requestId });
   assert.equal(resent.status, 200);
-  assert.equal(smsCalls.length, 2);
-  const otp2 = otpFromCall(smsCalls[1]);
+  assert.equal(emailCalls.length, 2);
+  const otp2 = otpFromCall(emailCalls[1]);
   assert.match(otp2, /^\d{6}$/);
   assert.notEqual(otp2, otp1);
   assert.notEqual(storedRequest(requestId).otp_hash, stored.otp_hash, "resending must replace the stored OTP hash");
@@ -307,7 +302,7 @@ test("a declined password request keeps the old password and cannot be completed
   });
   assert.equal(started.status, 202);
   const requestId = started.body.requestId;
-  const otp = otpFromCall(smsCalls[0]);
+  const otp = otpFromCall(emailCalls[0]);
 
   const denied = await adminPost(`/api/admin/password-change-requests/${requestId}/denied`);
   assert.equal(denied.status, 200);
@@ -322,7 +317,7 @@ test("a declined password request keeps the old password and cannot be completed
   const resend = await request(app).post("/api/auth/change-password/resend").send({ requestId });
   assert.equal(resend.status, 403);
   assert.equal(resend.body.code, "REQUEST_DENIED");
-  assert.equal(smsCalls.length, 1, "no further SMS should be sent for a denied request");
+  assert.equal(emailCalls.length, 1, "no further email should be sent for a denied request");
   assert.equal((await login(localTeacherB.phone, oldPassword)).status, 200);
   assert.equal((await login(localTeacherB.phone, newPassword)).status, 401);
 });
@@ -337,7 +332,7 @@ test("too many wrong OTP attempts lock the code; a resend resets attempts and al
   });
   assert.equal(started.status, 202);
   const requestId = started.body.requestId;
-  const otp = otpFromCall(smsCalls[0]);
+  const otp = otpFromCall(emailCalls[0]);
   const wrongOtp = otp === "000000" ? "111111" : "000000";
   const approved = await adminPost(`/api/admin/password-change-requests/${requestId}/approved`);
   assert.equal(approved.status, 200);
@@ -357,7 +352,7 @@ test("too many wrong OTP attempts lock the code; a resend resets attempts and al
 
   const resent = await request(app).post("/api/auth/change-password/resend").send({ requestId });
   assert.equal(resent.status, 200);
-  const otp2 = otpFromCall(smsCalls[1]);
+  const otp2 = otpFromCall(emailCalls[1]);
   const completed = await request(app).post("/api/auth/change-password/complete").send({ requestId, otp: otp2, newPassword });
   assert.equal(completed.status, 200);
   assert.equal((await login(localTeacherC.phone, oldPassword)).status, 401);
@@ -372,9 +367,9 @@ test("PostgreSQL educator password change updates the bcrypt login password afte
     role: "teacher"
   });
   assert.equal(started.status, 202);
-  assert.equal(smsCalls.length, 1);
-  assert.equal(smsCalls[0].to, `+91${dbTeacherPhone}`);
-  const otp = otpFromCall(smsCalls[0]);
+  assert.equal(emailCalls.length, 1);
+  assert.equal(emailCalls[0].to, dbTeacherEmail);
+  const otp = otpFromCall(emailCalls[0]);
   const requestId = started.body.requestId;
 
   const stored = storedRequest(requestId);

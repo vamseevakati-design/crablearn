@@ -3,6 +3,7 @@ import fs from "node:fs";
 let messagingInstance = null;
 let initializingPromise = null;
 let testMessaging = null;
+let testTokenVerifier = null;
 
 function firebaseError(code, message) {
   const error = new Error(message || code);
@@ -83,10 +84,15 @@ export function setFirebaseMessagingForTests(adapter) {
   messagingInstance = null;
 }
 
+export function setFirebaseTokenVerifierForTests(verifier) {
+  testTokenVerifier = typeof verifier === "function" ? verifier : null;
+}
+
 export function resetFirebaseAdminForTests() {
   testMessaging = null;
   messagingInstance = null;
   initializingPromise = null;
+  testTokenVerifier = null;
 }
 
 async function initializeFirebaseMessaging() {
@@ -137,4 +143,34 @@ export async function getFirebaseMessaging() {
     return testMessaging;
   }
   return initializeFirebaseMessaging();
+}
+
+export async function verifyFirebaseIdToken(idToken) {
+  const token = String(idToken || "").trim();
+  if (!token) {
+    throw firebaseError("GOOGLE_TOKEN_MISSING", "A Google sign-in credential is required.");
+  }
+  if (testTokenVerifier) {
+    return testTokenVerifier(token);
+  }
+  const credentials = resolveFirebaseAdminCredentials();
+  if (!credentials) {
+    throw firebaseError(
+      "GOOGLE_AUTH_NOT_CONFIGURED",
+      "Firebase Admin credentials are not configured, so Google Sign-In cannot be verified."
+    );
+  }
+  const appModule = await import("firebase-admin/app");
+  const authModule = await import("firebase-admin/auth");
+  const apps = appModule.getApps();
+  const app = apps.length
+    ? apps[0]
+    : credentials.applicationDefault
+      ? appModule.initializeApp(credentials.project_id ? { projectId: credentials.project_id } : undefined)
+      : appModule.initializeApp({
+        credential: appModule.cert(credentials),
+        projectId: credentials.project_id
+      });
+  const auth = authModule.getAuth(app);
+  return auth.verifyIdToken(token);
 }

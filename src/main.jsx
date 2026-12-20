@@ -8,6 +8,7 @@ import "./push.css";
 import "./admin-edit.css";
 import "./admin-refresh.css";
 import "./password-otp.css";
+import "./zero-cost-auth.css";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>

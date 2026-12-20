@@ -1045,6 +1045,7 @@ export function createPasswordChangeRequest({ student, accountSource = "local", 
     id: crypto.randomUUID(),
     student_id: student.id,
     student_phone: student.phone,
+    student_email: student.email || null,
     student_name: student.full_name,
     role: student.role,
     account_source: accountSource === "postgres" ? "postgres" : "local",
@@ -1052,6 +1053,7 @@ export function createPasswordChangeRequest({ student, accountSource = "local", 
     otp_expires_at: otpExpiresAt || null,
     otp_sent_at: delivery?.sentAt || now,
     delivery_status: delivery?.status || "sent",
+    delivery_channel: delivery?.channel || "email",
     delivery_provider: delivery?.provider || null,
     delivery_reference: delivery?.reference || null,
     attempts: 0,
@@ -1094,6 +1096,7 @@ export function renewPasswordChangeRequestOtp(id, { otpHash, otpExpiresAt, deliv
   request.otp_expires_at = otpExpiresAt || null;
   request.otp_sent_at = delivery?.sentAt || new Date().toISOString();
   request.delivery_status = delivery?.status || "sent";
+  request.delivery_channel = delivery?.channel || "email";
   request.delivery_provider = delivery?.provider || null;
   request.delivery_reference = delivery?.reference || null;
   request.attempts = 0;

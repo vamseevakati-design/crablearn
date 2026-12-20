@@ -8,6 +8,12 @@ import PushNotificationControls from "./PushNotificationControls";
 import AdminPushCenter from "./AdminPushCenter";
 import AdminAccountEditModal from "./AdminAccountEditModal";
 import { unregisterCurrentDeviceForLogout } from "./services/pushNotificationService";
+import {
+  googleAuthErrorMessage,
+  isGoogleSignInConfigured,
+  readGoogleRedirectCredential,
+  signInWithGoogleAccount
+} from "./services/googleAuth";
 
 const JunnuLargeRoom = lazy(() => import("./JunnuLargeRoom"));
 
@@ -462,7 +468,7 @@ function readPortalSession() {
   try {
     const stored = window.sessionStorage.getItem(PORTAL_SESSION_KEY);
     const session = stored ? JSON.parse(stored) : null;
-    return session?.user && session?.password ? session : null;
+    return session?.user && (session?.password || session?.sessionToken) ? session : null;
   } catch (_error) {
     return null;
   }
@@ -1238,6 +1244,14 @@ function App() {
   const [showAuthPassword, setShowAuthPassword] = useState(false);
   const [passwordRequestId, setPasswordRequestId] = useState("");
   const [passwordOtpResending, setPasswordOtpResending] = useState(false);
+  const [loginTotpRequired, setLoginTotpRequired] = useState(false);
+  const [googleAuthLoading, setGoogleAuthLoading] = useState(false);
+  const [securityStatus, setSecurityStatus] = useState({ loading: false, error: "", email: "", totpEnabled: false, totpAvailable: true });
+  const [totpSetup, setTotpSetup] = useState(null);
+  const [totpSetupCode, setTotpSetupCode] = useState("");
+  const [totpDisableCode, setTotpDisableCode] = useState("");
+  const [securityMessage, setSecurityMessage] = useState("");
+  const [securityBusy, setSecurityBusy] = useState(false);
   const whyViewportRef = useRef(null);
   const sessionPasswordRef = useRef(initialPortalSession?.password || "");
   const [pushSessionToken, setPushSessionToken] = useState(initialPortalSession?.sessionToken || "");
@@ -1528,6 +1542,7 @@ function App() {
   ];
   const activeAdminNav = adminNavItems.find((item) => item.id === adminWorkspaceTab) || adminNavItems[0];
   const isAccountsPortal = activePortalRole === "accounts";
+  const googleSignInAvailable = useMemo(() => isGoogleSignInConfigured(), []);
   const canAccessAccountsPage = canViewAccounts(currentUserRole);
   const accountsAccessDenied = Boolean(currentUser) && isAccountsPortal && !canAccessAccountsPage;
   const showAccountsDashboard = isAccountsPortal && canAccessAccountsPage && portalScreen === "accounts-dashboard";
@@ -1543,7 +1558,7 @@ function App() {
   const showPrivilegedWorkspaceTabs = Boolean(currentUser) && isAdmin;
   const showStudentSupportContent = !showAccountsDashboard && !isAdmin && portalScreen === "login";
   const isStudentLoginView = activePortalRole === "student" && portalScreen === "login";
-  const isStudentWorkspaceView = ["student", "teacher"].includes(activePortalRole) && ["dashboard", "live", "schedule", "history"].includes(portalScreen);
+  const isStudentWorkspaceView = ["student", "teacher"].includes(activePortalRole) && ["dashboard", "live", "schedule", "history", "security"].includes(portalScreen);
   const isEducatorWorkspace = Boolean(currentUser) && activePortalRole === "teacher" && isStudentWorkspaceView;
   const isSignedInWorkspace = Boolean(currentUser) && isStudentWorkspaceView;
   const portalPreviewLabel = portalScreen === "admin-dashboard"
@@ -1579,6 +1594,9 @@ function App() {
     if (portalScreen === "history") {
       return "Scheduled history";
     }
+    if (portalScreen === "security") {
+      return "Account security";
+    }
     if (portalScreen === "dashboard") {
       return "Classes";
     }
@@ -1595,7 +1613,7 @@ function App() {
   }, [loginIdentifier, signInRole]);
 
   useEffect(() => {
-    if (!currentUser || !sessionPasswordRef.current) {
+    if (!currentUser || (!sessionPasswordRef.current && !pushSessionToken)) {
       return;
     }
     window.sessionStorage.setItem(PORTAL_SESSION_KEY, JSON.stringify({
@@ -1653,6 +1671,40 @@ function App() {
       return isPrivilegedAccount(currentUser?.role) ? "admin-dashboard" : "dashboard";
     });
   }, [routeRole, currentUser]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!googleSignInAvailable) {
+      return undefined;
+    }
+    readGoogleRedirectCredential()
+      .then((result) => {
+        if (!cancelled && result?.credential) {
+          applyGoogleSession(result.credential);
+        }
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          const message = googleAuthErrorMessage(error);
+          setLoginMessage(message);
+          setAuthMessage(message);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (portalScreen !== "security" || !currentUser || !["student", "teacher"].includes(String(currentUser.role || "").toLowerCase())) {
+      return;
+    }
+    setTotpSetup(null);
+    setTotpSetupCode("");
+    setTotpDisableCode("");
+    setSecurityMessage("");
+    loadSecurityStatus();
+  }, [portalScreen, currentUser?.id, currentUser?.role, pushSessionToken]);
 
   useEffect(() => {
     if (!currentUser || !isAdmin) {
@@ -1796,12 +1848,13 @@ function App() {
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
-  async function loadMyClasses(identifier, password) {
+  async function loadMyClasses(identifier, password, sessionToken = pushSessionToken) {
     try {
       const response = await fetch(`${apiBaseUrl}/api/classes/mine`, {
         method: "POST",
         headers: {
-          "Content-Type": "application/json"
+          "Content-Type": "application/json",
+          ...(sessionToken ? { Authorization: `Bearer ${sessionToken}` } : {})
         },
         body: JSON.stringify({ identifier, password })
       });
@@ -1907,7 +1960,7 @@ function App() {
     setActiveMeeting(null);
     setPortalScreen("dashboard");
     if (currentUser && sessionPasswordRef.current) {
-      loadMyClasses(currentUser.phone || currentUser.full_name, sessionPasswordRef.current);
+      loadMyClasses(currentUser.phone || currentUser.full_name, sessionPasswordRef.current, pushSessionToken);
     }
   }
 
@@ -1951,6 +2004,7 @@ function App() {
     const formData = new FormData(event.currentTarget);
     const phone = addCountryCode(String(formData.get("phone") || loginIdentifier || "").trim(), String(formData.get("countryCode") || "+91"));
     const password = String(formData.get("password") || "");
+    const totpCode = String(formData.get("totpCode") || "").trim();
 
     try {
       const response = await fetch(`${apiBaseUrl}/api/auth/login`, {
@@ -1961,17 +2015,24 @@ function App() {
         body: JSON.stringify({
           phone,
           password,
-          role: activeAuthRole
+          role: activeAuthRole,
+          ...(totpCode ? { totpCode } : {})
         })
       });
 
       const payload = await response.json();
 
       if (!response.ok || !payload.ok) {
-        setAuthMessage(payload.message || "Login failed. Please check your details.");
+        const message = payload.message || "Login failed. Please check your details.";
+        if (payload.code === "TOTP_REQUIRED" || payload.code === "TOTP_INVALID") {
+          setLoginTotpRequired(true);
+        }
+        setAuthMessage(message);
+        setLoginMessage(message);
         return;
       }
 
+      setLoginTotpRequired(false);
       const signedInUser = payload.student || payload.user || null;
       const signedInRole = String(signedInUser?.role || "").toLowerCase();
 
@@ -1983,7 +2044,7 @@ function App() {
       }
       setMappedRoster(Array.isArray(payload.assignments) ? payload.assignments : []);
       setClassPack(payload.classes || { month_label: "", eligible: 0, pending: 0, sessions: [] });
-      loadMyClasses(phone, password);
+      loadMyClasses(phone, password, String(payload.sessionToken || ""));
       setAuthMessage(payload.message || "Signed in successfully.");
       setLoginMessage(payload.message || "Signed in successfully.");
       const privileged = isPrivilegedAccount(signedInRole);
@@ -2021,6 +2082,181 @@ function App() {
       setLoginIdentifier("");
     } catch (error) {
       setAuthMessage("Login service is unavailable. Please check the API server and try again.");
+    }
+  }
+
+  async function applyGoogleSession(credential) {
+    if (!credential) {
+      return;
+    }
+    setGoogleAuthLoading(true);
+    try {
+      const response = await fetch(`${apiBaseUrl}/api/auth/google`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ credential, role: activeAuthRole === "teacher" ? "teacher" : "student" })
+      });
+      const payload = await response.json();
+      if (!response.ok || !payload.ok) {
+        const message = payload.message || "Google sign-in could not be completed.";
+        setLoginMessage(message);
+        setAuthMessage(message);
+        return;
+      }
+      const signedInUser = payload.student || payload.user || null;
+      const signedInRole = String(signedInUser?.role || "").toLowerCase();
+      if (!signedInUser) {
+        setLoginMessage("Google sign-in did not return an account. Please use your password.");
+        return;
+      }
+      setCurrentUser(signedInUser);
+      setPushSessionToken(String(payload.sessionToken || ""));
+      sessionPasswordRef.current = "";
+      setMappedRoster(Array.isArray(payload.assignments) ? payload.assignments : []);
+      setClassPack(payload.classes || { month_label: "", eligible: 0, pending: 0, sessions: [] });
+      setAuthMessage(payload.message || "Signed in with Google.");
+      setLoginMessage(payload.message || "Signed in with Google.");
+      setLoginTotpRequired(false);
+      setAuthMode("login");
+      goToSignInRoute(signedInRole === "teacher" ? "teacher" : "student");
+      setPortalScreen("dashboard");
+    } catch (_error) {
+      const message = "Google sign-in service is unavailable. Please try again or use your password.";
+      setLoginMessage(message);
+      setAuthMessage(message);
+    } finally {
+      setGoogleAuthLoading(false);
+    }
+  }
+
+  async function handleGoogleSignIn() {
+    if (googleAuthLoading) {
+      return;
+    }
+    setGoogleAuthLoading(true);
+    try {
+      const result = await signInWithGoogleAccount();
+      if (result?.redirecting) {
+        return;
+      }
+      await applyGoogleSession(result?.credential);
+    } catch (error) {
+      const message = googleAuthErrorMessage(error);
+      setLoginMessage(message);
+      setAuthMessage(message);
+      setGoogleAuthLoading(false);
+    }
+  }
+
+  async function loadSecurityStatus() {
+    if (!pushSessionToken) {
+      setSecurityStatus({ loading: false, error: "Please sign in again to manage authentication settings.", email: "", totpEnabled: false, totpAvailable: false });
+      return;
+    }
+    setSecurityStatus((previous) => ({ ...previous, loading: true, error: "" }));
+    try {
+      const response = await fetch(`${apiBaseUrl}/api/auth/security`, {
+        headers: { Authorization: `Bearer ${pushSessionToken}` }
+      });
+      const payload = await response.json();
+      if (!response.ok || !payload.ok) {
+        setSecurityStatus({ loading: false, error: payload.message || "Could not load your security settings.", email: "", totpEnabled: false, totpAvailable: false });
+        return;
+      }
+      setSecurityStatus({
+        loading: false,
+        error: "",
+        email: String(payload.email || ""),
+        totpEnabled: Boolean(payload.totpEnabled),
+        totpAvailable: payload.totpAvailable !== false,
+        confirmedAt: payload.confirmedAt || null
+      });
+    } catch (_error) {
+      setSecurityStatus({ loading: false, error: "Could not load your security settings right now.", email: "", totpEnabled: false, totpAvailable: false });
+    }
+  }
+
+  async function handleTotpSetupStart() {
+    if (securityBusy) {
+      return;
+    }
+    setSecurityBusy(true);
+    setSecurityMessage("");
+    try {
+      const response = await fetch(`${apiBaseUrl}/api/auth/totp/setup/start`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${pushSessionToken}`, "Content-Type": "application/json" },
+        body: "{}"
+      });
+      const payload = await response.json();
+      if (!response.ok || !payload.ok) {
+        setSecurityMessage(payload.message || "Could not start authenticator setup.");
+        return;
+      }
+      setTotpSetup(payload);
+      setTotpSetupCode("");
+      setSecurityMessage("Scan the QR code with your authenticator app, then enter the 6-digit code it shows.");
+    } catch (_error) {
+      setSecurityMessage("Authenticator setup is unavailable right now. Please try again.");
+    } finally {
+      setSecurityBusy(false);
+    }
+  }
+
+  async function handleTotpSetupConfirm(event) {
+    event.preventDefault();
+    if (securityBusy) {
+      return;
+    }
+    setSecurityBusy(true);
+    setSecurityMessage("");
+    try {
+      const response = await fetch(`${apiBaseUrl}/api/auth/totp/setup/confirm`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${pushSessionToken}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ code: totpSetupCode })
+      });
+      const payload = await response.json();
+      if (!response.ok || !payload.ok) {
+        setSecurityMessage(payload.message || "That authenticator code did not work.");
+        return;
+      }
+      setTotpSetup(null);
+      setTotpSetupCode("");
+      setSecurityMessage(payload.message || "Authenticator app enabled.");
+      await loadSecurityStatus();
+    } catch (_error) {
+      setSecurityMessage("Could not confirm the authenticator code right now.");
+    } finally {
+      setSecurityBusy(false);
+    }
+  }
+
+  async function handleTotpDisable(event) {
+    event.preventDefault();
+    if (securityBusy) {
+      return;
+    }
+    setSecurityBusy(true);
+    setSecurityMessage("");
+    try {
+      const response = await fetch(`${apiBaseUrl}/api/auth/totp/disable`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${pushSessionToken}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ code: totpDisableCode })
+      });
+      const payload = await response.json();
+      if (!response.ok || !payload.ok) {
+        setSecurityMessage(payload.message || "Could not turn off the authenticator app.");
+        return;
+      }
+      setTotpDisableCode("");
+      setSecurityMessage(payload.message || "Authenticator app disabled.");
+      await loadSecurityStatus();
+    } catch (_error) {
+      setSecurityMessage("Could not turn off the authenticator app right now.");
+    } finally {
+      setSecurityBusy(false);
     }
   }
 
@@ -2462,7 +2698,7 @@ function App() {
 
   async function handleScheduleMeeting(event) {
     event.preventDefault();
-    if (!sessionPasswordRef.current || !currentUser) {
+    if ((!sessionPasswordRef.current && !pushSessionToken) || !currentUser) {
       setMeetingMessage("Sign in again to schedule a call.");
       return;
     }
@@ -2495,10 +2731,13 @@ function App() {
     try {
       const response = await fetch(`${apiBaseUrl}/api/meetings`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(pushSessionToken ? { Authorization: `Bearer ${pushSessionToken}` } : {})
+        },
         body: JSON.stringify({
           identifier: currentUser.phone || currentUser.full_name,
-          password: sessionPasswordRef.current,
+          password: sessionPasswordRef.current || "",
           title: meetingTitle,
           kind: meetingKind,
           startsAt,
@@ -2707,6 +2946,8 @@ function App() {
     const nextRole = signInProfiles[role] ? role : "student";
     setSignInRole(nextRole);
     setAuthMode(mode);
+    setLoginTotpRequired(false);
+    setGoogleAuthLoading(false);
     setPortalScreen("login");
     goToSignInRoute(nextRole);
     const loginSection = document.getElementById("portal") || document.getElementById("contact");
@@ -2739,6 +2980,8 @@ function App() {
   function goToEducatorAuth(mode = "login") {
     setSignInRole("teacher");
     setAuthMode(mode);
+    setLoginTotpRequired(false);
+    setGoogleAuthLoading(false);
     if (mode === "login") setPasswordRequestId("");
     setShowAuthPassword(false);
     goToPublicScreen("educator-login", "/educator-login");
@@ -2759,6 +3002,8 @@ function App() {
   function goToStudentJoin() {
     setSignInRole("student");
     setAuthMode("login");
+    setLoginTotpRequired(false);
+    setGoogleAuthLoading(false);
     setPasswordRequestId("");
     setShowAuthPassword(false);
     goToPublicScreen("join-student", "/join-student");
@@ -2798,6 +3043,13 @@ function App() {
     setMapTeacherId("");
     setAssignmentMessage("Load users, then map a student with an educator.");
     setAuthMode("login");
+    setLoginTotpRequired(false);
+    setGoogleAuthLoading(false);
+    setSecurityStatus({ loading: false, error: "", email: "", totpEnabled: false, totpAvailable: true });
+    setTotpSetup(null);
+    setTotpSetupCode("");
+    setTotpDisableCode("");
+    setSecurityMessage("");
     setLoginIdentifier("");
     setSignInMenuOpen(false);
     setAdminPassword("");
@@ -2878,7 +3130,7 @@ function App() {
           {showPasswords ? pendingPasswordRequests.map((request) => (
             <div className="audit-request" key={`request-password-${request.id}`}>
               <div className="audit-request-icon">PW</div>
-              <div className="audit-request-body"><strong>{request.student_name}</strong><span>Password change · {request.student_phone}{request.role ? ` · ${request.role === "teacher" ? "Educator" : "Student"}` : ""} · OTP {request.delivery_status === "sent" ? "sent via SMS" : (request.delivery_status || "pending")}</span><small>Requested {new Date(request.created_at).toLocaleString()}{request.otp_expires_at ? ` · code expires ${new Date(request.otp_expires_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : ""}</small></div>
+              <div className="audit-request-body"><strong>{request.student_name}</strong><span>Password change · {request.student_email || request.student_phone}{request.role ? ` · ${request.role === "teacher" ? "Educator" : "Student"}` : ""} · OTP {request.delivery_status === "sent" ? "sent via email" : (request.delivery_status || "pending")}</span><small>Requested {new Date(request.created_at).toLocaleString()}{request.otp_expires_at ? ` · code expires ${new Date(request.otp_expires_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : ""}</small></div>
               <div className="audit-request-actions"><button className="button portal-button green" type="button" onClick={() => handleReviewPasswordRequest(request.id, "approved")}>Approve</button><button className="button portal-button red" type="button" onClick={() => handleReviewPasswordRequest(request.id, "denied")}>Decline</button></div>
             </div>
           )) : null}
@@ -3655,10 +3907,10 @@ function App() {
               {authMode === "change-password" ? (
                 <>
                   <h2>Change educator password</h2>
-                  <p className="edu-legal">{passwordRequestId ? "Enter the 6-digit code sent by SMS to your registered mobile. A supervisor must approve the request before the password is changed." : "Choose a new password, then verify your registered mobile. A supervisor must approve the request before it is applied."}</p>
+                  <p className="edu-legal">{passwordRequestId ? "Enter the 6-digit code sent by email to your registered email address. A supervisor must approve the request before the password is changed." : "Choose a new password, then verify your registered email. A supervisor must approve the request before it is applied."}</p>
                   <form className="edu-underline-form" onSubmit={handleChangePassword}>
                     <CountryPhoneField id="educatorChangeId" name="identifier" label="Username or phone" defaultValue={loginIdentifier} placeholder="Mobile number or username" />
-                    {passwordRequestId ? <><label htmlFor="educatorCurrentPassword">One-time password<span>*</span></label><input id="educatorCurrentPassword" name="otp" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="6-digit SMS code" required /></> : null}
+                    {passwordRequestId ? <><label htmlFor="educatorCurrentPassword">One-time password<span>*</span></label><input id="educatorCurrentPassword" name="otp" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="6-digit email code" required /></> : null}
                     <label htmlFor="educatorNewPassword">New password<span>*</span></label>
                     <input id="educatorNewPassword" name="newPassword" type="password" minLength="6" required />
                     <button className="button coral student-login-btn" type="submit">{passwordRequestId ? "Update password" : "Send OTP"}</button>
@@ -3673,14 +3925,19 @@ function App() {
               ) : authMode === "login" ? (
                 <>
                   <h2>Log in as an Educator</h2>
-                  <button
-                    className="edu-google-btn"
-                    type="button"
-                    onClick={() => setLoginMessage("Use your username, email, or mobile number with password to continue.")}
-                  >
-                    Continue with Google
-                  </button>
-                  <p className="edu-or">or</p>
+                  {googleSignInAvailable ? (
+                    <>
+                      <button
+                        className="edu-google-btn"
+                        type="button"
+                        onClick={handleGoogleSignIn}
+                        disabled={googleAuthLoading}
+                      >
+                        {googleAuthLoading ? "Connecting to Google..." : "Continue with Google"}
+                      </button>
+                      <p className="edu-or">or</p>
+                    </>
+                  ) : null}
                   <form className="edu-underline-form" onSubmit={handleLoginSubmit}>
                     <CountryPhoneField id="educatorAuthId" name="phone" label="Username or phone" value={loginIdentifier} onChange={(event) => setLoginIdentifier(event.target.value)} placeholder="Email, username, or phone" />
                     <label htmlFor="educatorAuthPassword">Password<span>*</span></label>
@@ -3696,6 +3953,12 @@ function App() {
                         {showAuthPassword ? "Hide" : "Show"}
                       </button>
                     </div>
+                    {loginTotpRequired ? (
+                      <>
+                        <label htmlFor="educatorLoginTotp">Authenticator code<span>*</span></label>
+                        <input id="educatorLoginTotp" name="totpCode" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="6-digit code from your app" required />
+                      </>
+                    ) : null}
                     <label className="edu-remember">
                       <input type="checkbox" name="rememberMe" />
                       Remember me
@@ -3710,14 +3973,14 @@ function App() {
               ) : (
                 <>
                   <h2>Sign up as an Educator</h2>
-                  <button
-                    className="edu-google-btn"
-                    type="button"
-                    onClick={() => setLoginMessage("Use the form below to create your educator account.")}
-                  >
-                    Continue with Google
-                  </button>
-                  <p className="edu-or">or</p>
+                  {googleSignInAvailable ? (
+                    <>
+                      <button className="edu-google-btn" type="button" onClick={handleGoogleSignIn} disabled={googleAuthLoading}>
+                        {googleAuthLoading ? "Connecting to Google..." : "Continue with Google"}
+                      </button>
+                      <p className="edu-or">or</p>
+                    </>
+                  ) : null}
                   <form className="edu-underline-form" onSubmit={handleRegisterSubmit}>
                     <div className="student-registration-name-grid">
                       <div>
@@ -3887,10 +4150,10 @@ function App() {
               {authMode === "change-password" ? (
                 <>
                   <h2>Change student password</h2>
-                  <p className="edu-legal">{passwordRequestId ? "Enter the 6-digit code sent by SMS to your registered mobile. A supervisor must approve the request before the password is changed." : "Choose a new password, then verify your registered mobile. A supervisor must approve the request before it is applied."}</p>
+                  <p className="edu-legal">{passwordRequestId ? "Enter the 6-digit code sent by email to your registered email address. A supervisor must approve the request before the password is changed." : "Choose a new password, then verify your registered email. A supervisor must approve the request before it is applied."}</p>
                   <form className="edu-underline-form" onSubmit={handleChangePassword}>
                     <CountryPhoneField id="studentChangeId" name="identifier" label="Username or phone" defaultValue={loginIdentifier} placeholder="Mobile number or username" />
-                    {passwordRequestId ? <><label htmlFor="studentCurrentPassword">One-time password<span>*</span></label><input id="studentCurrentPassword" name="otp" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="6-digit SMS code" required /></> : null}
+                    {passwordRequestId ? <><label htmlFor="studentCurrentPassword">One-time password<span>*</span></label><input id="studentCurrentPassword" name="otp" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="6-digit email code" required /></> : null}
                     <label htmlFor="studentNewPassword">New password<span>*</span></label>
                     <input id="studentNewPassword" name="newPassword" type="password" minLength="6" required />
                     <button className="button coral student-login-btn" type="submit">{passwordRequestId ? "Update password" : "Send OTP"}</button>
@@ -3905,14 +4168,19 @@ function App() {
               ) : authMode === "login" ? (
                 <>
                   <h2>Log in as a Student</h2>
-                  <button
-                    className="edu-google-btn"
-                    type="button"
-                    onClick={() => setLoginMessage("Use your username, email, or mobile number with password to continue.")}
-                  >
-                    Continue with Google
-                  </button>
-                  <p className="edu-or">or</p>
+                  {googleSignInAvailable ? (
+                    <>
+                      <button
+                        className="edu-google-btn"
+                        type="button"
+                        onClick={handleGoogleSignIn}
+                        disabled={googleAuthLoading}
+                      >
+                        {googleAuthLoading ? "Connecting to Google..." : "Continue with Google"}
+                      </button>
+                      <p className="edu-or">or</p>
+                    </>
+                  ) : null}
                   <form className="edu-underline-form" onSubmit={handleLoginSubmit}>
                     <CountryPhoneField id="studentAuthId" name="phone" label="Username or phone" value={loginIdentifier} onChange={(event) => setLoginIdentifier(event.target.value)} placeholder="Email, username, or phone" />
                     <label htmlFor="studentAuthPassword">Password<span>*</span></label>
@@ -3928,6 +4196,12 @@ function App() {
                         {showAuthPassword ? "Hide" : "Show"}
                       </button>
                     </div>
+                    {loginTotpRequired ? (
+                      <>
+                        <label htmlFor="studentLoginTotp">Authenticator code<span>*</span></label>
+                        <input id="studentLoginTotp" name="totpCode" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="6-digit code from your app" required />
+                      </>
+                    ) : null}
                     <label className="edu-remember">
                       <input type="checkbox" name="rememberMe" />
                       Remember me
@@ -3942,14 +4216,14 @@ function App() {
               ) : (
                 <>
                   <h2>Sign up as a Student</h2>
-                  <button
-                    className="edu-google-btn"
-                    type="button"
-                    onClick={() => setLoginMessage("Use the form below to create your student account.")}
-                  >
-                    Continue with Google
-                  </button>
-                  <p className="edu-or">or</p>
+                  {googleSignInAvailable ? (
+                    <>
+                      <button className="edu-google-btn" type="button" onClick={handleGoogleSignIn} disabled={googleAuthLoading}>
+                        {googleAuthLoading ? "Connecting to Google..." : "Continue with Google"}
+                      </button>
+                      <p className="edu-or">or</p>
+                    </>
+                  ) : null}
                   <form className="edu-underline-form" onSubmit={handleRegisterSubmit}>
                     <div className="student-registration-name-grid">
                       <div>
@@ -4165,6 +4439,9 @@ function App() {
                     <button className={`portal-tab${portalScreen === "schedule" ? " active" : ""}`} type="button" onClick={() => setPortalScreen("schedule")}>Schedule</button>
                   ) : null}
                   <button className={`portal-tab${portalScreen === "history" ? " active" : ""}`} type="button" onClick={() => setPortalScreen("history")}>History</button>
+                  {["student", "teacher"].includes(String(currentUser?.role || "").toLowerCase()) ? (
+                    <button className={`portal-tab${portalScreen === "security" ? " active" : ""}`} type="button" onClick={() => setPortalScreen("security")}>Security</button>
+                  ) : null}
                 </>
               ) : null}
             </div>
@@ -4225,8 +4502,8 @@ function App() {
                         />
                         {passwordRequestId ? (
                           <>
-                            <label htmlFor="portalChangeOtp">One-time password</label>
-                            <input id="portalChangeOtp" name="otp" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="6-digit SMS code" required />
+                            <label htmlFor="portalChangeOtp">Email verification code (OTP)</label>
+                            <input id="portalChangeOtp" name="otp" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="6-digit email code" required />
                           </>
                         ) : null}
                         <label htmlFor="portalChangeNewPassword">New password</label>
@@ -4251,7 +4528,22 @@ function App() {
                         />
                         <label htmlFor="password">Password</label>
                         <input id="password" name="password" type="password" placeholder={activeSignInProfile.passwordPlaceholder} required />
+                        {loginTotpRequired ? (
+                          <>
+                            <label htmlFor="portalLoginTotp">Authenticator code</label>
+                            <input id="portalLoginTotp" name="totpCode" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="6-digit code from your app" required />
+                          </>
+                        ) : null}
                         <button className="button portal-button blue" type="submit">Continue</button>
+                        {googleSignInAvailable ? (
+                          <>
+                            <div className="auth-or-divider" aria-hidden="true"><span>or</span></div>
+                            <button className="button ghost google-signin-btn" type="button" onClick={handleGoogleSignIn} disabled={googleAuthLoading}>
+                              <span className="google-g-mark" aria-hidden="true">G</span>
+                              {googleAuthLoading ? "Connecting to Google..." : "Continue with Google"}
+                            </button>
+                          </>
+                        ) : null}
                         {!isAccountsPortal ? <button className="button ghost" type="button" onClick={() => setAuthMode("register")}>Create new account</button> : null}
                         {!isAccountsPortal ? (
                           <button
@@ -4260,7 +4552,8 @@ function App() {
                             onClick={() => {
                               setPasswordRequestId("");
                               setPasswordOtpResending(false);
-                              setLoginMessage("Enter your username or registered phone and choose a new password. A 6-digit OTP will be sent by SMS to your registered mobile.");
+                              setLoginTotpRequired(false);
+                              setLoginMessage("Enter your username or registered phone and choose a new password. A 6-digit OTP will be sent by email to your registered email address.");
                               setAuthMode("change-password");
                             }}
                           >
@@ -4512,6 +4805,74 @@ function App() {
                       </ul>
                     </article>
                   ) : null}
+                </section>
+              ) : null}
+
+              {portalScreen === "security" ? (
+                <section className="mobile-screen security-screen">
+                  <div className="portal-topbar centered student-workspace-topbar">
+                    <span>Security</span>
+                    <div>
+                      <strong>Account security</strong>
+                      <small>Zero-cost sign-in protection</small>
+                    </div>
+                  </div>
+                  <article className="mobile-card class-card security-card">
+                    <div className="card-header-line"><span className="badge success">Email OTP</span></div>
+                    <h3>Password changes use email OTP</h3>
+                    {securityStatus.loading ? <p>Checking your registered email…</p> : securityStatus.error ? <p className="security-error">{securityStatus.error}</p> : securityStatus.email ? (
+                      <>
+                        <p>Verification codes are sent to <strong>{securityStatus.email}</strong> when you request a password change. No SMS charges apply.</p>
+                        <p className="security-note">A supervisor still approves every password change, and codes expire automatically.</p>
+                      </>
+                    ) : (
+                      <p>No email address is registered. Ask the administrator to add one so you can receive password-change codes.</p>
+                    )}
+                  </article>
+                  <article className="mobile-card class-card security-card">
+                    <div className="card-header-line"><span className="badge success">Google</span></div>
+                    <h3>Google Sign-In</h3>
+                    <p>{googleSignInAvailable ? "Use Continue with Google on the login screen to sign in without a password. The Google email must match the email on your CrabLearn account." : "Google Sign-In is not configured yet. Firebase web settings are needed to enable it."}</p>
+                  </article>
+                  <article className="mobile-card class-card security-card">
+                    <div className="card-header-line"><span className="badge success">Authenticator app</span></div>
+                    <h3>Authenticator app</h3>
+                    {securityStatus.loading ? <p>Checking authenticator status…</p> : securityStatus.error ? <p className="security-error">{securityStatus.error}</p> : totpSetup ? (
+                      <>
+                        <p>Scan this QR code with Google Authenticator, Microsoft Authenticator, or Authy, then enter the 6-digit code it shows.</p>
+                        <img className="totp-qr" src={totpSetup.qrDataUrl} alt="QR code to add this account to an authenticator app" />
+                        <details className="totp-manual">
+                          <summary>Can't scan? Enter this setup key manually</summary>
+                          <code>{totpSetup.secret}</code>
+                        </details>
+                        <form className="totp-form" onSubmit={handleTotpSetupConfirm}>
+                          <label htmlFor="totpSetupCode">6-digit code from your app</label>
+                          <input id="totpSetupCode" name="code" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="123456" value={totpSetupCode} onChange={(event) => setTotpSetupCode(event.target.value.replace(/\D/g, "").slice(0, 6))} required />
+                          <button className="button portal-button blue" type="submit" disabled={securityBusy}>{securityBusy ? "Verifying..." : "Verify & enable"}</button>
+                        </form>
+                        <button className="button ghost" type="button" onClick={() => { setTotpSetup(null); setTotpSetupCode(""); setSecurityMessage(""); }} disabled={securityBusy}>Cancel setup</button>
+                      </>
+                    ) : securityStatus.totpEnabled ? (
+                      <>
+                        <p><strong>Enabled.</strong> Password sign-in now asks for a 6-digit code from your authenticator app. Google Sign-In remains a separate login option.</p>
+                        <form className="totp-form" onSubmit={handleTotpDisable}>
+                          <label htmlFor="totpDisableCode">Current authenticator code to turn it off</label>
+                          <input id="totpDisableCode" name="code" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="123456" value={totpDisableCode} onChange={(event) => setTotpDisableCode(event.target.value.replace(/\D/g, "").slice(0, 6))} required />
+                          <button className="button ghost" type="submit" disabled={securityBusy}>{securityBusy ? "Checking..." : "Turn off authenticator app"}</button>
+                        </form>
+                      </>
+                    ) : (
+                      <>
+                        <p>Use a free authenticator app for a second step at password sign-in. No SMS or email codes are needed.</p>
+                        {securityStatus.totpAvailable ? (
+                          <button className="button portal-button blue" type="button" onClick={handleTotpSetupStart} disabled={securityBusy}>{securityBusy ? "Preparing..." : "Set up authenticator app"}</button>
+                        ) : (
+                          <p className="security-note">Authenticator setup requires the PostgreSQL database, which is unavailable right now.</p>
+                        )}
+                      </>
+                    )}
+                    {securityMessage ? <p className="security-message" role="status">{securityMessage}</p> : null}
+                  </article>
                 </section>
               ) : null}
 

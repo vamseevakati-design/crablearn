@@ -17,7 +17,7 @@
     "preview": "vite preview",
     "start": "node server/index.js",
     "db:migrate:push": "node scripts/run-push-migration.mjs",
-    "test": "node --env-file-if-exists=.env --test --test-concurrency=1 tests/push-core.test.mjs tests/push-provider.test.mjs tests/push-service.test.mjs tests/push-api.test.mjs tests/push-frontend.test.mjs tests/push-sw.test.mjs tests/admin-account-edit.test.mjs tests/sms-provider.test.mjs tests/password-reset.test.mjs"
+    "test": "node --env-file-if-exists=.env --test --test-concurrency=1 tests/push-core.test.mjs tests/push-provider.test.mjs tests/push-service.test.mjs tests/push-api.test.mjs tests/push-frontend.test.mjs tests/push-sw.test.mjs tests/admin-account-edit.test.mjs tests/email-provider.test.mjs tests/password-reset.test.mjs tests/zero-cost-auth.test.mjs"
   },
   "dependencies": {
     "@livekit/components-react": "^2.9.26",
@@ -37,7 +37,9 @@
     "livekit-server-sdk": "^2.21.0",
     "lucide-react": "^1.38.0",
     "node-fetch": "^3.3.2",
+    "nodemailer": "^10.6.8",
     "pg": "^8.22.0",
+    "qrcode": "^1.5.4",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
     "tesseract.js": "^7.0.0",
