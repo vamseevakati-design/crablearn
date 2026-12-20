@@ -3283,8 +3283,41 @@ function App() {
   }
 
   function renderScheduleForm() {
-    const studentOptions = currentUserRole === "teacher" ? educatorStudents : directoryStudents;
-    const teacherOptions = currentUserRole === "student" ? learnerTeachers : directoryTeachers;
+    const baseStudentOptions = currentUserRole === "teacher" ? educatorStudents : (isAdmin ? educatorStudents : directoryStudents);
+    const baseTeacherOptions = currentUserRole === "student" ? learnerTeachers : (isAdmin ? learnerTeachers : directoryTeachers);
+    const selectedStudentId = Number(meetingStudentId) || 0;
+    const selectedTeacherId = Number(meetingTeacherId) || 0;
+    const adminPairFilter = isAdmin && meetingKind === "o2o";
+    const studentOptions = adminPairFilter && selectedTeacherId
+      ? baseStudentOptions.filter((person) => mappedRoster.some((item) => Number(item.teacher_id) === selectedTeacherId && Number(item.student_id) === Number(person.id)))
+      : baseStudentOptions;
+    const teacherOptions = adminPairFilter && selectedStudentId
+      ? baseTeacherOptions.filter((person) => mappedRoster.some((item) => Number(item.student_id) === selectedStudentId && Number(item.teacher_id) === Number(person.id)))
+      : baseTeacherOptions;
+    function handleScheduleStudentChange(value) {
+      setMeetingStudentId(value);
+      if (!adminPairFilter || !value) {
+        return;
+      }
+      const linkedTeachers = baseTeacherOptions.filter((person) => mappedRoster.some((item) => Number(item.student_id) === Number(value) && Number(item.teacher_id) === Number(person.id)));
+      if (linkedTeachers.length === 1) {
+        setMeetingTeacherId(String(linkedTeachers[0].id));
+      } else if (!linkedTeachers.some((person) => Number(person.id) === selectedTeacherId)) {
+        setMeetingTeacherId("");
+      }
+    }
+    function handleScheduleTeacherChange(value) {
+      setMeetingTeacherId(value);
+      if (!adminPairFilter || !value) {
+        return;
+      }
+      const linkedStudents = baseStudentOptions.filter((person) => mappedRoster.some((item) => Number(item.teacher_id) === Number(value) && Number(item.student_id) === Number(person.id)));
+      if (linkedStudents.length === 1) {
+        setMeetingStudentId(String(linkedStudents[0].id));
+      } else if (!linkedStudents.some((person) => Number(person.id) === selectedStudentId)) {
+        setMeetingStudentId("");
+      }
+    }
     return (
       <form className="mobile-form schedule-form" onSubmit={handleScheduleMeeting}>
         {currentUserRole !== "student" ? (
@@ -3319,7 +3352,7 @@ function App() {
         ) : meetingKind === "o2o" ? (
           <>
             <label htmlFor="scheduleMeetingStudent">Student</label>
-            <select id="scheduleMeetingStudent" value={meetingStudentId} onChange={(event) => setMeetingStudentId(event.target.value)} required>
+            <select id="scheduleMeetingStudent" value={meetingStudentId} onChange={(event) => handleScheduleStudentChange(event.target.value)} required>
               <option value="">{studentOptions.length ? "Select student" : "No students available"}</option>
               {studentOptions.map((user) => (
                 <option key={user.id} value={user.id}>{user.full_name}</option>
@@ -3328,13 +3361,13 @@ function App() {
             {isAdmin ? (
               <>
                 <label htmlFor="scheduleMeetingTeacher">Educator</label>
-                <select id="scheduleMeetingTeacher" value={meetingTeacherId} onChange={(event) => setMeetingTeacherId(event.target.value)} required={Boolean(directoryTeachers.length)}>
-                  <option value="">{directoryTeachers.length ? "Select educator" : "No approved educators loaded"}</option>
-                  {directoryTeachers.map((user) => (
+                <select id="scheduleMeetingTeacher" value={meetingTeacherId} onChange={(event) => handleScheduleTeacherChange(event.target.value)} required={Boolean(teacherOptions.length)}>
+                  <option value="">{teacherOptions.length ? "Select educator" : "No mapped educators"}</option>
+                  {teacherOptions.map((user) => (
                     <option key={user.id} value={user.id}>{user.full_name}</option>
                   ))}
                 </select>
-                {!directoryTeachers.length ? <p className="schedule-empty">Load or refresh approved users before choosing an educator.</p> : null}
+                {!teacherOptions.length ? <p className="schedule-empty">No mapped educator is available for this student yet. Add the pair in Admin → Mappings first.</p> : null}
               </>
             ) : null}
           </>
@@ -3365,9 +3398,9 @@ function App() {
         {currentUserRole === "student" && !teacherOptions.length ? (
           <p className="schedule-empty">Ask your educator to map your account before scheduling.</p>
         ) : currentUserRole !== "student" && !studentOptions.length ? (
-          <p className="schedule-empty">Map a student with this educator first, then return here to set the class time.</p>
+          <p className="schedule-empty">{isAdmin ? "No mapped students are available yet. Import roster mappings or add a mapping first." : "Map a student with this educator first, then return here to set the class time."}</p>
         ) : null}
-        <button className="button portal-button blue" type="submit" disabled={currentUserRole === "student" ? !teacherOptions.length : !studentOptions.length}>Save class</button>
+        <button className="button portal-button blue" type="submit" disabled={currentUserRole === "student" ? !teacherOptions.length : (isAdmin ? (!studentOptions.length || !teacherOptions.length) : !studentOptions.length)}>Save class</button>
       </form>
     );
   }
@@ -3660,13 +3693,13 @@ function App() {
             {portalScreen === "schedule" ? (
               <>
                 <div className="ws2-page-head">
-                  <div><p>Schedule</p><h2>Plan your next class</h2><span>Choose who you are teaching or learning with, then pick a time that works.</span></div>
+                  <div><p>Schedule</p><h2>Plan your next class</h2><span>{isPrivilegedViewer ? "Choose a student or educator first — the other list shows only mapped pairs." : "Choose who you are teaching or learning with, then pick a time that works."}</span></div>
                   <button className="ws2-btn ws2-btn--ghost" type="button" onClick={() => setPortalScreen("live")}><Video size={17} /> Go to classroom</button>
                 </div>
                 <div className="ws2-grid-2 ws2-schedule-grid">
                   <section className="ws2-card ws2-schedule-card">
                     <div className="ws2-card-head"><div><p>New class</p><h3>Set class details</h3></div><span className="ws2-card-icon ws2-card-icon--inline"><CalendarPlus size={18} /></span></div>
-                    {isPrivilegedViewer ? <p className="ws2-muted">Admin scheduling: choose the student and educator, then set the date and time. The class will appear in both their Classes and Classroom pages.</p> : null}
+                    {isPrivilegedViewer ? <p className="ws2-muted">Admin scheduling: select a student to see only their mapped educators, or select an educator to see only their mapped students. Then set the date and time.</p> : null}
                     {meetingMessage ? <p className="ws2-inline-message" role="status">{meetingMessage}</p> : null}
                     {renderScheduleForm()}
                   </section>
