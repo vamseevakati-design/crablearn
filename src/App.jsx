@@ -1919,7 +1919,7 @@ function App() {
     if (!currentUser || !["student", "teacher"].includes(currentUserRole)) {
       return;
     }
-    if (!["dashboard", "live"].includes(portalScreen)) {
+    if (!["dashboard", "live", "schedule"].includes(portalScreen)) {
       return;
     }
     if (!sessionPasswordRef.current && !pushSessionToken) {
