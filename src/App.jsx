@@ -1,4 +1,5 @@
 import { Fragment, Suspense, lazy, useMemo, useState, useEffect, useRef } from "react";
+import { Users, GraduationCap, CalendarDays, GitBranch, Inbox, ShieldCheck, Wallet, BellRing, Wrench, Sparkles, RefreshCw } from "lucide-react";
 import AccountsPage from "./AccountsPage";
 import ErrorBoundary from "./ErrorBoundary";
 import JunnuRoom from "./JunnuRoom";
@@ -1284,6 +1285,7 @@ function App() {
   const [adminClassPage, setAdminClassPage] = useState(1);
   const [adminClassSort, setAdminClassSort] = useState({ key: "starts_at", direction: "desc" });
   const [adminWorkspaceTab, setAdminWorkspaceTab] = useState("people");
+  const [adminAccountsRefreshKey, setAdminAccountsRefreshKey] = useState(0);
   const [expandedAdminPersonKey, setExpandedAdminPersonKey] = useState("");
   const [expandedAdminClassKey, setExpandedAdminClassKey] = useState("");
   const [adminLiveMappingSort, setAdminLiveMappingSort] = useState({ key: "student", direction: "asc" });
@@ -1381,6 +1383,7 @@ function App() {
   const adminLoginOnlyStudentCount = adminStudentRows.filter((person) => !person.rosterEntry).length;
   const adminLoginOnlyEducatorCount = adminEducatorRows.filter((person) => !person.rosterEntry).length;
   const adminPendingTotal = pendingStudents.length + pendingEducators.length;
+  const adminRequestTotal = adminPendingTotal + pendingPasswordRequests.length;
   const adminPeopleQuery = adminPeopleSearch.trim().toLowerCase();
   const adminFilteredPeople = adminPeopleRows
     .filter((person) => {
@@ -1459,37 +1462,65 @@ function App() {
   const adminNavItems = [
     {
       id: "people",
+      group: "Workspace",
       label: "People",
+      Icon: Users,
       description: "Students, educators, and staff from login accounts and the Accounts roster.",
       count: adminPeopleRows.length
     },
     {
       id: "classes",
+      group: "Workspace",
       label: "Classes",
+      Icon: CalendarDays,
       description: "Every scheduled 1-to-1 and group class across the team.",
       count: adminClasses.length
     },
     {
       id: "mappings",
+      group: "Workspace",
       label: "Mappings",
+      Icon: GitBranch,
       description: "Live-class assignments and read-only Accounts roster pairings.",
       count: mappedRoster.length + adminRoster.mappings.length
     },
     {
+      id: "requests",
+      group: "Review & delivery",
+      label: "Requests",
+      Icon: Inbox,
+      description: "Review new student, educator, and password requests in one place.",
+      count: adminRequestTotal
+    },
+    {
       id: "approvals",
+      group: "Review & delivery",
       label: "Approvals",
+      Icon: ShieldCheck,
       description: "Review new account requests before access is granted.",
       count: adminPendingTotal
     },
     {
       id: "push",
+      group: "Review & delivery",
       label: "Push",
+      Icon: BellRing,
       description: "Review AI-drafted notifications and configure automated push policies.",
       count: 0
     },
     {
+      id: "accounts",
+      group: "Finance & tools",
+      label: "Accounts",
+      Icon: Wallet,
+      description: "Finance records, analytics, reports, enrollment, and rate cards in one workspace.",
+      count: null
+    },
+    {
       id: "tools",
+      group: "Finance & tools",
       label: "Tools",
+      Icon: Wrench,
       description: "Admin verification, scheduling, and account management.",
       count: 0
     }
@@ -2287,9 +2318,20 @@ function App() {
   }
 
   function openAdminTab(tab) {
+    if (tab === "accounts" && !canAccessAccountsPage) {
+      setAdminActionMessage("Accounts is only available to admin and supervisor accounts.");
+      return;
+    }
     setAdminWorkspaceTab(tab);
     setExpandedAdminPersonKey("");
     setExpandedAdminClassKey("");
+  }
+
+  function handleAdminRefresh() {
+    handleAdminListUsers();
+    if (adminWorkspaceTab === "accounts") {
+      setAdminAccountsRefreshKey((current) => current + 1);
+    }
   }
 
   function clearAdminPeopleFilters() {
@@ -4432,89 +4474,106 @@ function App() {
                         </div>
                       </div>
                       <nav className="admin-sidebar-nav" aria-label="Admin dashboard sections">
-                        <span className="admin-sidebar-label">Workspace</span>
-                        {adminNavItems.map((item) => (
-                          <button
-                            key={item.id}
-                            type="button"
-                            className={`admin-sidebar-item${adminWorkspaceTab === item.id ? " active" : ""}`}
-                            aria-current={adminWorkspaceTab === item.id ? "page" : undefined}
-                            onClick={() => openAdminTab(item.id)}
-                          >
-                            <span>{item.label}</span>
-                            {item.id === "approvals" ? (
-                              item.count > 0 ? <span className="admin-sidebar-count admin-sidebar-count--alert">{item.count}</span> : null
-                            ) : item.id !== "tools" && item.id !== "push" ? (
-                              <span className="admin-sidebar-count">{item.count}</span>
-                            ) : null}
-                          </button>
-                        ))}
-                        <span className="admin-sidebar-divider" aria-hidden="true" />
-                        <button
-                          type="button"
-                          className="admin-sidebar-item admin-sidebar-item--external"
-                          title="Open Accounts workspace"
-                          onClick={() => openWorkspace("accounts")}
-                        >
-                          <span>Accounts</span>
-                          <span className="admin-sidebar-arrow" aria-hidden="true">↗</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="admin-sidebar-item admin-sidebar-item--external"
-                          title="Open Requests workspace"
-                          onClick={() => openWorkspace("requests")}
-                        >
-                          <span>Requests</span>
-                          <span className="admin-sidebar-arrow" aria-hidden="true">↗</span>
-                        </button>
+                        {adminNavItems.map((item, index) => {
+                          const Icon = item.Icon;
+                          const showGroupLabel = index === 0 || adminNavItems[index - 1]?.group !== item.group;
+                          const showCount = item.count > 0 || ["people", "classes", "mappings"].includes(item.id);
+                          const alertCount = ["requests", "approvals"].includes(item.id) && item.count > 0;
+                          return (
+                            <Fragment key={item.id}>
+                              {showGroupLabel ? <span className="admin-sidebar-label">{item.group}</span> : null}
+                              <button
+                                type="button"
+                                className={`admin-sidebar-item${adminWorkspaceTab === item.id ? " active" : ""}`}
+                                aria-current={adminWorkspaceTab === item.id ? "page" : undefined}
+                                onClick={() => openAdminTab(item.id)}
+                              >
+                                <span className="admin-sidebar-item-main">
+                                  {Icon ? <Icon size={16} strokeWidth={1.9} className="admin-sidebar-item-icon" aria-hidden="true" /> : null}
+                                  <span>{item.label}</span>
+                                </span>
+                                {showCount ? (
+                                  <span className={`admin-sidebar-count${alertCount ? " admin-sidebar-count--alert" : ""}`}>{item.count}</span>
+                                ) : null}
+                              </button>
+                            </Fragment>
+                          );
+                        })}
                       </nav>
                       <div className="admin-sidebar-account">
                         <span>Signed in as</span>
                         <strong>{learnerName}</strong>
                         <small>{formatPortalRoleLabel(currentUserRole)}</small>
                       </div>
+                      <div className="admin-sidebar-footnote">
+                        <ShieldCheck size={13} aria-hidden="true" />
+                        <span>Secure admin workspace</span>
+                      </div>
                     </aside>
 
                     <main className="admin-main">
                       <header className="admin-topline">
-                        <div>
-                          <span className="admin-topline-eyebrow">Admin dashboard</span>
+                        <div className="admin-topline-copy">
+                          <span className="admin-topline-eyebrow">
+                            <Sparkles size={13} aria-hidden="true" />
+                            Admin control center
+                          </span>
                           <h3>{activeAdminNav.label}</h3>
                           <p>{activeAdminNav.description}</p>
                         </div>
-                        <button
-                          className="admin-btn admin-btn--primary"
-                          type="button"
-                          onClick={handleAdminListUsers}
-                          disabled={adminUsersLoading}
-                        >
-                          {adminUsersLoading ? "Refreshing..." : "Refresh data"}
-                        </button>
+                        <div className="admin-topline-actions">
+                          <span className="admin-date-chip">
+                            <CalendarDays size={14} aria-hidden="true" />
+                            {new Date().toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" })}
+                          </span>
+                          <button
+                            className="admin-btn admin-btn--primary admin-refresh-btn"
+                            type="button"
+                            onClick={handleAdminRefresh}
+                            disabled={adminUsersLoading}
+                          >
+                            <RefreshCw size={15} aria-hidden="true" className={adminUsersLoading ? "admin-refresh-spin" : undefined} />
+                            {adminUsersLoading ? "Refreshing..." : "Refresh data"}
+                          </button>
+                        </div>
                       </header>
 
-                      <div className="admin-kpi-grid">
-                        <button className="admin-kpi-card" type="button" onClick={() => openAdminPeople("students")}>
-                          <span className="admin-kpi-label">students</span>
-                          <strong>{adminStudentRows.length}</strong>
-                          <small>{adminRoster.students.length} accounts_roster + {adminLoginOnlyStudentCount} login_only</small>
-                        </button>
-                        <button className="admin-kpi-card" type="button" onClick={() => openAdminPeople("educators")}>
-                          <span className="admin-kpi-label">educators</span>
-                          <strong>{adminEducatorRows.length}</strong>
-                          <small>{adminRoster.teachers.length} accounts_roster + {adminLoginOnlyEducatorCount} login_only</small>
-                        </button>
-                        <button className="admin-kpi-card" type="button" onClick={() => openAdminTab("classes")}>
-                          <span className="admin-kpi-label">classes</span>
-                          <strong>{adminClasses.length}</strong>
-                          <small>{adminUpcomingClasses.length} upcoming</small>
-                        </button>
-                        <button className="admin-kpi-card" type="button" onClick={() => openAdminTab("mappings")}>
-                          <span className="admin-kpi-label">mappings</span>
-                          <strong>{mappedRoster.length + adminRoster.mappings.length}</strong>
-                          <small>{mappedRoster.length} live_class + {adminRoster.mappings.length} accounts_roster</small>
-                        </button>
-                      </div>
+                      {["accounts", "requests"].includes(adminWorkspaceTab) ? null : (
+                        <div className="admin-kpi-grid">
+                          <button className="admin-kpi-card" type="button" onClick={() => openAdminPeople("students")}>
+                            <span className="admin-kpi-top">
+                              <span className="admin-kpi-icon" aria-hidden="true"><Users size={18} /></span>
+                              <span className="admin-kpi-label">students</span>
+                            </span>
+                            <strong>{adminStudentRows.length}</strong>
+                            <small>{adminRoster.students.length} accounts_roster + {adminLoginOnlyStudentCount} login_only</small>
+                          </button>
+                          <button className="admin-kpi-card" type="button" onClick={() => openAdminPeople("educators")}>
+                            <span className="admin-kpi-top">
+                              <span className="admin-kpi-icon" aria-hidden="true"><GraduationCap size={18} /></span>
+                              <span className="admin-kpi-label">educators</span>
+                            </span>
+                            <strong>{adminEducatorRows.length}</strong>
+                            <small>{adminRoster.teachers.length} accounts_roster + {adminLoginOnlyEducatorCount} login_only</small>
+                          </button>
+                          <button className="admin-kpi-card" type="button" onClick={() => openAdminTab("classes")}>
+                            <span className="admin-kpi-top">
+                              <span className="admin-kpi-icon" aria-hidden="true"><CalendarDays size={18} /></span>
+                              <span className="admin-kpi-label">classes</span>
+                            </span>
+                            <strong>{adminClasses.length}</strong>
+                            <small>{adminUpcomingClasses.length} upcoming</small>
+                          </button>
+                          <button className="admin-kpi-card" type="button" onClick={() => openAdminTab("mappings")}>
+                            <span className="admin-kpi-top">
+                              <span className="admin-kpi-icon" aria-hidden="true"><GitBranch size={18} /></span>
+                              <span className="admin-kpi-label">mappings</span>
+                            </span>
+                            <strong>{mappedRoster.length + adminRoster.mappings.length}</strong>
+                            <small>{mappedRoster.length} live_class + {adminRoster.mappings.length} accounts_roster</small>
+                          </button>
+                        </div>
+                      )}
 
                       {adminUsersLoading && !adminPeopleRows.length ? (
                         <div className="admin-panel admin-loading-panel">Loading admin data...</div>
@@ -5280,6 +5339,33 @@ function App() {
                             />
                           ) : null}
 
+                          {adminWorkspaceTab === "requests" ? (
+                            <section className="admin-panel admin-panel--requests admin-requests-embed">
+                              <div className="admin-request-access">
+                                <div className="admin-request-access-copy">
+                                  <span className="admin-request-access-icon" aria-hidden="true">
+                                    <ShieldCheck size={18} />
+                                  </span>
+                                  <div>
+                                    <strong>Review desk access</strong>
+                                    <p>Approvals and declines require a verified admin or supervisor password.</p>
+                                  </div>
+                                </div>
+                                <label htmlFor="adminRequestsPassword">
+                                  Admin / supervisor password
+                                  <input
+                                    id="adminRequestsPassword"
+                                    type="password"
+                                    placeholder="Enter your current password"
+                                    value={adminPassword}
+                                    onChange={(event) => setAdminPassword(event.target.value)}
+                                  />
+                                </label>
+                              </div>
+                              {renderRequestsDesk()}
+                            </section>
+                          ) : null}
+
                           {adminWorkspaceTab === "tools" ? (
                             <section className="admin-panel admin-panel--tools">
                               <div className="admin-tools-grid">
@@ -5370,6 +5456,16 @@ function App() {
                                 </article>
                               </div>
                             </section>
+                          ) : null}
+
+                          {adminWorkspaceTab === "accounts" ? (
+                            <div className="admin-accounts-embed">
+                              <AccountsPage
+                                key={adminAccountsRefreshKey}
+                                apiBaseUrl={apiBaseUrl}
+                                currentUser={currentUser}
+                              />
+                            </div>
                           ) : null}
                         </>
                       )}
