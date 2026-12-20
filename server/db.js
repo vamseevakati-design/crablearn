@@ -5,6 +5,7 @@ import { fileURLToPath } from "url";
 import { updateRegisteredAccountPassword } from "./authDb.js";
 import { passwordOtpMaxAttempts } from "./passwordOtp.js";
 import { listPersistentAssignments } from "./assignmentsDb.js";
+import { listRosterLoginAccounts } from "./rosterLoginsDb.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const bundledDbPath = path.join(__dirname, "../crablearn-data.json");
@@ -573,6 +574,62 @@ export async function refreshAssignmentsCache(force = false) {
     persistentAssignments = await listPersistentAssignments();
   } catch (error) {
     console.error("Assignments cache refresh failed:", error.message);
+  }
+}
+
+let rosterLoginsAt = 0;
+
+export async function ensureRosterLoginAccounts(force = false) {
+  const now = Date.now();
+  if (!force && now - rosterLoginsAt < 4000) {
+    return;
+  }
+  rosterLoginsAt = now;
+  try {
+    const durableAccounts = await listRosterLoginAccounts();
+    for (const row of durableAccounts) {
+      const role = String(row.role || "").toLowerCase();
+      if (!["student", "teacher"].includes(role)) {
+        continue;
+      }
+      const loginId = String(row.identifier || "").trim();
+      const localId = Number(row.local_id);
+      if (!loginId || !Number.isFinite(localId)) {
+        continue;
+      }
+      const already = allAccounts().find((account) => (
+        String(account.role || "").toLowerCase() === role &&
+        (String(account.login_id || "").trim().toLowerCase() === loginId.toLowerCase() || Number(account.id) === localId)
+      ));
+      if (already) {
+        if (!already.login_id) {
+          already.login_id = loginId;
+          saveData();
+        }
+        continue;
+      }
+      const account = {
+        id: localId,
+        full_name: String(row.full_name || "").trim() || loginId,
+        first_name: (String(row.full_name || "").trim() || loginId).split(/\s+/)[0],
+        last_name: (String(row.full_name || "").trim() || loginId).split(/\s+/).slice(1).join(" "),
+        phone: row.phone || null,
+        email: row.email || null,
+        qualification: row.qualification || null,
+        specialization: row.specialization || null,
+        password: String(row.password || ""),
+        login_id: loginId,
+        status: "approved",
+        role,
+        created_at: row.created_at ? new Date(row.created_at).toISOString() : new Date().toISOString(),
+        updated_at: new Date().toISOString()
+      };
+      accountCollectionForRole(role).push(account);
+      data.nextId = Math.max(Number(data.nextId) || 0, localId + 1);
+    }
+    saveData();
+  } catch (error) {
+    console.error("Roster login restore failed:", error.message);
   }
 }
 

@@ -50,6 +50,7 @@ import {
   deleteAssignment,
   ensurePrivilegedAccounts,
   getAssignmentsForUser,
+  ensureRosterLoginAccounts,
   refreshAssignmentsCache,
   getClassesForUser,
   getDb,
@@ -75,6 +76,7 @@ import {
   unlockStudent
 } from "./db.js";
 import { createPersistentAssignment, deletePersistentAssignment } from "./assignmentsDb.js";
+import { saveRosterLoginAccount } from "./rosterLoginsDb.js";
 import {
   sendMeetingNotifications,
   sendApprovalStatusNotification,
@@ -152,6 +154,7 @@ app.use(express.json({ limit: "8mb" }));
 app.use(async (req, _res, next) => {
   if (req.path.startsWith("/api/")) {
     try {
+      await ensureRosterLoginAccounts();
       await refreshAssignmentsCache();
     } catch (_error) {
       // Assignment persistence is best-effort when PostgreSQL is unavailable.
@@ -2209,6 +2212,17 @@ async function resolveRosterAssignmentAccount({ role, rosterId, newPassword }) {
   }
   const existingLogin = findLocalAccountByLoginId(normalizedRosterId);
   if (existingLogin && String(existingLogin.role || "").toLowerCase() === normalizedRole) {
+    await saveRosterLoginAccount({
+      role: normalizedRole,
+      identifier: normalizedRosterId,
+      local_id: existingLogin.id,
+      full_name: existingLogin.full_name,
+      phone: existingLogin.phone,
+      email: existingLogin.email,
+      qualification: existingLogin.qualification,
+      specialization: existingLogin.specialization,
+      password: existingLogin.password || ""
+    });
     return { account: existingLogin, created: false };
   }
   let directory;
@@ -2262,6 +2276,17 @@ async function resolveRosterAssignmentAccount({ role, rosterId, newPassword }) {
       role: normalizedRole,
       status: "approved"
     });
+    await saveRosterLoginAccount({
+      role: normalizedRole,
+      identifier: normalizedRosterId,
+      local_id: account.id,
+      full_name: account.full_name,
+      phone: account.phone,
+      email: account.email,
+      qualification: account.qualification,
+      specialization: account.specialization,
+      password
+    });
     return { account, created: true, loginId: normalizedRosterId };
   } catch (error) {
     console.error("Roster login creation for mapping failed:", error.message);
@@ -2303,21 +2328,37 @@ async function syncRosterAssignments({ newPassword }) {
   }
   const resolved = new Map();
   const createdLogins = [];
-  function ensureRosterAccount(role, identifier, fallbackName) {
+  async function ensureRosterAccount(role, identifier, fallbackName) {
     const cacheKey = `${role}:${identifier}`;
     if (resolved.has(cacheKey)) {
       return resolved.get(cacheKey);
     }
+    async function persistExisting(account) {
+      if (account?.login_id && account.role === role) {
+        await saveRosterLoginAccount({
+          role,
+          identifier: account.login_id,
+          local_id: account.id,
+          full_name: account.full_name,
+          phone: account.phone,
+          email: account.email,
+          qualification: account.qualification,
+          specialization: account.specialization,
+          password: account.password || ""
+        });
+      }
+      return account;
+    }
     const byLoginId = findLocalAccountByLoginId(identifier);
     if (byLoginId && String(byLoginId.role || "").toLowerCase() === role) {
       resolved.set(cacheKey, byLoginId);
-      return byLoginId;
+      return persistExisting(byLoginId);
     }
     const profile = profiles.get(`${role}:${identifier}`) || null;
     const byContact = findLocalAccountByContact({ role, phone: profile?.phone || "", email: profile?.email || "" });
     if (byContact) {
       resolved.set(cacheKey, byContact);
-      return byContact;
+      return persistExisting(byContact);
     }
     const entry = role === "student" ? studentEntries.get(identifier) : teacherEntries.get(identifier);
     const fullName = String(role === "student" ? entry?.student_name || fallbackName : entry?.teacher_name || fallbackName).trim();
@@ -2328,7 +2369,7 @@ async function syncRosterAssignments({ newPassword }) {
       .find((account) => rosterNamesMatch(account.full_name, fullName));
     if (nameMatch) {
       resolved.set(cacheKey, nameMatch);
-      return nameMatch;
+      return persistExisting(nameMatch);
     }
     const created = createStudent({
       fullName,
@@ -2341,6 +2382,17 @@ async function syncRosterAssignments({ newPassword }) {
       role,
       status: "approved"
     });
+    await saveRosterLoginAccount({
+      role,
+      identifier,
+      local_id: created.id,
+      full_name: created.full_name,
+      phone: created.phone,
+      email: created.email,
+      qualification: created.qualification,
+      specialization: created.specialization,
+      password
+    });
     resolved.set(cacheKey, created);
     createdLogins.push({ role, name: created.full_name, loginId: identifier });
     return created;
@@ -2350,8 +2402,8 @@ async function syncRosterAssignments({ newPassword }) {
   let createdMappings = 0;
   let skipped = 0;
   for (const pair of pairs) {
-    const student = ensureRosterAccount("student", pair.studentId, pair.studentName);
-    const teacher = ensureRosterAccount("teacher", pair.teacherId, pair.teacherName);
+    const student = await ensureRosterAccount("student", pair.studentId, pair.studentName);
+    const teacher = await ensureRosterAccount("teacher", pair.teacherId, pair.teacherName);
     if (!student || !teacher) {
       skipped += 1;
       continue;
