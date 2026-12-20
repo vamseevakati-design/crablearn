@@ -1,0 +1,854 @@
+/* BigBlueButton-inspired live classroom */
+.junnu-stage--teams {
+  position: relative;
+  min-height: 78vh;
+  overflow: hidden;
+  border: 1px solid #1b2e46;
+  border-radius: 20px;
+  background: #081421;
+  color: #e8f2fc;
+  font-family: "Outfit", "Segoe UI", sans-serif;
+  box-shadow: 0 34px 80px -46px rgba(0, 18, 40, 0.85);
+}
+
+.junnu-stage--teams .junnu-call-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 4.55rem;
+  padding: 0.65rem 1.05rem;
+  border-bottom: 1px solid rgba(148, 184, 220, 0.14);
+  background: linear-gradient(180deg, #0d223a 0%, #0b1c31 100%);
+  color: #f2f8ff;
+}
+
+.junnu-stage--teams .junnu-call-header > div:first-child,
+.junnu-stage--teams .junnu-call-title {
+  display: grid;
+  gap: 0.18rem;
+  min-width: 0;
+}
+
+.junnu-stage--teams .junnu-call-header strong {
+  color: #ffffff;
+  font-family: "Outfit", "Segoe UI", sans-serif;
+  font-size: 1.02rem;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+}
+
+.junnu-stage--teams .junnu-call-header > div:first-child > span:last-child,
+.junnu-stage--teams .junnu-call-title > span:last-child {
+  color: #a9c5df;
+  font-size: 0.68rem;
+  line-height: 1.35;
+}
+
+.junnu-live-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.34rem;
+  width: fit-content;
+  margin-bottom: 0.1rem;
+  color: #8dd5ff;
+  font-size: 0.55rem;
+  font-weight: 800;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+
+.junnu-live-dot {
+  width: 0.42rem;
+  height: 0.42rem;
+  border-radius: 50%;
+  background: #4ade80;
+  box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.16);
+}
+
+.junnu-stage--teams .junnu-header-tools {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.22rem;
+  flex: 0 0 auto;
+}
+
+.junnu-stage--teams .junnu-header-tools button {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.18rem;
+  min-width: 3.65rem;
+  min-height: 2.9rem;
+  padding: 0.3rem 0.45rem;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #cfe3f7;
+  font: inherit;
+  font-size: 0.61rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.junnu-stage--teams .junnu-header-tools button:hover,
+.junnu-stage--teams .junnu-header-tools button.active {
+  background: rgba(56, 189, 248, 0.16);
+  color: #ffffff;
+}
+
+.junnu-stage--teams .junnu-header-tools button.junnu-hand-active {
+  background: #f59e0b;
+  color: #251a02;
+}
+
+.junnu-large-room__badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.7rem;
+  padding: 0.25rem 0.55rem;
+  border: 1px solid rgba(125, 211, 252, 0.25);
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.12);
+  color: #a5dcff;
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.junnu-reaction-picker {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  z-index: 60;
+  display: flex;
+  gap: 0.22rem;
+  padding: 0.38rem;
+  border: 1px solid rgba(148, 184, 220, 0.22);
+  border-radius: 14px;
+  background: #10263f;
+  box-shadow: 0 20px 44px -18px rgba(0, 0, 0, 0.7);
+}
+
+.junnu-stage--teams .junnu-header-tools .junnu-reaction-picker button {
+  min-width: 2.35rem;
+  min-height: 2.35rem;
+  padding: 0;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.07);
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.junnu-stage--teams .junnu-header-tools .junnu-reaction-picker button:hover {
+  background: rgba(56, 189, 248, 0.24);
+}
+
+.junnu-stage--teams .junnu-call-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex: 1;
+  min-height: 68vh;
+  background: #081421;
+}
+
+.junnu-stage--teams .junnu-call-body.has-chat {
+  grid-template-columns: minmax(0, 1fr) 21.5rem;
+}
+
+.junnu-stage--teams .junnu-video-canvas {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 68vh;
+  overflow: hidden;
+  background:
+    radial-gradient(560px 360px at 50% 0%, rgba(29, 78, 130, 0.5), transparent 70%),
+    radial-gradient(420px 320px at 100% 100%, rgba(11, 107, 203, 0.22), transparent 72%),
+    #071321;
+}
+
+.junnu-stage--teams .junnu-waiting-state {
+  display: grid;
+  justify-items: center;
+  gap: 1.05rem;
+  max-width: 34rem;
+  padding: 0 1rem 4.6rem;
+  color: #eef7ff;
+  font-size: 1rem;
+  text-align: center;
+}
+
+.junnu-stage--teams .junnu-waiting-state > span {
+  display: grid;
+  place-items: center;
+  width: 6.8rem;
+  height: 6.8rem;
+  border: 1px solid rgba(125, 211, 252, 0.38);
+  border-radius: 50%;
+  background: linear-gradient(135deg, #1f7ae0, #0b4f9e);
+  color: #ffffff;
+  font-size: 2rem;
+  font-weight: 800;
+  box-shadow: 0 0 0 14px rgba(56, 189, 248, 0.08), 0 24px 50px -24px rgba(0, 0, 0, 0.7);
+}
+
+.junnu-stage--teams .junnu-waiting-state strong {
+  color: #ffffff;
+  font-size: 1.02rem;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.junnu-waiting-invite {
+  width: min(29rem, 100%);
+  padding: 0.85rem;
+  border: 1px solid rgba(148, 184, 220, 0.18);
+  border-radius: 14px;
+  background: rgba(9, 25, 43, 0.75);
+}
+
+.junnu-waiting-invite p {
+  margin: 0 0 0.6rem;
+  color: #b9d4ec;
+  font-size: 0.76rem;
+  line-height: 1.5;
+}
+
+.junnu-waiting-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem;
+}
+
+.junnu-share-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.15rem;
+  padding: 0.35rem 0.65rem;
+  border: 1px solid rgba(148, 184, 220, 0.24);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #e5f2ff;
+  font: inherit;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.junnu-share-btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.junnu-share-btn--whatsapp {
+  border-color: rgba(74, 222, 128, 0.3);
+  background: rgba(34, 197, 94, 0.2);
+  color: #c8f7d6;
+}
+
+.junnu-stage--teams .junnu-main-video {
+  width: min(88%, 72rem);
+  height: min(62vh, 39rem);
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid rgba(148, 184, 220, 0.16);
+  border-radius: 16px;
+  background: #0c1b2c;
+  box-shadow: 0 26px 58px -30px rgba(0, 0, 0, 0.8);
+}
+
+.junnu-stage--teams .junnu-main-video.has-raised-hand {
+  box-shadow: 0 0 0 2px #fbbf24, 0 26px 58px -30px rgba(0, 0, 0, 0.8);
+}
+
+.junnu-stage--teams .junnu-main-video video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.junnu-stage--teams .junnu-main-video figcaption,
+.junnu-stage--teams .junnu-self-preview figcaption {
+  position: absolute;
+  right: auto;
+  bottom: 0.6rem;
+  left: 0.65rem;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  max-width: calc(100% - 1.3rem);
+  margin: 0;
+  padding: 0.28rem 0.55rem;
+  border: 1px solid rgba(148, 184, 220, 0.16);
+  border-radius: 999px;
+  background: rgba(5, 16, 29, 0.74);
+  color: #ffffff;
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-shadow: none;
+  backdrop-filter: blur(5px);
+}
+
+.junnu-presenter-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.12rem 0.38rem;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.24);
+  color: #a9e1ff;
+  font-size: 0.54rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.junnu-hand-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.12rem 0.4rem;
+  border-radius: 999px;
+  background: #f59e0b;
+  color: #2b1b02;
+  font-size: 0.55rem;
+  font-weight: 800;
+  text-shadow: none;
+}
+
+.junnu-stage--teams .junnu-self-preview {
+  position: absolute;
+  right: 1.05rem;
+  bottom: 5.5rem;
+  z-index: 4;
+  width: 12.4rem;
+  height: 7rem;
+  margin: 0;
+  overflow: hidden;
+  border: 2px solid rgba(255, 255, 255, 0.82);
+  border-radius: 13px;
+  background: #0c1b2c;
+  box-shadow: 0 16px 34px -16px rgba(0, 0, 0, 0.7);
+}
+
+.junnu-stage--teams .junnu-self-preview figcaption {
+  right: 0.34rem;
+  bottom: 0.34rem;
+  left: 0.34rem;
+  padding: 0.24rem 0.42rem;
+  font-size: 0.6rem;
+}
+
+.junnu-stage--teams .junnu-self-preview video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.junnu-stage--teams .junnu-media-dock {
+  position: absolute;
+  bottom: 0.95rem;
+  left: 50%;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  gap: 0.18rem;
+  max-width: calc(100% - 1.4rem);
+  padding: 0.34rem;
+  overflow-x: auto;
+  border: 1px solid rgba(148, 184, 220, 0.18);
+  border-radius: 17px;
+  background: rgba(8, 22, 39, 0.94);
+  box-shadow: 0 20px 48px -18px rgba(0, 0, 0, 0.8);
+  transform: translateX(-50%);
+  backdrop-filter: blur(12px);
+}
+
+.junnu-stage--teams .junnu-media-dock button {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.12rem;
+  min-width: 4.15rem;
+  min-height: 2.95rem;
+  padding: 0.28rem 0.42rem;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: #d7e8fa;
+  font: inherit;
+  font-size: 0.59rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.junnu-stage--teams .junnu-media-dock button:hover {
+  background: rgba(255, 255, 255, 0.09);
+  color: #ffffff;
+}
+
+.junnu-stage--teams .junnu-media-dock button.is-on {
+  background: rgba(56, 189, 248, 0.2);
+  color: #8bd8ff;
+}
+
+.junnu-stage--teams .junnu-media-dock button.is-off {
+  background: rgba(248, 113, 113, 0.14);
+  color: #fca5a5;
+}
+
+.junnu-stage--teams .junnu-media-dock button.junnu-leave-control {
+  background: #dc3f45;
+  color: #ffffff !important;
+}
+
+.junnu-stage--teams .junnu-media-dock button.junnu-leave-control:hover {
+  background: #c7363c;
+}
+
+.junnu-stage--teams .junnu-media-dock label {
+  display: grid;
+  gap: 0.1rem;
+  text-align: center;
+}
+
+.junnu-stage--teams .junnu-media-dock select,
+.junnu-stage--teams .junnu-notes-header select {
+  max-width: 5.2rem;
+  border: 0;
+  background: transparent;
+  color: #cfe3f8;
+  font: inherit;
+  font-size: 0.58rem;
+}
+
+.junnu-stage--teams .junnu-media-dock select option {
+  color: #0e2238;
+}
+
+/* chat + participants sidebar */
+.junnu-stage--teams .junnu-call-body .junnu-chat {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: none;
+  border: 0;
+  border-left: 1px solid rgba(148, 184, 220, 0.13);
+  border-radius: 0;
+  background: #0c1d32;
+  color: #e4effb;
+}
+
+.junnu-stage--teams .junnu-chat-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.8rem 0.9rem;
+  border-bottom: 1px solid rgba(148, 184, 220, 0.12);
+  background: #0f2540;
+  color: #ffffff;
+}
+
+.junnu-stage--teams .junnu-chat-header strong {
+  color: #ffffff;
+  font-family: "Outfit", "Segoe UI", sans-serif;
+  font-size: 0.84rem;
+  font-weight: 800;
+}
+
+.junnu-stage--teams .junnu-chat-list {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 0.7rem;
+  overflow-y: auto;
+  background: #0b1a2e;
+}
+
+.junnu-stage--teams .junnu-chat-message {
+  padding: 0.58rem 0.65rem;
+  border: 1px solid rgba(148, 184, 220, 0.1);
+  border-radius: 11px;
+  background: #12263f;
+  color: #e5f0fc;
+}
+
+.junnu-stage--teams .junnu-chat-message strong {
+  display: block;
+  color: #8ed6ff;
+  font-size: 0.65rem;
+  font-weight: 800;
+}
+
+.junnu-stage--teams .junnu-chat-message p {
+  margin: 0.25rem 0 0;
+  color: #e3eefb;
+  font-size: 0.74rem;
+  line-height: 1.48;
+  overflow-wrap: anywhere;
+}
+
+.junnu-stage--teams .junnu-chat-reply {
+  color: #8ba8c5;
+  font-size: 0.58rem;
+}
+
+.junnu-stage--teams .junnu-chat-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.22rem;
+  margin-top: 0.4rem;
+}
+
+.junnu-stage--teams .junnu-chat-actions button,
+.junnu-stage--teams .junnu-chat-header button {
+  min-height: 1.65rem;
+  padding: 0.18rem 0.42rem;
+  border: 0;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.07);
+  color: #c9e0f7;
+  font: inherit;
+  font-size: 0.6rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.junnu-stage--teams .junnu-chat-actions button:hover,
+.junnu-stage--teams .junnu-chat-header button:hover {
+  background: rgba(56, 189, 248, 0.18);
+  color: #ffffff;
+}
+
+.junnu-stage--teams .junnu-chat-compose {
+  display: flex;
+  gap: 0.35rem;
+  padding: 0.6rem;
+  border-top: 1px solid rgba(148, 184, 220, 0.12);
+  background: #0e223b;
+}
+
+.junnu-stage--teams .junnu-chat-compose input {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.4rem;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid rgba(148, 184, 220, 0.17);
+  border-radius: 9px;
+  background: #132b47;
+  color: #ffffff;
+  font: inherit;
+  font-size: 0.74rem;
+}
+
+.junnu-stage--teams .junnu-chat-compose input::placeholder {
+  color: #7996b4;
+}
+
+.junnu-stage--teams .junnu-chat-compose button {
+  min-height: 2.4rem;
+  padding: 0.4rem 0.7rem;
+  border: 0;
+  border-radius: 9px;
+  background: #0b6bcb;
+  color: #ffffff;
+  font: inherit;
+  font-size: 0.7rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.junnu-stage--teams .junnu-files {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.55rem 0.65rem;
+  border-top: 1px solid rgba(148, 184, 220, 0.12);
+  background: #0c1d32;
+  color: #94b1cf;
+  font-size: 0.62rem;
+}
+
+.junnu-stage--teams .junnu-files label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.25rem 0.45rem;
+  border: 1px solid rgba(148, 184, 220, 0.2);
+  border-radius: 7px;
+  color: #c7dff6;
+  cursor: pointer;
+}
+
+.junnu-stage--teams .junnu-files input {
+  display: none;
+}
+
+.junnu-stage--teams .junnu-files a {
+  color: #8dd5ff;
+  font-size: 0.65rem;
+  text-decoration: none;
+}
+
+/* participants panel */
+.junnu-people-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.55rem;
+  height: 1.45rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.18);
+  color: #a5e0ff;
+  font-size: 0.62rem;
+  font-weight: 800;
+}
+
+.junnu-people-list {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.65rem;
+  overflow-y: auto;
+}
+
+.junnu-person {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.55rem;
+  border: 1px solid rgba(148, 184, 220, 0.1);
+  border-radius: 11px;
+  background: #11253d;
+}
+
+.junnu-person-avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #38bdf8, #2563eb);
+  color: #ffffff;
+  font-size: 0.64rem;
+  font-weight: 800;
+}
+
+.junnu-person-copy {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.junnu-person-copy strong {
+  display: flex;
+  align-items: center;
+  gap: 0.32rem;
+  overflow: hidden;
+  color: #f2f8ff;
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.junnu-person-copy strong em {
+  padding: 0.1rem 0.32rem;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.16);
+  color: #8ed6ff;
+  font-size: 0.52rem;
+  font-style: normal;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.junnu-person-copy small {
+  color: #8eaac6;
+  font-size: 0.6rem;
+}
+
+.junnu-person-badges {
+  margin-left: auto;
+  color: #fbbf24;
+  font-size: 0.56rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.junnu-person-badges span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+
+.junnu-people-note {
+  margin: 0;
+  padding: 0.65rem 0.75rem;
+  border-top: 1px solid rgba(148, 184, 220, 0.12);
+  color: #7f9ebc;
+  font-size: 0.62rem;
+  line-height: 1.5;
+}
+
+/* floating reactions */
+.junnu-reaction-burst {
+  position: absolute;
+  right: 1.3rem;
+  bottom: 6rem;
+  z-index: 55;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.32rem;
+  max-width: 14rem;
+  pointer-events: none;
+}
+
+.junnu-reaction-burst span {
+  display: inline-grid;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  border: 1px solid rgba(148, 184, 220, 0.2);
+  border-radius: 50%;
+  background: rgba(10, 27, 47, 0.92);
+  font-size: 1.3rem;
+  box-shadow: 0 14px 30px -14px rgba(0, 0, 0, 0.65);
+  animation: junnu-reaction-pop 0.28s ease-out;
+}
+
+@keyframes junnu-reaction-pop {
+  from { transform: translateY(12px) scale(0.7); opacity: 0; }
+  to { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+.junnu-stage--teams .junnu-notes-header {
+  padding: 0.65rem 0.85rem;
+  border-bottom: 1px solid rgba(148, 184, 220, 0.13);
+  background: #0e223a;
+  color: #e7f1fc;
+}
+
+.junnu-stage--teams .junnu-notes-header button {
+  min-height: 2.1rem;
+  padding: 0.3rem 0.55rem;
+  border: 1px solid rgba(148, 184, 220, 0.18);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #dcecfb;
+  font: inherit;
+  font-size: 0.68rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.junnu-stage--teams .junnu-notes-header select {
+  color: #dcecfb;
+}
+
+.junnu-stage--teams .junnu-notes-header select option {
+  color: #10243b;
+}
+
+@media (max-width: 900px) {
+  .junnu-stage--teams {
+    min-height: 82vh;
+    border-radius: 14px;
+  }
+
+  .junnu-stage--teams .junnu-call-header {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 0.45rem;
+    padding: 0.65rem 0.75rem;
+  }
+
+  .junnu-stage--teams .junnu-header-tools {
+    width: 100%;
+    overflow-x: auto;
+    padding-bottom: 0.1rem;
+  }
+
+  .junnu-stage--teams .junnu-header-tools button {
+    flex: 0 0 auto;
+    min-width: 3.45rem;
+  }
+
+  .junnu-reaction-picker {
+    right: auto;
+    left: 0;
+  }
+
+  .junnu-stage--teams .junnu-call-body.has-chat {
+    grid-template-columns: 1fr;
+  }
+
+  .junnu-stage--teams .junnu-call-body.has-chat .junnu-chat {
+    min-height: 19rem;
+    max-height: 55vh;
+    border-top: 1px solid rgba(148, 184, 220, 0.15);
+    border-left: 0;
+  }
+
+  .junnu-stage--teams .junnu-call-body .junnu-video-canvas {
+    min-height: 55vh;
+  }
+
+  .junnu-stage--teams .junnu-main-video {
+    width: calc(100% - 1.4rem);
+    height: min(48vh, 28rem);
+  }
+
+  .junnu-stage--teams .junnu-self-preview {
+    right: 0.6rem;
+    bottom: 4.9rem;
+    width: 8.4rem;
+    height: 4.8rem;
+  }
+
+  .junnu-stage--teams .junnu-media-dock {
+    bottom: 0.65rem;
+    width: calc(100% - 1rem);
+    justify-content: flex-start;
+  }
+
+  .junnu-stage--teams .junnu-media-dock button {
+    flex: 0 0 auto;
+    min-width: 3.55rem;
+  }
+}
+
+@media (max-width: 560px) {
+  .junnu-stage--teams .junnu-header-tools button {
+    min-width: 3.1rem;
+    min-height: 2.65rem;
+    font-size: 0.56rem;
+  }
+
+  .junnu-stage--teams .junnu-people-note {
+    display: none;
+  }
+
+  .junnu-reaction-burst {
+    right: 0.7rem;
+    bottom: 5.6rem;
+  }
+}

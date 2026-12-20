@@ -10,6 +10,8 @@ import "./admin-refresh.css";
 import "./password-otp.css";
 import "./zero-cost-auth.css";
 import "./auth-clean.css";
+import "./workspace.css";
+import "./classroom.css";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>

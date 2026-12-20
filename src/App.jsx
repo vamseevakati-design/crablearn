@@ -1,5 +1,5 @@
 import { Fragment, Suspense, lazy, useMemo, useState, useEffect, useRef } from "react";
-import { Users, GraduationCap, CalendarDays, GitBranch, Inbox, ShieldCheck, Wallet, BellRing, Wrench, Sparkles, RefreshCw } from "lucide-react";
+import { Users, GraduationCap, CalendarDays, GitBranch, Inbox, ShieldCheck, Wallet, BellRing, Wrench, Sparkles, RefreshCw, LayoutDashboard, Video, CalendarPlus, History, LogOut, ArrowRight, PlayCircle, Clock3, Presentation } from "lucide-react";
 import AccountsPage from "./AccountsPage";
 import ErrorBoundary from "./ErrorBoundary";
 import JunnuRoom from "./JunnuRoom";
@@ -442,6 +442,7 @@ function addCountryCode(identifier, countryCode) {
 }
 
 function CountryPhoneField({ id, label, name, value, defaultValue, onChange, placeholder }) {
+
   return (
     <>
       <label htmlFor={id}>{label}<span>*</span></label>
@@ -1561,6 +1562,7 @@ function App() {
   const showStudentPortalTabs = Boolean(currentUser) && ["student", "teacher"].includes(activePortalRole) && (currentUserRole === activePortalRole || isAdmin);
   const showPrivilegedWorkspaceTabs = Boolean(currentUser) && isAdmin;
   const isPortalLoginView = portalScreen === "login" && ["student", "teacher"].includes(activePortalRole);
+  const showWorkspaceV2 = Boolean(currentUser) && ["student", "teacher"].includes(String(currentUser.role || "").toLowerCase()) && ["dashboard", "live", "schedule", "history", "security"].includes(portalScreen);
   const showStudentSupportContent = !showAccountsDashboard && !isAdmin && portalScreen === "login" && !isPortalLoginView;
   const isStudentLoginView = activePortalRole === "student" && portalScreen === "login";
   const isStudentWorkspaceView = ["student", "teacher"].includes(activePortalRole) && ["dashboard", "live", "schedule", "history", "security"].includes(portalScreen);
@@ -3275,9 +3277,351 @@ function App() {
     );
   }
 
+  function renderWorkspaceV2() {
+    const isTeacher = currentUserRole === "teacher";
+    const roleLabel = isTeacher ? "Educator" : "Student";
+    const firstName = String(learnerName || "there").trim().split(/\s+/)[0] || "there";
+    const initials = String(learnerName || "?").trim().split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase() || "?";
+    const sessions = Array.isArray(classPack.sessions) ? classPack.sessions : [];
+    const savedCalls = sessions.filter((session) => session.meeting_id);
+    const pendingCount = Number(classPack.pending) || 0;
+    const eligibleCount = Number(classPack.eligible) || 0;
+    const mappedCount = Array.isArray(mappedRoster) ? mappedRoster.length : 0;
+    const hour = new Date().getHours();
+    const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+    const pageTitle = portalScreen === "dashboard" ? "Classes" : portalScreen === "live" ? "Classroom" : portalScreen === "schedule" ? "Schedule" : portalScreen === "history" ? "History" : "Security";
+    const navItems = [
+      { id: "dashboard", label: "Classes", Icon: LayoutDashboard },
+      { id: "live", label: "Classroom", Icon: Video },
+      ...(canScheduleClasses ? [{ id: "schedule", label: "Schedule", Icon: CalendarPlus }] : []),
+      { id: "history", label: "History", Icon: History },
+      { id: "security", label: "Security", Icon: ShieldCheck }
+    ];
+
+    function renderV2Session(session) {
+      return (
+        <article className="ws2-session" key={session.id}>
+          <div className="ws2-session-date">
+            <span>{new Date(session.starts_at).toLocaleString("en-IN", { month: "short" }).toUpperCase()}</span>
+            <strong>{new Date(session.starts_at).getDate()}</strong>
+          </div>
+          <div className="ws2-session-info">
+            <strong>{session.subject || session.mode_label || "Junnu class"}</strong>
+            <span>{session.mode_label || "1 to 1"} · {formatClassWhen(session.starts_at)} · {session.platform}</span>
+            <small>{sessionPeopleLabel(session)}</small>
+          </div>
+          <div className="ws2-session-action">
+            <SessionJoinControls session={session} onJoin={joinScheduledClass} joinLabel="Join" role={currentUserRole} now={nowTick} />
+          </div>
+        </article>
+      );
+    }
+
+    const classroomFeatureStrip = (
+      <section className="ws2-card ws2-classroom-features">
+        <div className="ws2-card-head">
+          <div>
+            <p>Inside the classroom</p>
+            <h3>Built for focused live learning</h3>
+          </div>
+          <span className="ws2-feature-badge"><Video size={14} /> BigBlueButton-style</span>
+        </div>
+        <div className="ws2-feature-grid">
+          {[
+            ["Live audio & video", "See and hear each other clearly"],
+            ["Screen sharing", "Present slides, files, or a browser tab"],
+            ["Shared whiteboard", "Draw, annotate, and save boards"],
+            ["Chat & file sharing", "Keep questions and resources together"],
+            ["Raise hand & reactions", "Let everyone take part without interrupting"],
+            ["Participant panel", "See who is in the room and who is presenting"]
+          ].map(([title, copy]) => (
+            <div className="ws2-feature" key={title}>
+              <span className="ws2-feature-dot" aria-hidden="true" />
+              <div><strong>{title}</strong><small>{copy}</small></div>
+            </div>
+          ))}
+        </div>
+      </section>
+    );
+
+    function renderV2SecurityCards() {
+      return (
+        <>
+          <article className="ws2-card ws2-security-card">
+            <span className="ws2-card-icon"><ShieldCheck size={19} /></span>
+            <h3>Email OTP for password changes</h3>
+            {securityStatus.loading ? <p>Checking your registered email…</p> : securityStatus.error ? <p className="security-error">{securityStatus.error}</p> : securityStatus.email ? (
+              <>
+                <p>Verification codes are sent to <strong>{securityStatus.email}</strong> when you request a password change. No SMS charges apply.</p>
+                <p className="security-note">A supervisor still approves every password change, and codes expire automatically.</p>
+              </>
+            ) : (
+              <p>No email address is registered. Ask the administrator to add one so you can receive password-change codes.</p>
+            )}
+          </article>
+          <article className="ws2-card ws2-security-card">
+            <span className="ws2-card-icon"><Sparkles size={19} /></span>
+            <h3>Google Sign-In</h3>
+            <p>{googleSignInAvailable ? "Use Continue with Google on the login screen to sign in without a password. The Google email must match the email on your CrabLearn account." : "Google Sign-In is not configured yet. Firebase web settings are needed to enable it."}</p>
+          </article>
+          <article className="ws2-card ws2-security-card">
+            <span className="ws2-card-icon"><ShieldCheck size={19} /></span>
+            <h3>Authenticator app</h3>
+            {securityStatus.loading ? <p>Checking authenticator status…</p> : securityStatus.error ? <p className="security-error">{securityStatus.error}</p> : totpSetup ? (
+              <>
+                <p>Scan this QR code with Google Authenticator, Microsoft Authenticator, or Authy, then enter the 6-digit code it shows.</p>
+                <img className="totp-qr" src={totpSetup.qrDataUrl} alt="QR code to add this account to an authenticator app" />
+                <details className="totp-manual">
+                  <summary>Can't scan? Enter this setup key manually</summary>
+                  <code>{totpSetup.secret}</code>
+                </details>
+                <form className="totp-form" onSubmit={handleTotpSetupConfirm}>
+                  <label htmlFor="ws2TotpSetupCode">6-digit code from your app</label>
+                  <input id="ws2TotpSetupCode" name="code" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="123456" value={totpSetupCode} onChange={(event) => setTotpSetupCode(event.target.value.replace(/\D/g, "").slice(0, 6))} required />
+                  <button className="ws2-btn ws2-btn--primary" type="submit" disabled={securityBusy}>{securityBusy ? "Verifying..." : "Verify & enable"}</button>
+                </form>
+                <button className="ws2-btn ws2-btn--ghost" type="button" onClick={() => { setTotpSetup(null); setTotpSetupCode(""); setSecurityMessage(""); }} disabled={securityBusy}>Cancel setup</button>
+              </>
+            ) : securityStatus.totpEnabled ? (
+              <>
+                <p><strong>Enabled.</strong> Password sign-in asks for a 6-digit code from your authenticator app. Google Sign-In remains a separate login option.</p>
+                <form className="totp-form" onSubmit={handleTotpDisable}>
+                  <label htmlFor="ws2TotpDisableCode">Current authenticator code to turn it off</label>
+                  <input id="ws2TotpDisableCode" name="code" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="123456" value={totpDisableCode} onChange={(event) => setTotpDisableCode(event.target.value.replace(/\D/g, "").slice(0, 6))} required />
+                  <button className="ws2-btn ws2-btn--ghost" type="submit" disabled={securityBusy}>{securityBusy ? "Checking..." : "Turn off authenticator app"}</button>
+                </form>
+              </>
+            ) : (
+              <>
+                <p>Use a free authenticator app for a second step at password sign-in. No SMS or email codes are needed.</p>
+                {securityStatus.totpAvailable ? (
+                  <button className="ws2-btn ws2-btn--primary" type="button" onClick={handleTotpSetupStart} disabled={securityBusy}>{securityBusy ? "Preparing..." : "Set up authenticator app"}</button>
+                ) : (
+                  <p className="security-note">Authenticator setup requires the PostgreSQL database, which is unavailable right now.</p>
+                )}
+              </>
+            )}
+            {securityMessage ? <p className="security-message" role="status">{securityMessage}</p> : null}
+          </article>
+        </>
+      );
+    }
+
+    return (
+      <section className="ws2-shell" aria-label={`${roleLabel} workspace`}>
+        <aside className="ws2-sidebar">
+          <button className="ws2-brand" type="button" onClick={goToHomePage}>
+            <span className="ws2-brand-mark">CL</span>
+            <span><strong>crablearn</strong><small>{roleLabel} workspace</small></span>
+          </button>
+          <nav className="ws2-nav" aria-label="Workspace navigation">
+            <span className="ws2-nav-label">Workspace</span>
+            {navItems.map((item) => {
+              const Icon = item.Icon;
+              return (
+                <button key={item.id} className={`ws2-nav-item${portalScreen === item.id ? " is-active" : ""}`} type="button" onClick={() => setPortalScreen(item.id)}>
+                  <Icon size={18} aria-hidden="true" />
+                  <span>{item.label}</span>
+                  {item.id === "live" && sessions.length ? <em>{sessions.length}</em> : null}
+                </button>
+              );
+            })}
+          </nav>
+          <div className="ws2-sidebar-foot">
+            <div className="ws2-user-card">
+              <span className="ws2-avatar" aria-hidden="true">{initials}</span>
+              <div><strong>{learnerName}</strong><small>{roleLabel} · {classPack.month_label || "This month"}</small></div>
+            </div>
+            <button className="ws2-signout" type="button" onClick={handleLogout}><LogOut size={16} /> Sign out</button>
+            <button className="ws2-back-link" type="button" onClick={goToHomePage}>← Main website</button>
+          </div>
+        </aside>
+        <div className="ws2-main">
+          <header className="ws2-topbar">
+            <div>
+              <p className="ws2-eyebrow">{roleLabel} workspace</p>
+              <h1>{pageTitle}</h1>
+            </div>
+            <div className="ws2-top-actions">
+              {currentUser ? <PushNotificationControls apiBaseUrl={apiBaseUrl} sessionToken={pushSessionToken} currentUser={currentUser} /> : null}
+              <span className="ws2-role-chip">{roleLabel} · {classPack.month_label || "This month"}</span>
+            </div>
+          </header>
+          <div className="ws2-content">
+            {portalScreen === "dashboard" ? (
+              <>
+                <section className="ws2-hero">
+                  <div className="ws2-hero-copy">
+                    <span className="ws2-hero-kicker"><Sparkles size={14} /> {greeting}, {firstName}</span>
+                    <h2>{isTeacher ? "Your classroom, ready when you are." : "Your next class starts here."}</h2>
+                    <p>{isTeacher ? "Open your virtual classroom, manage today's sessions, and keep every learner moving forward." : "Join your classroom, see upcoming sessions, and keep your learning in one calm place."}</p>
+                    <div className="ws2-hero-actions">
+                      <button className="ws2-btn ws2-btn--light" type="button" onClick={() => setPortalScreen("live")}><Video size={18} /> Open classroom</button>
+                      {canScheduleClasses ? <button className="ws2-btn ws2-btn--outline" type="button" onClick={() => setPortalScreen("schedule")}><CalendarPlus size={18} /> Schedule a class</button> : null}
+                    </div>
+                  </div>
+                  <div className="ws2-hero-panel">
+                    <span className="ws2-live-pill"><span className="ws2-live-dot" /> Virtual classroom</span>
+                    <strong>{sessions.length ? `${sessions.length} upcoming class${sessions.length === 1 ? "" : "es"}` : "No classes scheduled yet"}</strong>
+                    <small>{sessions.length ? "Open the classroom when it is time to join." : "Start an instant room or schedule your next class."}</small>
+                  </div>
+                </section>
+                <div className="ws2-stat-grid">
+                  <article className="ws2-stat"><span className="ws2-stat-icon ws2-stat-icon--blue"><CalendarDays size={19} /></span><div><small>Upcoming classes</small><strong>{sessions.length}</strong></div></article>
+                  <article className="ws2-stat"><span className="ws2-stat-icon ws2-stat-icon--amber"><Clock3 size={19} /></span><div><small>Pending this month</small><strong>{pendingCount}</strong></div></article>
+                  <article className="ws2-stat"><span className="ws2-stat-icon ws2-stat-icon--teal"><Presentation size={19} /></span><div><small>Eligible this month</small><strong>{eligibleCount}</strong></div></article>
+                  <article className="ws2-stat"><span className="ws2-stat-icon ws2-stat-icon--violet"><Users size={19} /></span><div><small>{isTeacher ? "Mapped students" : "My educators"}</small><strong>{mappedCount}</strong></div></article>
+                </div>
+                <div className="ws2-grid-2">
+                  <section className="ws2-card ws2-card--wide">
+                    <div className="ws2-card-head">
+                      <div><p>Schedule</p><h3>Upcoming classes</h3></div>
+                      <button className="ws2-link" type="button" onClick={() => setPortalScreen("live")}>Open classroom <ArrowRight size={14} /></button>
+                    </div>
+                    {sessions.length ? <div className="ws2-session-list">{sessions.slice(0, 5).map(renderV2Session)}</div> : (
+                      <div className="ws2-empty">
+                        <span className="ws2-empty-icon"><Video size={25} /></span>
+                        <h4>Your classroom is ready</h4>
+                        <p>No classes are on the calendar yet. Start a live room instantly, or schedule a class for later.</p>
+                        <div className="ws2-empty-actions">
+                          <button className="ws2-btn ws2-btn--primary" type="button" onClick={() => setPortalScreen("live")}><PlayCircle size={17} /> Start a live class</button>
+                          {canScheduleClasses ? <button className="ws2-btn ws2-btn--ghost" type="button" onClick={() => setPortalScreen("schedule")}><CalendarPlus size={17} /> Schedule a class</button> : null}
+                        </div>
+                      </div>
+                    )}
+                  </section>
+                  <section className="ws2-card">
+                    <div className="ws2-card-head"><div><p>Shortcuts</p><h3>Quick actions</h3></div></div>
+                    <div className="ws2-action-list">
+                      <button type="button" onClick={() => setPortalScreen("live")}><span className="ws2-action-icon"><Video size={18} /></span><span><strong>Join or start a classroom</strong><small>Instant room and scheduled sessions</small></span><ArrowRight size={16} /></button>
+                      {canScheduleClasses ? <button type="button" onClick={() => setPortalScreen("schedule")}><span className="ws2-action-icon"><CalendarPlus size={18} /></span><span><strong>Schedule a class</strong><small>Pick a learner, time, and duration</small></span><ArrowRight size={16} /></button> : null}
+                      <button type="button" onClick={() => setPortalScreen("history")}><span className="ws2-action-icon"><History size={18} /></span><span><strong>Class history</strong><small>Review your past sessions</small></span><ArrowRight size={16} /></button>
+                      <button type="button" onClick={() => setPortalScreen("security")}><span className="ws2-action-icon"><ShieldCheck size={18} /></span><span><strong>Account security</strong><small>Email OTP, Google, authenticator</small></span><ArrowRight size={16} /></button>
+                    </div>
+                  </section>
+                </div>
+                {classroomFeatureStrip}
+              </>
+            ) : null}
+            {portalScreen === "live" ? (
+              <>
+                <div className="ws2-page-head">
+                  <div><p>Classroom</p><h2>{isTeacher ? "Teach live. Keep it simple." : "Join live. Stay focused."}</h2><span>{isTeacher ? "Start an instant room or join a scheduled session." : "Your scheduled and instant classrooms live here."}</span></div>
+                  <button className="ws2-btn ws2-btn--ghost" type="button" onClick={() => setPortalScreen("dashboard")}>Back to classes</button>
+                </div>
+                <div className="ws2-grid-2">
+                  <section className="ws2-card">
+                    <div className="ws2-card-head"><div><p>Live sessions</p><h3>Upcoming classes</h3></div><span className="ws2-count-pill">{sessions.length}</span></div>
+                    {sessions.length ? <div className="ws2-session-list">{sessions.map(renderV2Session)}</div> : (
+                      <div className="ws2-empty ws2-empty--compact"><span className="ws2-empty-icon"><Presentation size={23} /></span><h4>No classes to join yet</h4><p>{pendingCount} pending of {eligibleCount} eligible this month. Start an instant class to begin right away.</p></div>
+                    )}
+                  </section>
+                  <section className="ws2-card">
+                    <div className="ws2-card-head"><div><p>Instant room</p><h3>Start a live class now</h3></div><span className="ws2-live-pill"><span className="ws2-live-dot" /> Instant</span></div>
+                    <p className="ws2-muted">Open a classroom immediately and wait for your {instantCounterpartLabel}. You can share the room link on WhatsApp or email while you wait.</p>
+                    {instantClassOptions.length ? (
+                      <>
+                        {instantClassOptions.length > 1 ? (
+                          <>
+                            <label className="ws2-field-label" htmlFor="ws2InstantPartner">{`Choose ${instantCounterpartLabel}`}</label>
+                            <select id="ws2InstantPartner" className="ws2-select" value={instantAssignmentId} onChange={(event) => setInstantAssignmentId(event.target.value)}>
+                              {instantClassOptions.map(({ assignment, counterpart }) => (
+                                <option key={assignment.id} value={assignment.id}>{`${counterpart.full_name}${counterpart.phone ? ` · ${counterpart.phone}` : ""}`}</option>
+                              ))}
+                            </select>
+                          </>
+                        ) : (
+                          <div className="ws2-partner"><span className="ws2-avatar ws2-avatar--sm">{String(instantClassOptions[0].counterpart.full_name || "?").trim().slice(0, 1).toUpperCase()}</span><div><strong>{instantClassOptions[0].counterpart.full_name}</strong><small>{instantClassOptions[0].counterpart.phone || "Ready for class"}</small></div></div>
+                        )}
+                        {instantClassMessage ? <p className="ws2-inline-message" role="status">{instantClassMessage}</p> : null}
+                        <button className="ws2-btn ws2-btn--primary ws2-btn--wide" type="button" onClick={handleStartInstantClass}><PlayCircle size={18} /> Start instant live class</button>
+                      </>
+                    ) : (
+                      <div className="ws2-empty ws2-empty--compact"><span className="ws2-empty-icon"><Users size={23} /></span><h4>No {instantCounterpartLabel} mapped yet</h4><p>Ask the admin to map your account, then come back to start an instant class.</p></div>
+                    )}
+                  </section>
+                </div>
+                {classroomFeatureStrip}
+              </>
+            ) : null}
+            {portalScreen === "schedule" ? (
+              <>
+                <div className="ws2-page-head">
+                  <div><p>Schedule</p><h2>Plan your next class</h2><span>Choose who you are teaching or learning with, then pick a time that works.</span></div>
+                  <button className="ws2-btn ws2-btn--ghost" type="button" onClick={() => setPortalScreen("live")}><Video size={17} /> Go to classroom</button>
+                </div>
+                <div className="ws2-grid-2 ws2-schedule-grid">
+                  <section className="ws2-card ws2-schedule-card">
+                    <div className="ws2-card-head"><div><p>New class</p><h3>Set class details</h3></div><span className="ws2-card-icon ws2-card-icon--inline"><CalendarPlus size={18} /></span></div>
+                    {meetingMessage ? <p className="ws2-inline-message" role="status">{meetingMessage}</p> : null}
+                    {renderScheduleForm()}
+                  </section>
+                  <section className="ws2-card">
+                    <div className="ws2-card-head"><div><p>Saved calls</p><h3>Scheduled sessions</h3></div><span className="ws2-count-pill">{savedCalls.length}</span></div>
+                    {savedCalls.length ? (
+                      <ul className="ws2-saved-list">
+                        {savedCalls.map((session) => (
+                          <li key={session.id}>
+                            <div className="ws2-saved-icon"><Video size={17} /></div>
+                            <div className="ws2-saved-copy"><strong>{session.mode_label || "Class"}: {session.subject}</strong><span>{formatClassWhen(session.starts_at)}</span><small>{sessionPeopleLabel(session)}</small></div>
+                            <SessionJoinControls session={session} onJoin={joinScheduledClass} joinLabel="Join" role={currentUserRole} now={nowTick} />
+                          </li>
+                        ))}
+                      </ul>
+                    ) : <div className="ws2-empty ws2-empty--compact"><span className="ws2-empty-icon"><CalendarDays size={23} /></span><h4>No saved calls yet</h4><p>Your scheduled classes will appear here with join controls.</p></div>}
+                  </section>
+                </div>
+              </>
+            ) : null}
+            {portalScreen === "history" ? (
+              <>
+                <div className="ws2-page-head">
+                  <div><p>History</p><h2>Past classes</h2><span>Look back at your previous sessions, month by month.</span></div>
+                </div>
+                <section className="ws2-card">
+                  <div className="ws2-card-head">
+                    <div><p>Session archive</p><h3>{historyMonth ? new Date(`${historyMonth}-01T00:00:00`).toLocaleString("en-IN", { month: "long", year: "numeric" }) : "Choose a month"}</h3></div>
+                    {historyMonths.length ? (
+                      <label className="ws2-inline-select" htmlFor="historyMonth">
+                        <span>Month</span>
+                        <select id="historyMonth" value={historyMonth} onChange={(event) => setHistoryMonth(event.target.value)}>
+                          {historyMonths.map((month) => (
+                            <option key={month} value={month}>{new Date(`${month}-01T00:00:00`).toLocaleString("en-IN", { month: "long", year: "numeric" })}</option>
+                          ))}
+                        </select>
+                      </label>
+                    ) : null}
+                  </div>
+                  {historyMonths.length && historyMonth ? (
+                    <div className="ws2-history-list">
+                      {classHistory.filter((session) => session.month_key === historyMonth).map((session) => (
+                        <article className="ws2-history-row" key={session.id}>
+                          <span className="ws2-history-icon"><History size={18} /></span>
+                          <div><strong>{session.subject || session.mode_label || "Junnu class"}</strong><span>{session.mode_label || "1 to 1"} · {formatClassWhen(session.starts_at)} · {session.platform}</span><small>{sessionPeopleLabel(session)}</small></div>
+                        </article>
+                      ))}
+                    </div>
+                  ) : <div className="ws2-empty ws2-empty--compact"><span className="ws2-empty-icon"><History size={23} /></span><h4>No class history yet</h4><p>Completed and past scheduled classes will be listed here.</p></div>}
+                </section>
+              </>
+            ) : null}
+            {portalScreen === "security" ? (
+              <>
+                <div className="ws2-page-head">
+                  <div><p>Account</p><h2>Security & sign-in</h2><span>Choose how you verify your identity. All options are free.</span></div>
+                </div>
+                <div className="ws2-security-grid">{renderV2SecurityCards()}</div>
+              </>
+            ) : null}
+          </div>
+        </div>
+      </section>
+    );
+  }
+
   return (
     <div className={`site-shell page-fit${showPublicPage ? " page-fit--home" : " page-fit--app"}`}>
-      {showGlobalHomeButton && !isEducatorWorkspace && portalScreen !== "admin-dashboard" ? (
+      {showGlobalHomeButton && !isEducatorWorkspace && portalScreen !== "admin-dashboard" && !showWorkspaceV2 ? (
         <button className="floating-home-button" type="button" onClick={goToHomePage}>
           Back to Home
         </button>
@@ -4411,7 +4755,7 @@ function App() {
             <button className={`portal-tab${portalScreen === "admin-dashboard" ? " active" : ""}`} type="button" onClick={() => openWorkspace("admin")}>Admin</button>
           </div>
         ) : null}
-        {portalScreen === "schedule" && currentUser && canScheduleClasses ? (
+        {!showWorkspaceV2 && portalScreen === "schedule" && currentUser && canScheduleClasses ? (
           <section className="schedule-desk">
             <div className="meet-room-bar">
               <div>
@@ -4441,6 +4785,8 @@ function App() {
               </article>
             ) : null}
           </section>
+        ) : showWorkspaceV2 ? (
+          renderWorkspaceV2()
         ) : showPortalPreviewSection ? (
         <section className={`section portal-section${isStudentLoginView ? " student-portal-section" : ""}${isAccountsPortal && portalScreen === "login" ? " accounts-login-section" : ""}${activePortalRole === "teacher" && portalScreen === "login" ? " educator-portal-section" : ""}${activePortalRole === "teacher" && isStudentWorkspaceView ? " educator-workspace-section" : ""}${isStudentWorkspaceView ? " student-workspace-section" : ""}${portalScreen === "admin-dashboard" ? " admin-portal-section" : ""}${isPortalLoginView ? " portal-login-section" : ""}`} id="portal">
           {isEducatorWorkspace || (isStudentWorkspaceView && activePortalRole === "student") ? (

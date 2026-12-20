@@ -288,6 +288,11 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
   const [chatText, setChatText] = useState("");
   const [replyTo, setReplyTo] = useState(null);
   const [chatOpen, setChatOpen] = useState(false);
+  const [peopleOpen, setPeopleOpen] = useState(false);
+  const [handRaised, setHandRaised] = useState(false);
+  const [raisedHands, setRaisedHands] = useState({});
+  const [reactionPickerOpen, setReactionPickerOpen] = useState(false);
+  const [reactionBurst, setReactionBurst] = useState([]);
   const [sharedFiles, setSharedFiles] = useState([]);
   const [inviteCopied, setInviteCopied] = useState(false);
   const [presenter, setPresenter] = useState(null);
@@ -330,6 +335,27 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
       setInviteCopied(false);
     }
   }
+
+  function toggleHand() {
+    const next = !handRaised;
+    setHandRaised(next);
+    sendChatRef.current("hand", { raised: next, name: displayName });
+    setNotice(next ? "Your hand is raised. Everyone in the room can see it." : "Hand lowered.", 3000);
+  }
+
+  function sendReaction(emoji) {
+    sendChatRef.current("reaction", { emoji, name: displayName });
+    setReactionBurst((current) => [...current.slice(-5), { id: `${peerIdRef.current || "me"}-${Date.now()}`, emoji, name: displayName }]);
+    setReactionPickerOpen(false);
+  }
+
+  useEffect(() => {
+    if (!reactionBurst.length) {
+      return undefined;
+    }
+    const timer = window.setTimeout(() => setReactionBurst((current) => current.slice(1)), 3200);
+    return () => window.clearTimeout(timer);
+  }, [reactionBurst]);
 
   function syncLocalSenders(pc) {
     const cameraStream = streamRef.current;
@@ -904,11 +930,41 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
         applyChatMessage(message);
         return;
       }
+      if (message.type === "hand") {
+        const name = message.data?.name || peersRef.current.get(message.from) || "Participant";
+        setRaisedHands((current) => {
+          const next = { ...current };
+          if (message.data?.raised) {
+            next[message.from] = name;
+          } else {
+            delete next[message.from];
+          }
+          return next;
+        });
+        if (message.data?.raised) {
+          setNotice(`${name} raised a hand.`, 4000);
+        }
+        return;
+      }
+      if (message.type === "reaction") {
+        const emoji = String(message.data?.emoji || "👍").slice(0, 8);
+        const name = message.data?.name || peersRef.current.get(message.from) || "Participant";
+        setReactionBurst((current) => [...current.slice(-5), { id: `${message.from}-${Date.now()}`, emoji, name }]);
+        return;
+      }
       if (message.type === "leave") {
         const item = connections.get(message.from);
         item?.pc.close();
         connections.delete(message.from);
         iceQueues.delete(message.from);
+        setRaisedHands((current) => {
+          if (!(message.from in current)) {
+            return current;
+          }
+          const next = { ...current };
+          delete next[message.from];
+          return next;
+        });
         updateTiles();
         if (!connections.size) {
           setConnectionStatus("Waiting for the other person to join Junnu…");
@@ -1456,22 +1512,67 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
   return (
     <div className={`junnu-stage junnu-stage--teams junnu-stage--${theme}`}>
       <header className="junnu-call-header">
-        <div><strong>{`Class: ${title || "Junnu class"}`}</strong><span>{status}</span></div>
+        <div className="junnu-call-title">
+          <span className="junnu-live-chip"><span className="junnu-live-dot" />Live classroom</span>
+          <strong>{title || "Junnu class"}</strong>
+          <span>{status}</span>
+        </div>
         <div className="junnu-header-tools">
-          <button type="button" title="People"><UsersRound size={19} /><span>People</span></button>
-          <button className={chatOpen ? "active" : ""} type="button" title="Chat" onClick={() => setChatOpen((open) => !open)}><MessageCircle size={19} /><span>Chat</span></button>
-          <button type="button" title="Raise hand"><Hand size={19} /><span>Raise</span></button>
-          <button type="button" title="React"><SmilePlus size={19} /><span>React</span></button>
-          <button type="button" title="View"><LayoutPanelTop size={19} /><span>View</span></button>
-          <button type="button" title="More options"><CircleEllipsis size={19} /><span>More</span></button>
+          <button
+            className={peopleOpen ? "active" : ""}
+            type="button"
+            title="Participants"
+            aria-pressed={peopleOpen}
+            onClick={() => { setPeopleOpen((open) => !open); setChatOpen(false); setReactionPickerOpen(false); }}
+          >
+            <UsersRound size={19} /><span>People{remoteTiles.length ? ` (${remoteTiles.length + 1})` : ""}</span>
+          </button>
+          <button
+            className={chatOpen ? "active" : ""}
+            type="button"
+            title="Chat"
+            aria-pressed={chatOpen}
+            onClick={() => { setChatOpen((open) => !open); setPeopleOpen(false); setReactionPickerOpen(false); }}
+          >
+            <MessageCircle size={19} /><span>Chat</span>
+          </button>
+          <button
+            className={handRaised ? "active junnu-hand-active" : ""}
+            type="button"
+            title={handRaised ? "Lower hand" : "Raise hand"}
+            aria-pressed={handRaised}
+            onClick={toggleHand}
+          >
+            <Hand size={19} /><span>{handRaised ? "Hand up" : "Raise hand"}</span>
+          </button>
+          <button
+            className={reactionPickerOpen ? "active" : ""}
+            type="button"
+            title="React"
+            aria-expanded={reactionPickerOpen}
+            onClick={() => setReactionPickerOpen((open) => !open)}
+          >
+            <SmilePlus size={19} /><span>React</span>
+          </button>
+          {reactionPickerOpen ? (
+            <div className="junnu-reaction-picker" role="menu" aria-label="Send a reaction">
+              {["👍", "👏", "❤️", "😂", "🎉", "🙋"].map((emoji) => (
+                <button key={emoji} type="button" onClick={() => sendReaction(emoji)} aria-label={`React ${emoji}`}>{emoji}</button>
+              ))}
+            </div>
+          ) : null}
         </div>
       </header>
-      {workspace === "video" ? <div className={`junnu-call-body${chatOpen ? " has-chat" : ""}`}>
+      {workspace === "video" ? <div className={`junnu-call-body${chatOpen || peopleOpen ? " has-chat" : ""}`}>
         <section className="junnu-video-canvas" aria-label="Live cameras">
           {remoteTiles.length ? remoteTiles.map((tile) => (
-            <figure key={tile.peerId} className="junnu-main-video">
+            <figure key={tile.peerId} className={`junnu-main-video${raisedHands[tile.peerId] ? " has-raised-hand" : ""}`}>
               <video id={`junnu-remote-${tile.peerId}`} autoPlay playsInline disablePictureInPicture />
-              <figcaption>{tile.name}{presenter?.peerId === tile.peerId ? <span className="junnu-presenter-badge">Presenter</span> : null}</figcaption>
+              <figcaption>
+                {tile.name}
+                {presenter?.peerId === tile.peerId ? <span className="junnu-presenter-badge">Presenter</span> : null}
+                {raisedHands[tile.peerId] ? <span className="junnu-hand-badge"><Hand size={12} /> Hand raised</span> : null}
+              </figcaption>
             </figure>
           )) : (
             <div className="junnu-waiting-state">
@@ -1500,7 +1601,7 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
           )}
           <figure className={`junnu-self-preview${presenter || shareMode === "screen" ? " is-hidden" : ""}`}>
             <video ref={localVideoRef} autoPlay muted playsInline disablePictureInPicture />
-            <figcaption>You · {displayName}</figcaption>
+            <figcaption>You · {displayName}{handRaised ? <span className="junnu-hand-badge"><Hand size={12} /> Hand raised</span> : null}</figcaption>
           </figure>
           <div className="junnu-media-dock">
             <button className={!videoEnabled ? "is-off" : ""} type="button" title={videoEnabled ? "Stop camera" : "Start camera"} onClick={toggleVideo}><Camera size={20} /><span>Camera</span><ChevronDown size={13} /></button>
@@ -1511,6 +1612,35 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
             <button className="junnu-leave-control" type="button" title="Leave meeting" onClick={onLeave}><PhoneOff size={21} /><span>Leave</span></button>
           </div>
         </section>
+      {peopleOpen ? (
+        <section className="junnu-chat junnu-people" aria-label="Participants">
+          <div className="junnu-chat-header">
+            <strong>Participants</strong>
+            <span className="junnu-people-count">{remoteTiles.length + 1}</span>
+          </div>
+          <div className="junnu-people-list">
+            <div className="junnu-person">
+              <span className="junnu-person-avatar">{initials || "Y"}</span>
+              <div className="junnu-person-copy">
+                <strong>{displayName} <em>You</em></strong>
+                <small>{String(userRole || "").toLowerCase() === "teacher" ? "Educator" : "Student"}{presenter?.peerId === peerIdRef.current ? " · Presenter" : ""}</small>
+              </div>
+              {handRaised ? <div className="junnu-person-badges"><span title="Hand raised"><Hand size={14} /> Hand raised</span></div> : null}
+            </div>
+            {remoteTiles.map((tile) => (
+              <div className="junnu-person" key={tile.peerId}>
+                <span className="junnu-person-avatar">{String(tile.name || "?").trim().split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase() || "?"}</span>
+                <div className="junnu-person-copy">
+                  <strong>{tile.name}{presenter?.peerId === tile.peerId ? <em>Presenter</em> : null}</strong>
+                  <small>{raisedHands[tile.peerId] ? "Hand raised" : "In the room"}</small>
+                </div>
+                {raisedHands[tile.peerId] ? <div className="junnu-person-badges"><span title="Hand raised"><Hand size={14} /> Hand raised</span></div> : null}
+              </div>
+            ))}
+          </div>
+          <p className="junnu-people-note">People appear here as they join the classroom. Raised hands are shown to everyone in the room.</p>
+        </section>
+      ) : null}
       {chatOpen ? <section className="junnu-chat" aria-label="Meeting chat">
         <div className="junnu-chat-header"><strong>Chat</strong>{replyTo ? <button type="button" onClick={() => setReplyTo(null)}>Cancel reply</button> : null}</div>
         <div className="junnu-chat-list">
@@ -1611,6 +1741,13 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
           </div>
         ) : null}
       </div> : null}
+      {reactionBurst.length ? (
+        <div className="junnu-reaction-burst" aria-live="polite">
+          {reactionBurst.map((item) => (
+            <span key={item.id} title={`${item.name} reacted`}>{item.emoji}</span>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }
