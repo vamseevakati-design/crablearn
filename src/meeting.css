@@ -1545,3 +1545,145 @@
   flex: 1 1 0% !important;
   min-height: 0;
 }
+
+/* ---------- shared notes ---------- */
+.bbb-left-panel.bbb-left-panel--notes {
+  flex-basis: 22rem;
+  width: 22rem;
+}
+
+.bbb-notes-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: #1b1e24;
+  color: #e7eef6;
+}
+
+.bbb-notes-panel .bbb-panel-head {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0.7rem 0.8rem 0.55rem;
+}
+
+.bbb-notes-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem;
+  flex: 0 0 auto;
+  padding: 0.42rem 0.55rem;
+  border-bottom: 1px solid #2a313b;
+  background: #161a20;
+}
+
+.bbb-notes-toolbar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.72rem;
+  min-height: 1.75rem;
+  padding: 0.18rem 0.35rem;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: #c3d0df;
+  font: inherit;
+  font-size: 0.64rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.bbb-notes-toolbar button:hover {
+  background: #2a323d;
+  color: #ffffff;
+}
+
+.bbb-notes-toolbar button strong,
+.bbb-notes-toolbar button em,
+.bbb-notes-toolbar button u,
+.bbb-notes-toolbar button s {
+  font-size: 0.76rem;
+}
+
+.bbb-notes-editor {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.8rem 0.85rem;
+  background: #161a20;
+  color: #edf4fb;
+  font-size: 0.8rem;
+  line-height: 1.65;
+  outline: none;
+  caret-color: #7db7ff;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+  scrollbar-color: #3a4350 transparent;
+}
+
+.bbb-notes-editor:empty::before {
+  content: attr(data-placeholder);
+  color: #78899d;
+  font-style: italic;
+  pointer-events: none;
+}
+
+.bbb-notes-editor h2 {
+  margin: 0.1rem 0 0.45rem;
+  color: #ffffff;
+  font-size: 1.18rem;
+  line-height: 1.3;
+}
+
+.bbb-notes-editor h3 {
+  margin: 0.1rem 0 0.4rem;
+  color: #ffffff;
+  font-size: 1rem;
+  line-height: 1.35;
+}
+
+.bbb-notes-editor ul,
+.bbb-notes-editor ol {
+  margin: 0.35rem 0;
+  padding-left: 1.25rem;
+}
+
+.bbb-notes-editor li {
+  margin: 0.16rem 0;
+}
+
+.bbb-notes-editor a {
+  color: #7db7ff;
+}
+
+.bbb-notes-footer {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex: 0 0 auto;
+  padding: 0.5rem 0.8rem;
+  border-top: 1px solid #2a313b;
+  background: #171b21;
+  color: #8194a8;
+  font-size: 0.58rem;
+  line-height: 1.35;
+}
+
+.bbb-notes-dot {
+  width: 0.4rem;
+  height: 0.4rem;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: #4ade80;
+  box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.12);
+}
+
+@media (max-width: 900px) {
+  .bbb-left-panel.bbb-left-panel--notes {
+    flex-basis: auto;
+    width: min(20.5rem, calc(100% - 2.85rem));
+  }
+}

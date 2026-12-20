@@ -80,6 +80,7 @@ function getRoom(roomId) {
       signals: [],
       chat: [],
       files: [],
+      notes: "",
       nextSignal: 1,
       presenter: null,
       board: normalizeBoard(loadJunnuBoard(id) || emptyBoard())
@@ -186,6 +187,7 @@ export function junnuJoin({ roomId, peerId, name }) {
     board: live.board,
     chat: live.chat,
     files: live.files,
+    notes: live.notes || "",
     snapshots: listJunnuSnapshots(roomId)
   };
 }
@@ -212,6 +214,9 @@ export function junnuSignal({ roomId, from, to, type, data }) {
   if (type === "board" && data?.action !== "laser") {
     room.board = applyBoardOp(room.board, data);
     persistBoard(roomId, room.board);
+  }
+  if (type === "shared-notes") {
+    room.notes = String(data?.content || "").slice(0, 20000);
   }
   if (type === "chat" && String(data?.text || "").trim()) {
     room.chat.push({
@@ -287,7 +292,8 @@ export function junnuPoll({ roomId, peerId, after }) {
     board: live.board,
     presenter: live.presenter,
     snapshots: listJunnuSnapshots(roomId),
-    files: live.files
+    files: live.files,
+    notes: live.notes || ""
   };
 }
 

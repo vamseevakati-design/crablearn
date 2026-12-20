@@ -47,8 +47,13 @@ function replayRoomHistory(messages) {
   const chat = [];
   const files = [];
   let presenter = null;
+  let notes = "";
   for (const message of mapMessages(messages)) {
     const data = message?.data;
+    if (message?.type === "shared-notes") {
+      notes = String(data?.content || "").slice(0, 20000);
+      continue;
+    }
     if (message?.type === "presenter") {
       if (data?.active) {
         presenter = {
@@ -113,7 +118,8 @@ function replayRoomHistory(messages) {
     board: normalizeBoard(board),
     chat,
     files,
-    presenter
+    presenter,
+    notes
   };
 }
 
@@ -162,7 +168,7 @@ export async function directJunnuJoin({ roomId, peerId, name }) {
       FROM junnu_direct_signals s
       WHERE s.room_id = $1
         AND s.created_at > NOW() - INTERVAL '2 hours'
-        AND s.type IN ('board', 'chat', 'chat-reaction', 'file', 'presenter')
+        AND s.type IN ('board', 'chat', 'chat-reaction', 'file', 'presenter', 'shared-notes')
     )
     SELECT
       COALESCE((
@@ -182,6 +188,7 @@ export async function directJunnuJoin({ roomId, peerId, name }) {
     board: history.board,
     chat: history.chat,
     files: history.files,
+    notes: history.notes || "",
     presenter: history.presenter,
     snapshots: listJunnuSnapshots(roomId)
   };

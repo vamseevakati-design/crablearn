@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { SelfieSegmentation } from "@mediapipe/selfie_segmentation";
-import { Camera, Hand, LayoutPanelTop, Mic, MicOff, MonitorUp, PhoneOff, SmilePlus, UsersRound, MessageCircle, Settings, VideoOff, Paperclip, Pencil, Highlighter, Eraser, Type, StickyNote, Minus, Square, Circle, MousePointer2, Undo2, Redo2, ChevronLeft, ChevronRight, X, Grid2x2, MoreVertical, Save } from "lucide-react";
+import { Camera, Hand, LayoutPanelTop, Mic, MicOff, MonitorUp, PhoneOff, SmilePlus, UsersRound, MessageCircle, Settings, VideoOff, Paperclip, Pencil, Highlighter, Eraser, Type, StickyNote, Minus, Square, Circle, MousePointer2, Undo2, Redo2, ChevronLeft, ChevronRight, X, Grid2x2, MoreVertical, Save, FileText } from "lucide-react";
 import { applyBoardOp, currentPage, normalizeBoard } from "../shared/junnuBoard.js";
 
 const AUDIO_CONSTRAINTS = {
@@ -267,6 +267,8 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
   const iceServersRef = useRef([{ urls: ["stun:stun.l.google.com:19302"] }]);
   const wsReadyRef = useRef(false);
   const connectionsRef = useRef(new Map());
+  const notesEditorRef = useRef(null);
+  const notesSendTimerRef = useRef(null);
   const [status, setStatus] = useState("Starting Junnu…");
   const [remoteTiles, setRemoteTiles] = useState([]);
   const [tool, setTool] = useState("pen");
@@ -292,6 +294,8 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
   const [replyTo, setReplyTo] = useState(null);
   const [chatOpen, setChatOpen] = useState(false);
   const [peopleOpen, setPeopleOpen] = useState(false);
+  const [notesOpen, setNotesOpen] = useState(false);
+  const [sharedNotes, setSharedNotes] = useState("");
   const [handRaised, setHandRaised] = useState(false);
   const [raisedHands, setRaisedHands] = useState({});
   const [reactionPickerOpen, setReactionPickerOpen] = useState(false);
@@ -929,6 +933,10 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
         applyLocalOp(message.data);
         return;
       }
+      if (message.type === "shared-notes") {
+        setSharedNotes(String(message.data?.content || "").slice(0, 20000));
+        return;
+      }
       if (["chat", "chat-reaction", "file"].includes(message.type)) {
         applyChatMessage(message);
         return;
@@ -1146,6 +1154,7 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
       applyPresenter(joined.presenter || null);
       setChatMessages(joined.chat || []);
       setSharedFiles(joined.files || []);
+      setSharedNotes(String(joined.notes || ""));
       redraw();
       setStatus(joined.peers?.length ? "Connecting Junnu HD…" : "Waiting for the other person to join Junnu…");
       openSocket();
@@ -1523,7 +1532,7 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
     }
   }
 
-  const activePanel = peopleOpen ? "people" : chatOpen ? "chat" : profileOpen ? "profile" : "";
+  const activePanel = peopleOpen ? "people" : chatOpen ? "chat" : notesOpen ? "notes" : profileOpen ? "profile" : "";
   const roleLabel = String(userRole || "").toLowerCase() === "teacher" ? "Educator" : "Student";
 
   function toggleProfilePanel() {
@@ -1532,6 +1541,7 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
     if (opening) {
       setChatOpen(false);
       setPeopleOpen(false);
+      setNotesOpen(false);
     }
   }
 
@@ -1541,6 +1551,7 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
     if (opening) {
       setChatOpen(false);
       setProfileOpen(false);
+      setNotesOpen(false);
     }
   }
 
@@ -1550,7 +1561,105 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
     if (opening) {
       setPeopleOpen(false);
       setProfileOpen(false);
+      setNotesOpen(false);
     }
+  }
+
+  function toggleNotesPanel() {
+    const opening = activePanel !== "notes";
+    setNotesOpen(opening);
+    if (opening) {
+      setPeopleOpen(false);
+      setChatOpen(false);
+      setProfileOpen(false);
+    }
+  }
+
+  useEffect(() => {
+    const editor = notesEditorRef.current;
+    if (!editor || !notesOpen) {
+      return;
+    }
+    const nextHtml = sharedNotes || "";
+    if (editor.innerHTML === nextHtml) {
+      return;
+    }
+    const wasFocused = document.activeElement === editor;
+    let caretOffset = null;
+    if (wasFocused) {
+      const selection = window.getSelection();
+      if (selection?.rangeCount) {
+        const range = selection.getRangeAt(0);
+        if (editor.contains(range.endContainer)) {
+          const beforeCaret = range.cloneRange();
+          beforeCaret.selectNodeContents(editor);
+          beforeCaret.setEnd(range.endContainer, range.endOffset);
+          caretOffset = beforeCaret.toString().length;
+        }
+      }
+    }
+    editor.innerHTML = nextHtml;
+    if (wasFocused && caretOffset != null) {
+      try {
+        const range = document.createRange();
+        let remaining = Math.max(0, caretOffset);
+        let placed = false;
+        const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
+        let node = walker.nextNode();
+        while (node) {
+          const length = (node.nodeValue || "").length;
+          if (remaining <= length) {
+            range.setStart(node, remaining);
+            range.collapse(true);
+            placed = true;
+            break;
+          }
+          remaining -= length;
+          node = walker.nextNode();
+        }
+        if (!placed) {
+          range.selectNodeContents(editor);
+          range.collapse(false);
+        }
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+      } catch (_error) {
+        // Caret restoration is best-effort; the shared text is still updated.
+      }
+    }
+  }, [sharedNotes, notesOpen]);
+
+  useEffect(() => () => window.clearTimeout(notesSendTimerRef.current), []);
+
+  function pushNotesUpdate(nextHtml) {
+    const editor = notesEditorRef.current;
+    const html = String(nextHtml ?? editor?.innerHTML ?? "").slice(0, 20000);
+    setSharedNotes(html);
+    window.clearTimeout(notesSendTimerRef.current);
+    notesSendTimerRef.current = window.setTimeout(() => {
+      sendChatRef.current("shared-notes", { content: html, name: displayName });
+    }, 320);
+  }
+
+  function handleNotesInput(event) {
+    pushNotesUpdate(event.currentTarget.innerHTML);
+  }
+
+  function handleNotesBlur(event) {
+    const html = String(event.currentTarget.innerHTML || "").slice(0, 20000);
+    window.clearTimeout(notesSendTimerRef.current);
+    sendChatRef.current("shared-notes", { content: html, name: displayName });
+  }
+
+  function formatNotes(command, value = null) {
+    const editor = notesEditorRef.current;
+    if (!editor) {
+      return;
+    }
+    editor.focus();
+    document.execCommand(command, false, value);
+    pushNotesUpdate(editor.innerHTML);
   }
 
   return (
@@ -1598,13 +1707,14 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
             <LayoutPanelTop size={20} />
           </button>
           <button
-            className={`bbb-rail-btn${activePanel === "chat" ? " active" : ""}`}
+            className={`bbb-rail-btn${activePanel === "notes" ? " active" : ""}`}
             type="button"
-            title="Shared files"
-            aria-label="Shared files"
-            onClick={toggleChatPanel}
+            title="Shared notes"
+            aria-label="Shared notes"
+            aria-pressed={notesOpen}
+            onClick={toggleNotesPanel}
           >
-            <Paperclip size={19} />
+            <FileText size={19} />
           </button>
         </div>
         <div className="bbb-rail-spacer" />
@@ -1619,7 +1729,57 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
         </button>
       </aside>
 
-      <aside className={`bbb-left-panel${activePanel ? "" : " is-closed"}`} aria-label="Meeting panel">
+      <aside className={`bbb-left-panel${activePanel ? "" : " is-closed"}${activePanel === "notes" ? " bbb-left-panel--notes" : ""}`} aria-label="Meeting panel">
+        {activePanel === "notes" ? (
+          <section className="bbb-notes-panel" aria-label="Shared notes">
+            <div className="bbb-panel-head">
+              <span>Shared notes</span>
+              <button type="button" onClick={() => setNotesOpen(false)} aria-label="Close shared notes"><Minus size={17} /></button>
+            </div>
+            <div className="bbb-notes-toolbar" role="toolbar" aria-label="Notes formatting">
+              {[
+                { title: "Heading", label: "H", command: "formatBlock", value: "<h2>" },
+                { title: "Bold", label: <strong>B</strong>, command: "bold" },
+                { title: "Italic", label: <em>I</em>, command: "italic" },
+                { title: "Underline", label: <u>U</u>, command: "underline" },
+                { title: "Strikethrough", label: <s>S</s>, command: "strikeThrough" },
+                { title: "Bulleted list", label: "• List", command: "insertUnorderedList" },
+                { title: "Numbered list", label: "1. List", command: "insertOrderedList" },
+                { title: "Align left", label: "Left", command: "justifyLeft" },
+                { title: "Align center", label: "Center", command: "justifyCenter" },
+                { title: "Align right", label: "Right", command: "justifyRight" },
+                { title: "Clear formatting", label: "Clear", command: "removeFormat" }
+              ].map((item) => (
+                <button
+                  key={item.title}
+                  type="button"
+                  title={item.title}
+                  aria-label={item.title}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => formatNotes(item.command, item.value || null)}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+            <div
+              className="bbb-notes-editor"
+              ref={notesEditorRef}
+              contentEditable
+              suppressContentEditableWarning
+              data-placeholder="Enter text or type '/' for commands"
+              role="textbox"
+              aria-multiline="true"
+              aria-label="Shared notes"
+              onInput={handleNotesInput}
+              onBlur={handleNotesBlur}
+            />
+            <div className="bbb-notes-footer">
+              <span className="bbb-notes-dot" /> Shared live with everyone in this room
+            </div>
+          </section>
+        ) : null}
+
         {activePanel === "profile" ? (
           <section className="bbb-profile">
             <div className="bbb-panel-head">
