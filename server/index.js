@@ -244,6 +244,7 @@ function sanitizeStudent(student) {
     full_name: student.full_name,
     phone: student.phone,
     email: student.email,
+    loginId: String(student.login_id || ""),
     status: student.status,
     role: student.role,
     created_at: student.created_at

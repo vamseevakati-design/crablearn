@@ -1359,6 +1359,7 @@ function App() {
   const isAdmin = isPrivilegedAccount(currentUserRole);
   const canScheduleClasses = ["student", "teacher"].includes(currentUserRole) || isAdmin;
   const learnerName = currentUser?.full_name || currentUser?.name || "Learner";
+  const currentLoginIdentifier = currentUser?.phone || currentUser?.loginId || currentUser?.full_name || "";
   const roleLabel = formatPortalRoleLabel(currentUserRole || activePortalRole);
   const usesLargeJunnuRoom = activeMeeting
     ? activeMeeting.kind === "m2m" || (Array.isArray(activeMeeting.participant_ids) && activeMeeting.participant_ids.length > 2)
@@ -1367,7 +1368,7 @@ function App() {
     apiBaseUrl: junnuApiBaseUrl,
     roomId: junnuRoomId(activeMeeting),
     displayName: learnerName,
-    identifier: currentUser?.phone || currentUser?.full_name || "",
+    identifier: currentLoginIdentifier,
     password: sessionPasswordRef.current || "",
     title: meetingDisplayTitle(activeMeeting),
     waitingFor: activeMeeting.kind === "m2m" ? "other participants" : sessionPeopleLabel(activeMeeting),
@@ -1921,7 +1922,7 @@ function App() {
     if (!sessionPasswordRef.current && !pushSessionToken) {
       return;
     }
-    loadMyClasses(currentUser.phone || currentUser.full_name, sessionPasswordRef.current, pushSessionToken);
+    loadMyClasses(currentLoginIdentifier, sessionPasswordRef.current, pushSessionToken);
   }, [portalScreen, currentUser?.id]);
 
   function openDirectRoom(assignment) {
@@ -2000,7 +2001,7 @@ function App() {
     setActiveMeeting(startedSession);
     setPortalScreen("meet");
     window.scrollTo({ top: 0, left: 0, behavior: "auto" });
-    const identifier = currentUser?.phone || currentUser?.full_name || "";
+    const identifier = currentLoginIdentifier;
     const password = sessionPasswordRef.current;
     fetch(`${apiBaseUrl}/api/classes/start`, {
       method: "POST",
@@ -2017,7 +2018,7 @@ function App() {
     setActiveMeeting(null);
     setPortalScreen("dashboard");
     if (currentUser && sessionPasswordRef.current) {
-      loadMyClasses(currentUser.phone || currentUser.full_name, sessionPasswordRef.current, pushSessionToken);
+      loadMyClasses(currentLoginIdentifier, sessionPasswordRef.current, pushSessionToken);
     }
   }
 
@@ -2833,7 +2834,7 @@ function App() {
           ...(pushSessionToken ? { Authorization: `Bearer ${pushSessionToken}` } : {})
         },
         body: JSON.stringify({
-          identifier: currentUser.phone || currentUser.full_name,
+          identifier: currentLoginIdentifier,
           password: sessionPasswordRef.current || "",
           title: meetingTitle,
           kind: meetingKind,
