@@ -4047,10 +4047,19 @@ function App() {
             <div className="educator-workspace-toolbar">
               <button className="educator-workspace-brand" type="button" onClick={goToHomePage}>crablearn.in</button>
               <a href="#about" onClick={(event) => handleHomeHashNav(event, "about")}>About</a>
-              <div className="educator-workspace-account">
-                <span>{isEducatorWorkspace ? "Educator signed in" : "Student signed in"}</span>
-                <strong>{`Welcome back, ${learnerName}.`}</strong>
-                <button type="button" onClick={handleLogout}>Sign out</button>
+              <div className="educator-workspace-actions">
+                {currentUser ? (
+                  <PushNotificationControls
+                    apiBaseUrl={apiBaseUrl}
+                    sessionToken={pushSessionToken}
+                    currentUser={currentUser}
+                  />
+                ) : null}
+                <div className="educator-workspace-account">
+                  <span>{isEducatorWorkspace ? "Educator signed in" : "Student signed in"}</span>
+                  <strong>{`Welcome back, ${learnerName}.`}</strong>
+                  <button type="button" onClick={handleLogout}>Sign out</button>
+                </div>
               </div>
             </div>
           ) : null}

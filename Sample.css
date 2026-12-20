@@ -3780,6 +3780,14 @@ h1 {
   font-weight: 800;
 }
 
+.educator-workspace-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
 .educator-workspace-account {
   display: flex;
   align-items: center;
@@ -3974,8 +3982,15 @@ h1 {
     display: none;
   }
 
-  .educator-workspace-account {
+  .educator-workspace-actions {
     grid-column: 1 / -1;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    row-gap: 0.45rem;
+  }
+
+  .educator-workspace-account {
+    flex: 1 1 100%;
     justify-content: space-between;
     flex-wrap: wrap;
   }
