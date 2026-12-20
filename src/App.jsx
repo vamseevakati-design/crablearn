@@ -1237,6 +1237,7 @@ function App() {
   const [homeSlidePaused, setHomeSlidePaused] = useState(false);
   const [showAuthPassword, setShowAuthPassword] = useState(false);
   const [passwordRequestId, setPasswordRequestId] = useState("");
+  const [passwordOtpResending, setPasswordOtpResending] = useState(false);
   const whyViewportRef = useRef(null);
   const sessionPasswordRef = useRef(initialPortalSession?.password || "");
   const [pushSessionToken, setPushSessionToken] = useState(initialPortalSession?.sessionToken || "");
@@ -2027,13 +2028,13 @@ function App() {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
     const identifier = addCountryCode(String(formData.get("identifier") || "").trim(), String(formData.get("countryCode") || "+91"));
-    const currentPassword = String(formData.get("currentPassword") || "");
+    const otp = String(formData.get("otp") || "");
     const newPassword = String(formData.get("newPassword") || "");
     try {
       const endpoint = passwordRequestId ? "/api/auth/change-password/complete" : "/api/auth/change-password";
       const body = passwordRequestId
-        ? { requestId: passwordRequestId, otp: currentPassword, newPassword }
-        : { identifier, newPassword };
+        ? { requestId: passwordRequestId, otp, newPassword }
+        : { identifier, newPassword, role: activeAuthRole === "teacher" ? "teacher" : "student" };
       const response = await fetch(`${apiBaseUrl}${endpoint}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -2044,14 +2045,42 @@ function App() {
       if (response.ok && payload.ok) {
         if (payload.requestId) {
           setPasswordRequestId(String(payload.requestId));
+          setPasswordOtpResending(false);
           setAuthMode("change-password");
         } else {
           setPasswordRequestId("");
+          setPasswordOtpResending(false);
           setAuthMode("login");
         }
+      } else if (["REQUEST_DENIED", "REQUEST_ALREADY_COMPLETED", "REQUEST_NOT_FOUND"].includes(payload.code)) {
+        setPasswordRequestId("");
+        setPasswordOtpResending(false);
       }
     } catch (_error) {
       setLoginMessage("Password service is unavailable. Please try again.");
+    }
+  }
+
+  async function handleResendPasswordOtp() {
+    if (!passwordRequestId || passwordOtpResending) {
+      return;
+    }
+    setPasswordOtpResending(true);
+    try {
+      const response = await fetch(`${apiBaseUrl}/api/auth/change-password/resend`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ requestId: passwordRequestId })
+      });
+      const payload = await response.json();
+      setLoginMessage(payload.message || (response.ok ? "A new verification code was sent." : "Could not resend the code."));
+      if (!response.ok && ["REQUEST_DENIED", "REQUEST_ALREADY_COMPLETED", "REQUEST_NOT_FOUND"].includes(payload.code)) {
+        setPasswordRequestId("");
+      }
+    } catch (_error) {
+      setLoginMessage("Could not resend the code right now. Please try again.");
+    } finally {
+      setPasswordOtpResending(false);
     }
   }
 
@@ -2578,6 +2607,7 @@ function App() {
     const result = await runAdminAction(`/api/admin/password-change-requests/${encodeURIComponent(requestId)}/${decision}`, {});
     if (result?.ok) {
       await handleAdminListUsers();
+      setAdminActionMessage(result.message || `Password change request ${decision}.`);
     }
   }
 
@@ -2848,7 +2878,7 @@ function App() {
           {showPasswords ? pendingPasswordRequests.map((request) => (
             <div className="audit-request" key={`request-password-${request.id}`}>
               <div className="audit-request-icon">PW</div>
-              <div className="audit-request-body"><strong>{request.student_name}</strong><span>Password change · {request.student_phone}</span><small>Requested {new Date(request.created_at).toLocaleString()}</small></div>
+              <div className="audit-request-body"><strong>{request.student_name}</strong><span>Password change · {request.student_phone}{request.role ? ` · ${request.role === "teacher" ? "Educator" : "Student"}` : ""} · OTP {request.delivery_status === "sent" ? "sent via SMS" : (request.delivery_status || "pending")}</span><small>Requested {new Date(request.created_at).toLocaleString()}{request.otp_expires_at ? ` · code expires ${new Date(request.otp_expires_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : ""}</small></div>
               <div className="audit-request-actions"><button className="button portal-button green" type="button" onClick={() => handleReviewPasswordRequest(request.id, "approved")}>Approve</button><button className="button portal-button red" type="button" onClick={() => handleReviewPasswordRequest(request.id, "denied")}>Decline</button></div>
             </div>
           )) : null}
@@ -3625,15 +3655,20 @@ function App() {
               {authMode === "change-password" ? (
                 <>
                   <h2>Change educator password</h2>
-                  <p className="edu-legal">{passwordRequestId ? "Enter the one-time password sent to you to finish updating your password." : "Choose a new password, then submit your account identifier for OTP verification."}</p>
+                  <p className="edu-legal">{passwordRequestId ? "Enter the 6-digit code sent by SMS to your registered mobile. A supervisor must approve the request before the password is changed." : "Choose a new password, then verify your registered mobile. A supervisor must approve the request before it is applied."}</p>
                   <form className="edu-underline-form" onSubmit={handleChangePassword}>
                     <CountryPhoneField id="educatorChangeId" name="identifier" label="Username or phone" defaultValue={loginIdentifier} placeholder="Mobile number or username" />
-                    {passwordRequestId ? <><label htmlFor="educatorCurrentPassword">One-time password<span>*</span></label><input id="educatorCurrentPassword" name="currentPassword" type="text" inputMode="numeric" autoComplete="one-time-code" required /></> : null}
+                    {passwordRequestId ? <><label htmlFor="educatorCurrentPassword">One-time password<span>*</span></label><input id="educatorCurrentPassword" name="otp" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="6-digit SMS code" required /></> : null}
                     <label htmlFor="educatorNewPassword">New password<span>*</span></label>
                     <input id="educatorNewPassword" name="newPassword" type="password" minLength="6" required />
                     <button className="button coral student-login-btn" type="submit">{passwordRequestId ? "Update password" : "Send OTP"}</button>
                   </form>
-                  <p className="student-switch"><button type="button" onClick={() => setAuthMode("login")}>Back to log in</button></p>
+                  {passwordRequestId ? (
+                    <p className="student-switch">
+                      <button type="button" className="edu-link" onClick={handleResendPasswordOtp} disabled={passwordOtpResending}>{passwordOtpResending ? "Sending a new code..." : "Resend OTP"}</button>
+                    </p>
+                  ) : null}
+                  <p className="student-switch"><button type="button" onClick={() => { setPasswordOtpResending(false); setAuthMode("login"); }}>Back to log in</button></p>
                 </>
               ) : authMode === "login" ? (
                 <>
@@ -3852,15 +3887,20 @@ function App() {
               {authMode === "change-password" ? (
                 <>
                   <h2>Change student password</h2>
-                  <p className="edu-legal">{passwordRequestId ? "Enter the one-time password sent to you to finish updating your password." : "Choose a new password, then submit your account identifier for OTP verification."}</p>
+                  <p className="edu-legal">{passwordRequestId ? "Enter the 6-digit code sent by SMS to your registered mobile. A supervisor must approve the request before the password is changed." : "Choose a new password, then verify your registered mobile. A supervisor must approve the request before it is applied."}</p>
                   <form className="edu-underline-form" onSubmit={handleChangePassword}>
                     <CountryPhoneField id="studentChangeId" name="identifier" label="Username or phone" defaultValue={loginIdentifier} placeholder="Mobile number or username" />
-                    {passwordRequestId ? <><label htmlFor="studentCurrentPassword">One-time password<span>*</span></label><input id="studentCurrentPassword" name="currentPassword" type="text" inputMode="numeric" autoComplete="one-time-code" required /></> : null}
+                    {passwordRequestId ? <><label htmlFor="studentCurrentPassword">One-time password<span>*</span></label><input id="studentCurrentPassword" name="otp" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="6-digit SMS code" required /></> : null}
                     <label htmlFor="studentNewPassword">New password<span>*</span></label>
                     <input id="studentNewPassword" name="newPassword" type="password" minLength="6" required />
                     <button className="button coral student-login-btn" type="submit">{passwordRequestId ? "Update password" : "Send OTP"}</button>
                   </form>
-                  <p className="student-switch"><button type="button" onClick={() => setAuthMode("login")}>Back to log in</button></p>
+                  {passwordRequestId ? (
+                    <p className="student-switch">
+                      <button type="button" className="edu-link" onClick={handleResendPasswordOtp} disabled={passwordOtpResending}>{passwordOtpResending ? "Sending a new code..." : "Resend OTP"}</button>
+                    </p>
+                  ) : null}
+                  <p className="student-switch"><button type="button" onClick={() => { setPasswordOtpResending(false); setAuthMode("login"); }}>Back to log in</button></p>
                 </>
               ) : authMode === "login" ? (
                 <>
@@ -4155,7 +4195,7 @@ function App() {
                   {!isAccountsPortal ? (
                   <div className="login-card login-summary-card" data-testid="auth-login-card">
                       <div className="badge success">{`Secure ${activeSignInProfile.badgeText} access`}</div>
-                    <h3 data-testid="auth-login-title">{activeSignInProfile.welcomeTitle}</h3>
+                    <h3 data-testid="auth-login-title">{authMode === "change-password" ? "Reset your password" : activeSignInProfile.welcomeTitle}</h3>
                     <p>{loginMessage}</p>
                   </div>
                   ) : (
@@ -4172,8 +4212,33 @@ function App() {
                     </div>
                   ) : null}
                   <div className="login-form-panel" data-testid="auth-login-form-panel">
-                    {authMode === "login" ? (
-                      <form className="mobile-form" onSubmit={handleLoginSubmit}>
+                    {authMode === "change-password" ? (
+                      <form key="portal-change-password-form" className="mobile-form" onSubmit={handleChangePassword}>
+                        <label htmlFor="portalChangeIdentifier">{activeSignInProfile.identifierLabel}</label>
+                        <input
+                          id="portalChangeIdentifier"
+                          name="identifier"
+                          type="text"
+                          defaultValue={loginIdentifier}
+                          placeholder={activeSignInProfile.identifierPlaceholder}
+                          required
+                        />
+                        {passwordRequestId ? (
+                          <>
+                            <label htmlFor="portalChangeOtp">One-time password</label>
+                            <input id="portalChangeOtp" name="otp" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="6-digit SMS code" required />
+                          </>
+                        ) : null}
+                        <label htmlFor="portalChangeNewPassword">New password</label>
+                        <input id="portalChangeNewPassword" name="newPassword" type="password" minLength="6" placeholder="At least 6 characters" required />
+                        <button className="button portal-button blue" type="submit">{passwordRequestId ? "Update password" : "Send OTP"}</button>
+                        {passwordRequestId ? (
+                          <button className="button ghost" type="button" onClick={handleResendPasswordOtp} disabled={passwordOtpResending}>{passwordOtpResending ? "Sending new code..." : "Resend OTP"}</button>
+                        ) : null}
+                        <button className="button ghost" type="button" onClick={() => { setPasswordOtpResending(false); setAuthMode("login"); }}>Back to login</button>
+                      </form>
+                    ) : authMode === "login" ? (
+                      <form key="portal-login-form" className="mobile-form" onSubmit={handleLoginSubmit}>
                         <label htmlFor="phone">{activeSignInProfile.identifierLabel}</label>
                         <input
                           id="phone"
@@ -4188,9 +4253,23 @@ function App() {
                         <input id="password" name="password" type="password" placeholder={activeSignInProfile.passwordPlaceholder} required />
                         <button className="button portal-button blue" type="submit">Continue</button>
                         {!isAccountsPortal ? <button className="button ghost" type="button" onClick={() => setAuthMode("register")}>Create new account</button> : null}
+                        {!isAccountsPortal ? (
+                          <button
+                            className="portal-forgot-link"
+                            type="button"
+                            onClick={() => {
+                              setPasswordRequestId("");
+                              setPasswordOtpResending(false);
+                              setLoginMessage("Enter your username or registered phone and choose a new password. A 6-digit OTP will be sent by SMS to your registered mobile.");
+                              setAuthMode("change-password");
+                            }}
+                          >
+                            Forgot password?
+                          </button>
+                        ) : null}
                       </form>
                     ) : (
-                      <form className="mobile-form" onSubmit={handleRegisterSubmit}>
+                      <form key="portal-register-form" className="mobile-form" onSubmit={handleRegisterSubmit}>
                         <label htmlFor="fullName">Full Name</label>
                         <input id="fullName" name="fullName" type="text" placeholder="Enter your full name" required />
                         <label htmlFor="registerPhone">Phone Number</label>
@@ -5362,6 +5441,9 @@ function App() {
                                   />
                                 </label>
                               </div>
+                              {adminActionMessage && adminActionMessage !== "Admin actions require password verification." && !adminActionMessage.startsWith("User list generated") ? (
+                                <p className="admin-request-feedback" role="status">{adminActionMessage}</p>
+                              ) : null}
                               {renderRequestsDesk()}
                             </section>
                           ) : null}

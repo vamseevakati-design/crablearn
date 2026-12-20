@@ -321,6 +321,28 @@ export async function findRegisteredAccountByContact({ role, phone = "", email =
   return result.rows[0] ? safeMappedAccount(result.rows[0], role) : null;
 }
 
+export async function findRegisteredAccountByIdentifier(identifier, role) {
+  if (!isAuthDbConfigured() || !["student", "teacher"].includes(role)) {
+    return null;
+  }
+  const value = String(identifier || "").trim().toLowerCase();
+  const digits = value.replace(/\D/g, "");
+  if (!value) {
+    return null;
+  }
+  const meta = await getAuthTableMeta(role);
+  const result = await getPool().query(
+    `SELECT * FROM ${meta.table}
+     WHERE LOWER(COALESCE(email, '')) = $1
+        OR LOWER(COALESCE(full_name, '')) = $1
+        OR LOWER(COALESCE(phone, '')) = $1
+        OR ($2 <> '' AND regexp_replace(COALESCE(phone, ''), '\\D', '', 'g') LIKE '%' || RIGHT($2, 10))
+     LIMIT 1`,
+    [value, digits]
+  );
+  return result.rows[0] ? safeMappedAccount(result.rows[0], role) : null;
+}
+
 export async function updateRegisteredAccountProfile({
   role,
   id,
@@ -375,6 +397,28 @@ export async function updateRegisteredAccountProfile({
      WHERE ${meta.idColumn} = $${values.length}
      RETURNING *`,
     values
+  );
+  return result.rows[0] ? safeMappedAccount(result.rows[0], role) : null;
+}
+
+export async function updateRegisteredAccountPassword(role, id, newPassword) {
+  if (!isAuthDbConfigured() || !["student", "teacher"].includes(role)) {
+    return null;
+  }
+  const numericId = Number(id);
+  const normalizedPassword = String(newPassword || "");
+  if (!Number.isFinite(numericId) || numericId <= 0 || normalizedPassword.length < 6) {
+    return null;
+  }
+  const meta = await getAuthTableMeta(role);
+  const passwordHash = await bcrypt.hash(normalizedPassword, 12);
+  const updatedAt = meta.columns.has("updated_at") ? ", updated_at = NOW()" : "";
+  const result = await getPool().query(
+    `UPDATE ${meta.table}
+     SET password = $1${updatedAt}
+     WHERE ${meta.idColumn} = $2
+     RETURNING *`,
+    [passwordHash, numericId]
   );
   return result.rows[0] ? safeMappedAccount(result.rows[0], role) : null;
 }

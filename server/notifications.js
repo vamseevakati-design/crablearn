@@ -54,23 +54,6 @@ export async function triggerOnboardingWorkflow({ student }) {
   }
 }
 
-export async function sendPasswordOtpNotifications({ student, otp }) {
-  const message = `Crab Learn password verification code: ${otp}. It expires in 10 minutes. Do not share this code.`;
-  const deliveries = await sendNotifications({
-    recipients: [student],
-    workflowId: process.env.NOVU_PASSWORD_WORKFLOW || "password-otp",
-    payload: {
-      otp,
-      otpCode: otp,
-      expiresInMinutes: 10,
-      subject: "Crab Learn password verification code",
-      message
-    },
-    logLabel: "password-otp"
-  });
-  return deliveries[0] || notConfiguredDelivery();
-}
-
 export async function sendPasswordUpdatedNotification({ student }) {
   const deliveries = await sendNotifications({
     recipients: [student],

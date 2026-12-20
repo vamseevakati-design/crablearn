@@ -17,7 +17,7 @@
     "preview": "vite preview",
     "start": "node server/index.js",
     "db:migrate:push": "node scripts/run-push-migration.mjs",
-    "test": "node --env-file-if-exists=.env --test --test-concurrency=1 tests/push-core.test.mjs tests/push-provider.test.mjs tests/push-service.test.mjs tests/push-api.test.mjs tests/push-frontend.test.mjs tests/push-sw.test.mjs tests/admin-account-edit.test.mjs"
+    "test": "node --env-file-if-exists=.env --test --test-concurrency=1 tests/push-core.test.mjs tests/push-provider.test.mjs tests/push-service.test.mjs tests/push-api.test.mjs tests/push-frontend.test.mjs tests/push-sw.test.mjs tests/admin-account-edit.test.mjs tests/sms-provider.test.mjs tests/password-reset.test.mjs"
   },
   "dependencies": {
     "@livekit/components-react": "^2.9.26",

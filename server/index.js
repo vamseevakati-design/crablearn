@@ -23,6 +23,7 @@ import {
   closeAuthDb,
   ensureAuthSchema,
   findRegisteredAccountByContact,
+  findRegisteredAccountByIdentifier,
   getRegisteredAccountById,
   isAuthDbConfigured,
   listRegisteredAccounts,
@@ -53,6 +54,7 @@ import {
   listAllClasses,
   listApprovalNotifications,
   listPasswordChangeRequests,
+  getPasswordChangeRequest,
   findStudentByIdentifier,
   findLocalAccountById,
   findLocalAccountByContact,
@@ -62,6 +64,7 @@ import {
   query,
   resetStudentPassword,
   createPasswordChangeRequest,
+  renewPasswordChangeRequestOtp,
   reviewPasswordChangeRequest,
   updateStudentStatus,
   updateLocalAccountProfile,
@@ -70,10 +73,12 @@ import {
 import {
   sendMeetingNotifications,
   sendApprovalStatusNotification,
-  sendPasswordOtpNotifications,
   sendPasswordUpdatedNotification,
   triggerOnboardingWorkflow
 } from "./notifications.js";
+import { generatePasswordOtp, hashPasswordOtp, normalizeOtpInput, passwordOtpTtlMinutes } from "./passwordOtp.js";
+import { consumeRateLimit } from "./rateLimit.js";
+import { maskMobile, normalizeMobile, resolveSmsProvider, sendSmsOtp } from "./smsProvider.js";
 import { issuePushSessionToken } from "./pushSession.js";
 import { ensurePushSchema } from "./pushDb.js";
 import pushRouter from "./pushRoutes.js";
@@ -673,37 +678,203 @@ app.post("/api/auth/register", async (req, res) => {
   }
 });
 
+const PASSWORD_OTP_RATE_WINDOW_MS = 15 * 60 * 1000;
+
+function sendPasswordOtpRateLimit(res, limited) {
+  const retryAfterSeconds = Math.max(1, Math.ceil((limited.retryAfterMs || 0) / 1000));
+  res.set("Retry-After", String(retryAfterSeconds));
+  return res.status(429).json({
+    ok: false,
+    code: "OTP_RATE_LIMITED",
+    message: `Too many OTP requests. Please try again in about ${Math.ceil(retryAfterSeconds / 60)} minute${Math.ceil(retryAfterSeconds / 60) === 1 ? "" : "s"}.`,
+    retryAfterSeconds
+  });
+}
+
+async function resolvePasswordChangeTarget(loginId, roleHint) {
+  const requestedRole = String(roleHint || "").trim().toLowerCase();
+  const normalizedRoleHint = ["student", "teacher"].includes(requestedRole) ? requestedRole : "";
+  const rolesToTry = normalizedRoleHint ? [normalizedRoleHint] : ["student", "teacher"];
+  if (isAuthDbConfigured()) {
+    for (const role of rolesToTry) {
+      try {
+        const account = await findRegisteredAccountByIdentifier(loginId, role);
+        if (account) {
+          return { source: "postgres", role, account };
+        }
+      } catch (error) {
+        console.error("Registered account password lookup error:", error.message);
+      }
+    }
+  }
+  const localAccount = findStudentByIdentifier(loginId);
+  if (
+    localAccount &&
+    ["student", "teacher"].includes(String(localAccount.role || "").toLowerCase()) &&
+    (!normalizedRoleHint || localAccount.role === normalizedRoleHint)
+  ) {
+    return { source: "local", role: localAccount.role, account: localAccount };
+  }
+  return null;
+}
+
 app.post("/api/auth/change-password", async (req, res) => {
-  const { identifier, phone, newPassword } = req.body ?? {};
+  const { identifier, phone, newPassword, role } = req.body ?? {};
   const loginId = String(phone || identifier || "").trim();
   if (!loginId || !newPassword) {
     return res.status(400).json({ ok: false, message: "Username/phone and new password are required." });
   }
+  if (String(newPassword).length < 6) {
+    return res.status(400).json({ ok: false, message: "New password must be at least 6 characters." });
+  }
+
+  const ipLimit = consumeRateLimit(`password-otp:create:ip:${req.ip || "local"}`, {
+    limit: 20,
+    windowMs: PASSWORD_OTP_RATE_WINDOW_MS
+  });
+  if (!ipLimit.allowed) {
+    return sendPasswordOtpRateLimit(res, ipLimit);
+  }
+
   try {
-    const student = findStudentByIdentifier(loginId);
-    if (!student || student.status !== "approved") {
+    const target = await resolvePasswordChangeTarget(loginId, role);
+    if (!target || String(target.account.status || "").toLowerCase() !== "approved") {
       return res.status(404).json({ ok: false, message: "Approved educator or student account not found." });
     }
-    if (String(newPassword).length < 6) {
-      return res.status(400).json({ ok: false, message: "New password must be at least 6 characters." });
+    const accountLimit = consumeRateLimit(
+      `password-otp:create:${target.source}:${target.role}:${target.account.id}`,
+      { limit: 5, windowMs: PASSWORD_OTP_RATE_WINDOW_MS }
+    );
+    if (!accountLimit.allowed) {
+      return sendPasswordOtpRateLimit(res, accountLimit);
     }
-    const otp = String(crypto.randomInt(100000, 1000000));
+    const mobile = normalizeMobile(target.account.phone);
+    if (!mobile.valid) {
+      return res.status(400).json({
+        ok: false,
+        code: "MOBILE_REQUIRED",
+        message: "No valid registered mobile number is linked to this account. Please contact the administrator."
+      });
+    }
+    const provider = resolveSmsProvider();
+    if (!provider.configured) {
+      console.error(`[password-otp] SMS delivery is not configured (${provider.provider}); missing: ${(provider.missing || []).join(", ")}`);
+      return res.status(503).json({
+        ok: false,
+        code: "SMS_NOT_CONFIGURED",
+        message: "Mobile OTP delivery is not configured yet. Please contact the administrator."
+      });
+    }
+
+    const otp = generatePasswordOtp();
+    const ttlMinutes = passwordOtpTtlMinutes();
+    const delivery = await sendSmsOtp({ to: mobile.e164, otp, ttlMinutes });
+    if (!delivery.ok) {
+      console.error(`[password-otp] ${delivery.provider} delivery failed for ${target.account.full_name}: ${delivery.detail || delivery.error}`);
+      if (delivery.error === "SMS_NOT_CONFIGURED") {
+        return res.status(503).json({ ok: false, code: "SMS_NOT_CONFIGURED", message: "Mobile OTP delivery is not configured yet. Please contact the administrator." });
+      }
+      return res.status(502).json({
+        ok: false,
+        code: "SMS_DELIVERY_FAILED",
+        message: "We could not send the OTP SMS right now. Please try again shortly or contact the administrator."
+      });
+    }
+
     const request = createPasswordChangeRequest({
-      student,
-      newPassword: String(newPassword),
-      otpHash: crypto.createHash("sha256").update(otp).digest("hex"),
-      otpExpiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString()
+      student: { ...target.account, role: target.role },
+      accountSource: target.source,
+      otpHash: hashPasswordOtp(otp),
+      otpExpiresAt: new Date(Date.now() + ttlMinutes * 60 * 1000).toISOString(),
+      delivery: {
+        status: "sent",
+        provider: delivery.provider,
+        reference: delivery.reference,
+        sentAt: new Date().toISOString()
+      }
     });
-    const deliveries = await sendPasswordOtpNotifications({ student, otp });
-    return res.status(202).json({ ok: true, pending: true, requestId: request.id, deliveries, message: `Verification code sent for ${request.student_name}. Enter it below to finish updating your password.` });
+    const mobileHint = maskMobile(mobile.e164);
+    return res.status(202).json({
+      ok: true,
+      pending: true,
+      approvalRequired: true,
+      requestId: request.id,
+      mobileHint,
+      message: `A 6-digit code was sent by SMS to your registered mobile ${mobileHint}. Your request is pending supervisor approval; after it is approved, enter the code here to finish.`
+    });
   } catch (error) {
-    if (String(error.message) === "INVALID_CURRENT_PASSWORD") {
-      return res.status(401).json({ ok: false, message: "Current password is incorrect." });
+    console.error("Password change request error:", error.message);
+    return res.status(500).json({ ok: false, message: "Could not start the password change request." });
+  }
+});
+
+app.post("/api/auth/change-password/resend", async (req, res) => {
+  const { requestId } = req.body ?? {};
+  if (!requestId) {
+    return res.status(400).json({ ok: false, message: "Request ID is required." });
+  }
+  try {
+    const request = getPasswordChangeRequest(requestId);
+    if (!request) {
+      return res.status(404).json({ ok: false, code: "REQUEST_NOT_FOUND", message: "Password request not found." });
     }
-    if (String(error.message) === "PASSWORD_TOO_SHORT") {
-      return res.status(400).json({ ok: false, message: "New password must be at least 6 characters." });
+    if (request.status === "denied") {
+      return res.status(403).json({ ok: false, code: "REQUEST_DENIED", message: "Your password change request was declined. Submit a new request." });
     }
-    return res.status(500).json({ ok: false, message: "Could not change password." });
+    if (request.status === "completed") {
+      return res.status(409).json({ ok: false, code: "REQUEST_ALREADY_COMPLETED", message: "This password request has already been completed." });
+    }
+    if (!["pending", "approved"].includes(request.status)) {
+      return res.status(409).json({ ok: false, code: "REQUEST_NOT_ACTIVE", message: "This password request is no longer active." });
+    }
+    const limit = consumeRateLimit(`password-otp:resend:${request.id}`, { limit: 5, windowMs: PASSWORD_OTP_RATE_WINDOW_MS });
+    if (!limit.allowed) {
+      return sendPasswordOtpRateLimit(res, limit);
+    }
+    const mobile = normalizeMobile(request.student_phone);
+    if (!mobile.valid) {
+      return res.status(400).json({ ok: false, code: "MOBILE_REQUIRED", message: "No valid registered mobile number is linked to this account. Please contact the administrator." });
+    }
+    const provider = resolveSmsProvider();
+    if (!provider.configured) {
+      return res.status(503).json({ ok: false, code: "SMS_NOT_CONFIGURED", message: "Mobile OTP delivery is not configured yet. Please contact the administrator." });
+    }
+    const otp = generatePasswordOtp();
+    const ttlMinutes = passwordOtpTtlMinutes();
+    const delivery = await sendSmsOtp({ to: mobile.e164, otp, ttlMinutes });
+    if (!delivery.ok) {
+      console.error(`[password-otp] resend via ${delivery.provider} failed for ${request.student_name}: ${delivery.detail || delivery.error}`);
+      return res.status(delivery.error === "SMS_NOT_CONFIGURED" ? 503 : 502).json({
+        ok: false,
+        code: delivery.error === "SMS_NOT_CONFIGURED" ? "SMS_NOT_CONFIGURED" : "SMS_DELIVERY_FAILED",
+        message: delivery.error === "SMS_NOT_CONFIGURED"
+          ? "Mobile OTP delivery is not configured yet. Please contact the administrator."
+          : "We could not resend the OTP SMS right now. Please try again shortly."
+      });
+    }
+    const renewed = renewPasswordChangeRequestOtp(request.id, {
+      otpHash: hashPasswordOtp(otp),
+      otpExpiresAt: new Date(Date.now() + ttlMinutes * 60 * 1000).toISOString(),
+      delivery: {
+        status: "sent",
+        provider: delivery.provider,
+        reference: delivery.reference,
+        sentAt: new Date().toISOString()
+      }
+    });
+    if (renewed.error) {
+      return res.status(409).json({ ok: false, code: renewed.error, message: "This password request can no longer be updated. Submit a new request." });
+    }
+    const mobileHint = maskMobile(mobile.e164);
+    return res.json({
+      ok: true,
+      requestId: request.id,
+      mobileHint,
+      message: `A new 6-digit code was sent by SMS to your registered mobile ${mobileHint}. ${request.status === "approved" ? "Your request is approved; enter the new code to finish." : "Your request is still awaiting supervisor approval."}`
+    });
+  } catch (error) {
+    console.error("Password OTP resend error:", error.message);
+    return res.status(500).json({ ok: false, message: "Could not resend the OTP right now." });
   }
 });
 
@@ -712,19 +883,58 @@ app.post("/api/auth/change-password/complete", async (req, res) => {
   if (!requestId || !otp || !newPassword) {
     return res.status(400).json({ ok: false, message: "Request ID, one-time password, and new password are required." });
   }
+  const normalizedOtp = normalizeOtpInput(otp);
+  if (!/^\d{6}$/.test(normalizedOtp)) {
+    return res.status(400).json({ ok: false, code: "INVALID_OTP_FORMAT", message: "Enter the 6-digit code sent to your mobile." });
+  }
 
-  const result = completePasswordChangeRequest(requestId, crypto.createHash("sha256").update(String(otp)).digest("hex"), String(newPassword));
-  if (result.error === "REQUEST_NOT_APPROVED") return res.status(403).json({ ok: false, message: "Your request is still awaiting supervisor approval." });
-  if (result.error === "INVALID_OTP") return res.status(401).json({ ok: false, message: "The one-time password is incorrect." });
-  if (result.error === "OTP_EXPIRED") return res.status(401).json({ ok: false, message: "The one-time password has expired. Submit a new request." });
-  if (result.error === "PASSWORD_TOO_SHORT") return res.status(400).json({ ok: false, message: "New password must be at least 6 characters." });
-  if (result.error) return res.status(404).json({ ok: false, message: "Password request user not found." });
-  const deliveries = await sendPasswordUpdatedNotification({ student: result.student });
-  return res.json({
-    ok: true,
-    message: `Password updated for ${result.student.full_name}. You can now log in with the new password.`,
-    deliveries
-  });
+  try {
+    const result = await completePasswordChangeRequest(requestId, hashPasswordOtp(normalizedOtp), String(newPassword));
+    if (result.error === "REQUEST_NOT_APPROVED") {
+      return res.status(403).json({ ok: false, code: result.error, message: "Your request is still awaiting supervisor approval. Please try again once it is approved." });
+    }
+    if (result.error === "REQUEST_DENIED") {
+      return res.status(403).json({ ok: false, code: result.error, message: "Your password change request was declined. Submit a new request or contact the administrator." });
+    }
+    if (result.error === "REQUEST_ALREADY_COMPLETED") {
+      return res.status(409).json({ ok: false, code: result.error, message: "This password request has already been completed. You can log in with your new password." });
+    }
+    if (result.error === "REQUEST_NOT_FOUND") {
+      return res.status(404).json({ ok: false, code: result.error, message: "Password request not found. Submit a new request." });
+    }
+    if (result.error === "INVALID_OTP") {
+      return res.status(401).json({
+        ok: false,
+        code: result.error,
+        attemptsRemaining: result.attemptsRemaining,
+        message: `The one-time password is incorrect.${typeof result.attemptsRemaining === "number" ? ` ${result.attemptsRemaining} attempt${result.attemptsRemaining === 1 ? "" : "s"} remaining.` : ""}`
+      });
+    }
+    if (result.error === "TOO_MANY_ATTEMPTS") {
+      return res.status(429).json({ ok: false, code: result.error, message: "Too many incorrect attempts. Use Resend code to get a fresh OTP, or submit a new request." });
+    }
+    if (result.error === "OTP_EXPIRED") {
+      return res.status(401).json({ ok: false, code: result.error, message: "The one-time password has expired. Use Resend code to get a new one." });
+    }
+    if (result.error === "PASSWORD_TOO_SHORT") {
+      return res.status(400).json({ ok: false, code: result.error, message: "New password must be at least 6 characters." });
+    }
+    if (result.error === "ACCOUNT_NOT_APPROVED") {
+      return res.status(403).json({ ok: false, code: result.error, message: "This account is not active. Contact the administrator for help." });
+    }
+    if (result.error) {
+      return res.status(404).json({ ok: false, code: result.error, message: "The account for this password request could not be found." });
+    }
+    const deliveries = await sendPasswordUpdatedNotification({ student: result.student });
+    return res.json({
+      ok: true,
+      message: `Password updated for ${result.student.full_name}. You can now log in with the new password.`,
+      deliveries
+    });
+  } catch (error) {
+    console.error("Password change completion error:", error.message);
+    return res.status(500).json({ ok: false, message: "Could not update the password right now." });
+  }
 });
 
 app.post("/api/admin/users", (req, res) => {
@@ -1634,7 +1844,9 @@ app.post("/api/admin/password-change-requests/:id/:decision", (req, res) => {
 
   return res.json({
     ok: true,
-    message: `Password request ${decision} by ${actor.full_name}.`,
+    message: decision === "approved"
+      ? `Password change approved for ${request.student_name} by ${actor.full_name}. They can now finish with the OTP sent to their registered mobile.`
+      : `Password change denied for ${request.student_name} by ${actor.full_name}.`,
     request
   });
 });

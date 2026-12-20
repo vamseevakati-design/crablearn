@@ -817,6 +817,20 @@
   box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.14);
 }
 
+.admin-request-feedback {
+  display: flex;
+  align-items: center;
+  margin: -0.35rem 0 1rem;
+  padding: 0.62rem 0.85rem;
+  border: 1px solid #dbe3ff;
+  border-radius: 11px;
+  background: #f5f7ff;
+  color: #3730a3;
+  font-size: 0.73rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
 /* Accounts embedded in the admin workspace */
 .admin-accounts-embed {
   padding-top: 0.15rem;

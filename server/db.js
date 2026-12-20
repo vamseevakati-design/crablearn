@@ -1,6 +1,9 @@
 import fs from "fs";
 import path from "path";
+import crypto from "crypto";
 import { fileURLToPath } from "url";
+import { updateRegisteredAccountPassword } from "./authDb.js";
+import { passwordOtpMaxAttempts } from "./passwordOtp.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const bundledDbPath = path.join(__dirname, "../crablearn-data.json");
@@ -1031,63 +1034,142 @@ export function listApprovalNotifications() {
   return data.approval_notifications;
 }
 
-export function createPasswordChangeRequest({ student, newPassword, otpHash, otpExpiresAt }) {
+function safePasswordChangeRequest(request) {
+  const { new_password, otp_hash, ...safe } = request;
+  return safe;
+}
+
+export function createPasswordChangeRequest({ student, accountSource = "local", otpHash, otpExpiresAt, delivery = null }) {
+  const now = new Date().toISOString();
   const request = {
-    id: data.nextId++,
+    id: crypto.randomUUID(),
     student_id: student.id,
     student_phone: student.phone,
     student_name: student.full_name,
     role: student.role,
-    new_password: String(newPassword || ""),
+    account_source: accountSource === "postgres" ? "postgres" : "local",
     otp_hash: otpHash || null,
     otp_expires_at: otpExpiresAt || null,
-    status: "approved",
-    created_at: new Date().toISOString(),
+    otp_sent_at: delivery?.sentAt || now,
+    delivery_status: delivery?.status || "sent",
+    delivery_provider: delivery?.provider || null,
+    delivery_reference: delivery?.reference || null,
+    attempts: 0,
+    status: "pending",
+    created_at: now,
+    updated_at: now,
     reviewed_at: null,
     reviewed_by: null
   };
 
   data.password_change_requests.push(request);
   saveData();
-  return request;
+  return safePasswordChangeRequest(request);
 }
 
 export function listPasswordChangeRequests() {
-  return data.password_change_requests.map(({ new_password, otp_hash, ...request }) => request);
+  return data.password_change_requests.map((request) => safePasswordChangeRequest(request));
 }
 
-export function completePasswordChangeRequest(id, otpHash, newPassword) {
-  const request = data.password_change_requests.find((item) => Number(item.id) === Number(id));
-  if (!request || request.status !== "approved") {
+export function getPasswordChangeRequest(id) {
+  const request = data.password_change_requests.find((item) => String(item.id) === String(id));
+  return request ? safePasswordChangeRequest(request) : null;
+}
+
+export function renewPasswordChangeRequestOtp(id, { otpHash, otpExpiresAt, delivery = null } = {}) {
+  const request = data.password_change_requests.find((item) => String(item.id) === String(id));
+  if (!request) {
+    return { error: "REQUEST_NOT_FOUND" };
+  }
+  if (request.status === "denied") {
+    return { error: "REQUEST_DENIED" };
+  }
+  if (request.status === "completed") {
+    return { error: "REQUEST_ALREADY_COMPLETED" };
+  }
+  if (!["pending", "approved"].includes(request.status)) {
+    return { error: "REQUEST_NOT_ACTIVE" };
+  }
+  request.otp_hash = otpHash || null;
+  request.otp_expires_at = otpExpiresAt || null;
+  request.otp_sent_at = delivery?.sentAt || new Date().toISOString();
+  request.delivery_status = delivery?.status || "sent";
+  request.delivery_provider = delivery?.provider || null;
+  request.delivery_reference = delivery?.reference || null;
+  request.attempts = 0;
+  request.updated_at = new Date().toISOString();
+  saveData();
+  return { request: safePasswordChangeRequest(request) };
+}
+
+export async function completePasswordChangeRequest(id, otpHash, newPassword) {
+  const request = data.password_change_requests.find((item) => String(item.id) === String(id));
+  if (!request) {
+    return { error: "REQUEST_NOT_FOUND" };
+  }
+  if (request.status === "pending") {
     return { error: "REQUEST_NOT_APPROVED" };
   }
-  if (!request.otp_hash || request.otp_hash !== otpHash) {
-    return { error: "INVALID_OTP" };
+  if (request.status === "denied") {
+    return { error: "REQUEST_DENIED" };
+  }
+  if (request.status === "completed") {
+    return { error: "REQUEST_ALREADY_COMPLETED" };
+  }
+  if (request.status !== "approved") {
+    return { error: "REQUEST_NOT_APPROVED" };
+  }
+  const maxAttempts = passwordOtpMaxAttempts();
+  const attempts = Number(request.attempts || 0);
+  if (attempts >= maxAttempts) {
+    return { error: "TOO_MANY_ATTEMPTS" };
+  }
+  if (!request.otp_hash || !otpHash || String(request.otp_hash) !== String(otpHash)) {
+    request.attempts = attempts + 1;
+    request.updated_at = new Date().toISOString();
+    saveData();
+    return {
+      error: request.attempts >= maxAttempts ? "TOO_MANY_ATTEMPTS" : "INVALID_OTP",
+      attemptsRemaining: Math.max(0, maxAttempts - request.attempts)
+    };
   }
   if (request.otp_expires_at && new Date(request.otp_expires_at).getTime() < Date.now()) {
     return { error: "OTP_EXPIRED" };
   }
 
-  const student = findUserById(request.student_id);
-  if (!student) {
-    return { error: "USER_NOT_FOUND" };
-  }
   const normalizedPassword = String(newPassword || "");
   if (normalizedPassword.length < 6) {
     return { error: "PASSWORD_TOO_SHORT" };
   }
 
-  student.password = normalizedPassword;
-  student.updated_at = new Date().toISOString();
+  let student = null;
+  if (request.account_source === "postgres") {
+    student = await updateRegisteredAccountPassword(request.role, request.student_id, normalizedPassword);
+    if (!student) {
+      return { error: "USER_NOT_FOUND" };
+    }
+  } else {
+    student = findUserById(request.student_id);
+    if (!student) {
+      return { error: "USER_NOT_FOUND" };
+    }
+    if (String(student.status || "").toLowerCase() !== "approved") {
+      return { error: "ACCOUNT_NOT_APPROVED" };
+    }
+    student.password = normalizedPassword;
+    student.updated_at = new Date().toISOString();
+  }
   request.status = "completed";
   request.completed_at = new Date().toISOString();
+  request.updated_at = new Date().toISOString();
   request.otp_hash = null;
+  request.attempts = 0;
   saveData();
-  return { student, request: { ...request, new_password: undefined, otp_hash: undefined } };
+  return { student, request: safePasswordChangeRequest(request) };
 }
 
 export function reviewPasswordChangeRequest(id, status, reviewedBy) {
-  const request = data.password_change_requests.find((item) => Number(item.id) === Number(id));
+  const request = data.password_change_requests.find((item) => String(item.id) === String(id));
   if (!request || request.status !== "pending") {
     return null;
   }
@@ -1097,20 +1179,16 @@ export function reviewPasswordChangeRequest(id, status, reviewedBy) {
     return null;
   }
 
-  if (normalizedStatus === "approved") {
-    const student = findUserById(request.student_id);
-    if (!student) {
-      return null;
-    }
-    student.password = request.new_password;
-    student.updated_at = new Date().toISOString();
-  }
-
   request.status = normalizedStatus;
   request.reviewed_at = new Date().toISOString();
   request.reviewed_by = reviewedBy ? String(reviewedBy).trim() : null;
+  request.updated_at = new Date().toISOString();
+  if (normalizedStatus === "denied") {
+    request.otp_hash = null;
+    request.otp_expires_at = null;
+  }
   saveData();
-  return { ...request, new_password: undefined, otp_hash: undefined };
+  return safePasswordChangeRequest(request);
 }
 
 const additionalStaffAccounts = [
