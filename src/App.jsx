@@ -3014,6 +3014,8 @@ function App() {
   }
 
   function goToEducatorAuth(mode = "login") {
+    setSignInMenuOpen(false);
+    setOpenNav(null);
     setSignInRole("teacher");
     setAuthMode(mode);
     setLoginTotpRequired(false);
@@ -3038,6 +3040,8 @@ function App() {
   }
 
   function goToStudentJoin() {
+    setSignInMenuOpen(false);
+    setOpenNav(null);
     setSignInRole("student");
     setAuthMode("login");
     setLoginTotpRequired(false);
