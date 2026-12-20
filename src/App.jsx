@@ -5498,6 +5498,13 @@ function App() {
                             {new Date().toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" })}
                           </span>
                           <button
+                            className="admin-btn admin-btn--ghost"
+                            type="button"
+                            onClick={() => openWorkspace("teacher")}
+                          >
+                            Educator workspace
+                          </button>
+                          <button
                             className="admin-btn admin-btn--primary admin-refresh-btn"
                             type="button"
                             onClick={handleAdminRefresh}
