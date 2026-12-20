@@ -1585,7 +1585,8 @@ function App() {
   const showStudentPortalTabs = Boolean(currentUser) && ["student", "teacher"].includes(activePortalRole) && (currentUserRole === activePortalRole || isAdmin);
   const showPrivilegedWorkspaceTabs = Boolean(currentUser) && isAdmin;
   const isPortalLoginView = portalScreen === "login" && ["student", "teacher"].includes(activePortalRole);
-  const showWorkspaceV2 = Boolean(currentUser) && ["student", "teacher"].includes(String(currentUser.role || "").toLowerCase()) && ["dashboard", "live", "schedule", "history", "security"].includes(portalScreen);
+  const isPrivilegedWorkspaceUser = ["admin", "supervisor"].includes(String(currentUser?.role || "").toLowerCase());
+  const showWorkspaceV2 = Boolean(currentUser) && ["student", "teacher", "admin", "supervisor"].includes(String(currentUser.role || "").toLowerCase()) && ["student", "teacher"].includes(activePortalRole) && ["dashboard", "live", "schedule", "history", "security"].includes(portalScreen);
   const showStudentSupportContent = !showAccountsDashboard && !isAdmin && portalScreen === "login" && !isPortalLoginView;
   const isStudentLoginView = activePortalRole === "student" && portalScreen === "login";
   const isStudentWorkspaceView = ["student", "teacher"].includes(activePortalRole) && ["dashboard", "live", "schedule", "history", "security"].includes(portalScreen);
@@ -3372,8 +3373,10 @@ function App() {
   }
 
   function renderWorkspaceV2() {
-    const isTeacher = currentUserRole === "teacher";
-    const roleLabel = isTeacher ? "Educator" : "Student";
+    const workspaceRole = ["student", "teacher"].includes(currentUserRole) ? currentUserRole : (activePortalRole === "teacher" ? "teacher" : "student");
+    const isTeacher = workspaceRole === "teacher";
+    const isPrivilegedViewer = ["admin", "supervisor"].includes(currentUserRole);
+    const roleLabel = isPrivilegedViewer ? "Admin" : (isTeacher ? "Educator" : "Student");
     const firstName = String(learnerName || "there").trim().split(/\s+/)[0] || "there";
     const initials = String(learnerName || "?").trim().split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase() || "?";
     const sessions = Array.isArray(classPack.sessions) ? classPack.sessions : [];
@@ -3389,7 +3392,8 @@ function App() {
       { id: "live", label: "Classroom", Icon: Video },
       ...(canScheduleClasses ? [{ id: "schedule", label: "Schedule", Icon: CalendarPlus }] : []),
       { id: "history", label: "History", Icon: History },
-      { id: "security", label: "Security", Icon: ShieldCheck }
+      { id: "security", label: "Security", Icon: ShieldCheck },
+      ...(isPrivilegedViewer ? [{ id: "admin-dashboard", label: "Admin dashboard", Icon: Settings }] : [])
     ];
 
     function renderV2Session(session) {
@@ -3512,7 +3516,13 @@ function App() {
             {navItems.map((item) => {
               const Icon = item.Icon;
               return (
-                <button key={item.id} className={`ws2-nav-item${portalScreen === item.id ? " is-active" : ""}`} type="button" onClick={() => setPortalScreen(item.id)}>
+                <button key={item.id} className={`ws2-nav-item${portalScreen === item.id ? " is-active" : ""}`} type="button" onClick={() => {
+                  if (item.id === "admin-dashboard") {
+                    openWorkspace("admin");
+                  } else {
+                    setPortalScreen(item.id);
+                  }
+                }}>
                   <Icon size={18} aria-hidden="true" />
                   <span>{item.label}</span>
                   {item.id === "live" && sessions.length ? <em>{sessions.length}</em> : null}
@@ -3546,8 +3556,8 @@ function App() {
                 <section className="ws2-hero">
                   <div className="ws2-hero-copy">
                     <span className="ws2-hero-kicker"><Sparkles size={14} /> {greeting}, {firstName}</span>
-                    <h2>{isTeacher ? "Your classroom, ready when you are." : "Your next class starts here."}</h2>
-                    <p>{isTeacher ? "Open your virtual classroom, manage today's sessions, and keep every learner moving forward." : "Join your classroom, see upcoming sessions, and keep your learning in one calm place."}</p>
+                    <h2>{isPrivilegedViewer ? "Schedule and oversee classes." : isTeacher ? "Your classroom, ready when you are." : "Your next class starts here."}</h2>
+                    <p>{isPrivilegedViewer ? "As an admin or supervisor, pick any student and educator, then set the class time. Mapped students also appear in the educator's Classroom." : isTeacher ? "Open your virtual classroom, manage today's sessions, and keep every learner moving forward." : "Join your classroom, see upcoming sessions, and keep your learning in one calm place."}</p>
                     <div className="ws2-hero-actions">
                       <button className="ws2-btn ws2-btn--light" type="button" onClick={() => setPortalScreen("live")}><Video size={18} /> Open classroom</button>
                       {canScheduleClasses ? <button className="ws2-btn ws2-btn--outline" type="button" onClick={() => setPortalScreen("schedule")}><CalendarPlus size={18} /> Schedule a class</button> : null}
@@ -3563,7 +3573,7 @@ function App() {
                   <article className="ws2-stat"><span className="ws2-stat-icon ws2-stat-icon--blue"><CalendarDays size={19} /></span><div><small>Upcoming classes</small><strong>{sessions.length}</strong></div></article>
                   <article className="ws2-stat"><span className="ws2-stat-icon ws2-stat-icon--amber"><Clock3 size={19} /></span><div><small>Pending this month</small><strong>{pendingCount}</strong></div></article>
                   <article className="ws2-stat"><span className="ws2-stat-icon ws2-stat-icon--teal"><Presentation size={19} /></span><div><small>Eligible this month</small><strong>{eligibleCount}</strong></div></article>
-                  <article className="ws2-stat"><span className="ws2-stat-icon ws2-stat-icon--violet"><Users size={19} /></span><div><small>{isTeacher ? "Mapped students" : "My educators"}</small><strong>{mappedCount}</strong></div></article>
+                  <article className="ws2-stat"><span className="ws2-stat-icon ws2-stat-icon--violet"><Users size={19} /></span><div><small>{isPrivilegedViewer ? "Total mappings" : isTeacher ? "Mapped students" : "My educators"}</small><strong>{mappedCount}</strong></div></article>
                 </div>
                 <div className="ws2-grid-2">
                   <section className="ws2-card ws2-card--wide">
@@ -3575,10 +3585,10 @@ function App() {
                       <div className="ws2-empty">
                         <span className="ws2-empty-icon"><Video size={25} /></span>
                         <h4>Your classroom is ready</h4>
-                        <p>No classes are on the calendar yet. Start a live room instantly, or schedule a class for later.</p>
+                        <p>{isPrivilegedViewer ? "No classes are on the calendar yet. Schedule a class for a student and educator." : "No classes are on the calendar yet. Start a live room instantly, or schedule a class for later."}</p>
                         <div className="ws2-empty-actions">
-                          <button className="ws2-btn ws2-btn--primary" type="button" onClick={() => setPortalScreen("live")}><PlayCircle size={17} /> Start a live class</button>
-                          {canScheduleClasses ? <button className="ws2-btn ws2-btn--ghost" type="button" onClick={() => setPortalScreen("schedule")}><CalendarPlus size={17} /> Schedule a class</button> : null}
+                          {!isPrivilegedViewer ? <button className="ws2-btn ws2-btn--primary" type="button" onClick={() => setPortalScreen("live")}><PlayCircle size={17} /> Start a live class</button> : null}
+                          {canScheduleClasses ? <button className={`ws2-btn ${isPrivilegedViewer ? "ws2-btn--primary" : "ws2-btn--ghost"}`} type="button" onClick={() => setPortalScreen("schedule")}><CalendarPlus size={17} /> Schedule a class</button> : null}
                         </div>
                       </div>
                     )}
@@ -3599,7 +3609,7 @@ function App() {
             {portalScreen === "live" ? (
               <>
                 <div className="ws2-page-head">
-                  <div><p>Classroom</p><h2>{isTeacher ? "Teach live. Keep it simple." : "Join live. Stay focused."}</h2><span>{isTeacher ? "Start an instant room or join a scheduled session." : "Your scheduled and instant classrooms live here."}</span></div>
+                  <div><p>Classroom</p><h2>{isPrivilegedViewer ? "Review scheduled classrooms." : isTeacher ? "Teach live. Keep it simple." : "Join live. Stay focused."}</h2><span>{isPrivilegedViewer ? "Open a scheduled session below. Instant rooms are started by the mapped educator or student." : isTeacher ? "Start an instant room or join a scheduled session." : "Your scheduled and instant classrooms live here."}</span></div>
                   <button className="ws2-btn ws2-btn--ghost" type="button" onClick={() => setPortalScreen("dashboard")}>Back to classes</button>
                 </div>
                 <div className="ws2-grid-2">
@@ -3610,6 +3620,14 @@ function App() {
                     )}
                   </section>
                   <section className="ws2-card">
+                    {isPrivilegedViewer ? (
+                      <>
+                        <div className="ws2-card-head"><div><p>Admin scheduling</p><h3>Schedule for any student</h3></div><span className="ws2-card-icon ws2-card-icon--inline"><CalendarPlus size={18} /></span></div>
+                        <p className="ws2-muted">Instant rooms are started by the mapped educator or student. As an admin or supervisor, choose any student and educator in the schedule form and save the class.</p>
+                        <button className="ws2-btn ws2-btn--primary ws2-btn--wide" type="button" onClick={() => setPortalScreen("schedule")}><CalendarPlus size={18} /> Open schedule form</button>
+                      </>
+                    ) : (
+                    <>
                     <div className="ws2-card-head"><div><p>Instant room</p><h3>Start a live class now</h3></div><span className="ws2-live-pill"><span className="ws2-live-dot" /> Instant</span></div>
                     <p className="ws2-muted">Open a classroom immediately and wait for your {instantCounterpartLabel}. You can share the room link on WhatsApp or email while you wait.</p>
                     {instantClassOptions.length ? (
@@ -3632,6 +3650,8 @@ function App() {
                     ) : (
                       <div className="ws2-empty ws2-empty--compact"><span className="ws2-empty-icon"><Users size={23} /></span><h4>No {instantCounterpartLabel} mapped yet</h4><p>Ask the admin to map your account, then come back to start an instant class.</p></div>
                     )}
+                    </>
+                    )}
                   </section>
                 </div>
                 {classroomFeatureStrip}
@@ -3646,6 +3666,7 @@ function App() {
                 <div className="ws2-grid-2 ws2-schedule-grid">
                   <section className="ws2-card ws2-schedule-card">
                     <div className="ws2-card-head"><div><p>New class</p><h3>Set class details</h3></div><span className="ws2-card-icon ws2-card-icon--inline"><CalendarPlus size={18} /></span></div>
+                    {isPrivilegedViewer ? <p className="ws2-muted">Admin scheduling: choose the student and educator, then set the date and time. The class will appear in both their Classes and Classroom pages.</p> : null}
                     {meetingMessage ? <p className="ws2-inline-message" role="status">{meetingMessage}</p> : null}
                     {renderScheduleForm()}
                   </section>
@@ -4841,7 +4862,7 @@ function App() {
           </section>
         ) : (
           <>
-        {showPrivilegedWorkspaceTabs && portalScreen !== "admin-dashboard" ? (
+        {showPrivilegedWorkspaceTabs && portalScreen !== "admin-dashboard" && !showWorkspaceV2 ? (
           <div className="workspace-switcher" role="navigation" aria-label="Supervisor workspaces">
             <button className={`portal-tab${activePortalRole === "student" && portalScreen !== "admin-dashboard" ? " active" : ""}`} type="button" onClick={() => openWorkspace("student")}>Student</button>
             <button className={`portal-tab${activePortalRole === "teacher" && portalScreen !== "admin-dashboard" ? " active" : ""}`} type="button" onClick={() => openWorkspace("teacher")}>Educator</button>
