@@ -388,13 +388,14 @@ export function authenticateStudent(identifier, password) {
       const phoneMatch = phoneIdentifiersMatch(student.phone, normalizedIdentifier);
       const nameMatch = String(student.full_name || "").trim().toLowerCase() === normalizedIdentifier;
       const emailMatch = String(student.email || "").trim().toLowerCase() === normalizedIdentifier;
+      const loginIdMatch = Boolean(student.login_id) && String(student.login_id).trim().toLowerCase() === normalizedIdentifier;
       const isSupervisorLogin =
         (normalizedIdentifier === "supervisor" || normalizedIdentifier === "+919873762244") &&
         String(student.role || "").trim().toLowerCase() === "supervisor" &&
         (String(student.password) === normalizedPassword || String(student.password) === "Get2work");
       const passwordMatches = String(student.password) === normalizedPassword;
 
-      return (phoneMatch || nameMatch || emailMatch || isSupervisorLogin) && (passwordMatches || isSupervisorLogin);
+      return (phoneMatch || nameMatch || emailMatch || loginIdMatch || isSupervisorLogin) && (passwordMatches || isSupervisorLogin);
     }) || null
   );
 }
@@ -404,7 +405,8 @@ export function findStudentByIdentifier(identifier) {
   return allAccounts().find((student) => (
     phoneIdentifiersMatch(student.phone, normalizedIdentifier) ||
     String(student.full_name || "").trim().toLowerCase() === normalizedIdentifier ||
-    String(student.email || "").trim().toLowerCase() === normalizedIdentifier
+    String(student.email || "").trim().toLowerCase() === normalizedIdentifier ||
+    (Boolean(student.login_id) && String(student.login_id).trim().toLowerCase() === normalizedIdentifier)
   )) || null;
 }
 
@@ -434,6 +436,16 @@ export function findLocalAccountByContact({ role, phone = "", email = "" } = {})
   return accountCollectionForRole(normalizedRole).find((account) => (
     (normalizedPhone && phoneIdentifiersMatch(account.phone, normalizedPhone)) ||
     (normalizedEmail && String(account.email || "").trim().toLowerCase() === normalizedEmail)
+  )) || null;
+}
+
+export function findLocalAccountByLoginId(loginId) {
+  const normalizedLoginId = String(loginId || "").trim().toLowerCase();
+  if (!normalizedLoginId) {
+    return null;
+  }
+  return allAccounts().find((account) => (
+    Boolean(account.login_id) && String(account.login_id).trim().toLowerCase() === normalizedLoginId
   )) || null;
 }
 
@@ -983,20 +995,22 @@ export function deleteAssignment(id) {
   return hydrateAssignment(removed) || removed;
 }
 
-export function createStudent({ fullName, firstName, lastName, email, phone, dateOfBirth, gender, addressLine1, addressLine2, country, postalCode, qualification, specialization, password, status = "approved", role = "student" }) {
+export function createStudent({ fullName, firstName, lastName, email, phone, dateOfBirth, gender, addressLine1, addressLine2, country, postalCode, qualification, specialization, password, status = "approved", role = "student", loginId = "" }) {
   const normalizedEmail = String(email || "").trim().toLowerCase();
   const normalizedPhone = String(phone || "").trim();
   const normalizedName = String(fullName || "").trim();
   const normalizedPassword = String(password || "");
   const normalizedRole = String(role || "student").trim().toLowerCase();
+  const normalizedLoginId = String(loginId || "").trim();
 
-  if (!normalizedName || (!normalizedPhone && !normalizedEmail) || !normalizedPassword) {
+  if (!normalizedName || (!normalizedPhone && !normalizedEmail && !normalizedLoginId) || !normalizedPassword) {
     throw new Error("MISSING_REQUIRED_FIELDS");
   }
 
   const existing = allAccounts().find((student) => (
     (normalizedPhone && phoneIdentifiersMatch(student.phone, normalizedPhone)) ||
-    (normalizedEmail && String(student.email || "").trim().toLowerCase() === normalizedEmail)
+    (normalizedEmail && String(student.email || "").trim().toLowerCase() === normalizedEmail) ||
+    (normalizedLoginId && String(student.login_id || "").trim().toLowerCase() === normalizedLoginId.toLowerCase())
   ));
   if (existing) {
     throw new Error("UNIQUE constraint failed: students.phone");
@@ -1019,6 +1033,7 @@ export function createStudent({ fullName, firstName, lastName, email, phone, dat
     qualification: String(qualification || "").trim() || null,
     specialization: String(specialization || "").trim() || null,
     password: normalizedPassword,
+    login_id: normalizedLoginId || null,
     status: String(status || "approved").trim().toLowerCase(),
     role: normalizedRole || "student",
     created_at: new Date().toISOString(),

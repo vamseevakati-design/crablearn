@@ -1283,6 +1283,7 @@ function App() {
   const [meetingMessage, setMeetingMessage] = useState("Pick 1 to 1 or many to many, then save the call.");
   const [mapStudentId, setMapStudentId] = useState("");
   const [mapTeacherId, setMapTeacherId] = useState("");
+  const [mapNewPassword, setMapNewPassword] = useState("");
   const [assignmentMessage, setAssignmentMessage] = useState("Load users, then map a student with an educator.");
   const [authMessage, setAuthMessage] = useState("");
   const [adminPassword, setAdminPassword] = useState(() => (
@@ -1400,6 +1401,24 @@ function App() {
   const adminStudentRows = adminPeopleRows.filter((person) => person.role === "student");
   const adminEducatorRows = adminPeopleRows.filter((person) => person.role === "teacher");
   const adminStaffRows = adminPeopleRows.filter((person) => !["student", "teacher"].includes(person.role));
+  const mappingChoiceForPerson = (person) => {
+    if (person.loginUser) {
+      return {
+        value: `${person.loginUser.accountSource || "local"}:${person.loginUser.id}`,
+        label: `${person.fullName} (${person.phone || person.email || "login account"})`
+      };
+    }
+    if (person.identifier) {
+      return {
+        value: `roster:${person.identifier}`,
+        label: `${person.fullName} · ${person.identifier} (roster — create login)`
+      };
+    }
+    return null;
+  };
+  const mappingStudentChoices = adminStudentRows.map(mappingChoiceForPerson).filter(Boolean);
+  const mappingTeacherChoices = adminEducatorRows.map(mappingChoiceForPerson).filter(Boolean);
+  const mappingNeedsPassword = String(mapStudentId || "").startsWith("roster:") || String(mapTeacherId || "").startsWith("roster:");
   const adminLoginOnlyStudentCount = adminStudentRows.filter((person) => !person.rosterEntry).length;
   const adminLoginOnlyEducatorCount = adminEducatorRows.filter((person) => !person.rosterEntry).length;
   const adminPendingTotal = pendingStudents.length + pendingEducators.length;
@@ -2720,19 +2739,31 @@ function App() {
     event.preventDefault();
     const parseChoice = (value) => {
       const [source, ...rest] = String(value || "").split(":");
-      return { source: source || "local", id: Number(rest.join(":")) };
+      const raw = rest.join(":");
+      if (source === "roster") {
+        return { source, rosterId: raw };
+      }
+      return { source: source || "local", id: Number(raw) };
     };
     const studentChoice = parseChoice(mapStudentId);
     const teacherChoice = parseChoice(mapTeacherId);
-    if (!Number.isFinite(studentChoice.id) || !Number.isFinite(teacherChoice.id)) {
+    const invalidChoice = (choice) => (choice.source === "roster" ? !choice.rosterId : !Number.isFinite(choice.id));
+    if (invalidChoice(studentChoice) || invalidChoice(teacherChoice)) {
       setAssignmentMessage("Choose one student and one educator to map.");
+      return;
+    }
+    if ((studentChoice.source === "roster" || teacherChoice.source === "roster") && mapNewPassword.length < 6) {
+      setAssignmentMessage("Set a temporary password of at least 6 characters for the new roster login.");
       return;
     }
     const result = await runAdminAction("/api/admin/assignments", {
       studentId: studentChoice.id,
       studentSource: studentChoice.source,
+      studentRosterId: studentChoice.rosterId || "",
       teacherId: teacherChoice.id,
-      teacherSource: teacherChoice.source
+      teacherSource: teacherChoice.source,
+      teacherRosterId: teacherChoice.rosterId || "",
+      newPassword: mapNewPassword || ""
     });
     if (result?.ok) {
       setAssignmentMessage(result.message || "Student mapped with educator.");
@@ -2741,6 +2772,7 @@ function App() {
       }
       setMapStudentId("");
       setMapTeacherId("");
+      setMapNewPassword("");
     } else {
       setAssignmentMessage(result?.message || "Could not save the mapping. Check supervisor password and try again.");
     }
@@ -6076,8 +6108,8 @@ function App() {
                                     <span>Student</span>
                                     <select id="mapStudentId" value={mapStudentId} onChange={(event) => setMapStudentId(event.target.value)} required>
                                       <option value="">Select student</option>
-                                      {directoryStudents.map((user) => (
-                                        <option key={`${user.accountSource || "local"}-${user.id}`} value={`${user.accountSource || "local"}:${user.id}`}>{`${user.full_name} (${user.phone || user.email || "no contact"})`}</option>
+                                      {mappingStudentChoices.map((choice) => (
+                                        <option key={choice.value} value={choice.value}>{choice.label}</option>
                                       ))}
                                     </select>
                                   </label>
@@ -6085,11 +6117,28 @@ function App() {
                                     <span>Educator</span>
                                     <select id="mapTeacherId" value={mapTeacherId} onChange={(event) => setMapTeacherId(event.target.value)} required>
                                       <option value="">Select educator</option>
-                                      {directoryTeachers.map((user) => (
-                                        <option key={`${user.accountSource || "local"}-${user.id}`} value={`${user.accountSource || "local"}:${user.id}`}>{`${user.full_name} (${user.phone || user.email || "no contact"})`}</option>
+                                      {mappingTeacherChoices.map((choice) => (
+                                        <option key={choice.value} value={choice.value}>{choice.label}</option>
                                       ))}
                                     </select>
                                   </label>
+                                  {mappingNeedsPassword ? (
+                                    <label htmlFor="mapNewPassword">
+                                      <span>Temporary password</span>
+                                      <input
+                                        id="mapNewPassword"
+                                        type="password"
+                                        value={mapNewPassword}
+                                        onChange={(event) => setMapNewPassword(event.target.value)}
+                                        minLength={6}
+                                        maxLength={200}
+                                        placeholder="At least 6 characters"
+                                        autoComplete="new-password"
+                                        required
+                                      />
+                                      <small>Roster-only people sign in with their Account ID (e.g. CLS-0044 / CLT-001) and this password.</small>
+                                    </label>
+                                  ) : null}
                                   <button className="admin-btn admin-btn--primary" type="submit">Add mapping</button>
                                 </form>
                                 <p className="admin-inline-message">{assignmentMessage}</p>

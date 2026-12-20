@@ -60,6 +60,7 @@ import {
   findStudentByIdentifier,
   findLocalAccountById,
   findLocalAccountByContact,
+  findLocalAccountByLoginId,
   listAssignments,
   listMeetings,
   listStudents,
@@ -254,6 +255,7 @@ function sanitizeAdminUser(student, accountSource = "") {
     ...sanitizeStudent(student),
     qualification: String(student?.qualification || "").trim(),
     specialization: String(student?.specialization || "").trim(),
+    loginId: String(student?.login_id || ""),
     ...(accountSource ? { accountSource } : {})
   };
 }
@@ -2198,15 +2200,92 @@ async function resolveAssignmentLocalAccount({ role, id, source }) {
   }
 }
 
+async function resolveRosterAssignmentAccount({ role, rosterId, newPassword }) {
+  const normalizedRole = String(role || "").trim().toLowerCase();
+  const normalizedRosterId = String(rosterId || "").trim();
+  if (!["student", "teacher"].includes(normalizedRole) || !normalizedRosterId) {
+    return { error: "NOT_FOUND" };
+  }
+  const existingLogin = findLocalAccountByLoginId(normalizedRosterId);
+  if (existingLogin && String(existingLogin.role || "").toLowerCase() === normalizedRole) {
+    return { account: existingLogin, created: false };
+  }
+  let directory;
+  try {
+    directory = await getRosterDirectory();
+  } catch (error) {
+    console.error("Roster lookup for mapping failed:", error.message);
+    return { error: "NOT_FOUND" };
+  }
+  const entries = normalizedRole === "student" ? directory.students : directory.teachers;
+  const entry = (entries || []).find((item) => String(
+    normalizedRole === "student" ? item.student_id : item.clt_id
+  ) === normalizedRosterId);
+  if (!entry) {
+    return { error: "NOT_FOUND" };
+  }
+  let profile = null;
+  try {
+    const profiles = await listRosterProfiles();
+    profile = profiles.get(`${normalizedRole}:${normalizedRosterId}`) || null;
+  } catch (error) {
+    console.error("Roster profile lookup for mapping failed:", error.message);
+  }
+  const contactMirror = findLocalAccountByContact({
+    role: normalizedRole,
+    phone: profile?.phone || "",
+    email: profile?.email || ""
+  });
+  if (contactMirror) {
+    return { account: contactMirror, created: false };
+  }
+  const password = String(newPassword || "");
+  if (password.length < 6) {
+    return { error: "PASSWORD_REQUIRED" };
+  }
+  const fullName = String(
+    normalizedRole === "student" ? entry.student_name : entry.teacher_name
+  ).trim();
+  if (!fullName) {
+    return { error: "NOT_FOUND" };
+  }
+  try {
+    const account = createStudent({
+      fullName,
+      email: profile?.email || "",
+      phone: profile?.phone || "",
+      qualification: normalizedRole === "teacher" ? profile?.qualification || "" : "",
+      specialization: normalizedRole === "teacher" ? profile?.specialization || "" : "",
+      password,
+      loginId: normalizedRosterId,
+      role: normalizedRole,
+      status: "approved"
+    });
+    return { account, created: true, loginId: normalizedRosterId };
+  } catch (error) {
+    console.error("Roster login creation for mapping failed:", error.message);
+    return { error: "CREATE_FAILED" };
+  }
+}
+
 app.post("/api/admin/assignments", async (req, res) => {
   const actor = requirePrivilegedActor(req, res);
   if (!actor) {
     return;
   }
-  const { studentId, teacherId, studentSource, teacherSource } = req.body ?? {};
+  const { studentId, teacherId, studentSource, teacherSource, studentRosterId, teacherRosterId, newPassword } = req.body ?? {};
   try {
-    const student = await resolveAssignmentLocalAccount({ role: "student", id: studentId, source: studentSource });
-    const teacher = await resolveAssignmentLocalAccount({ role: "teacher", id: teacherId, source: teacherSource });
+    const studentResolution = String(studentSource || "").toLowerCase() === "roster"
+      ? await resolveRosterAssignmentAccount({ role: "student", rosterId: studentRosterId, newPassword })
+      : { account: await resolveAssignmentLocalAccount({ role: "student", id: studentId, source: studentSource }), created: false };
+    const teacherResolution = String(teacherSource || "").toLowerCase() === "roster"
+      ? await resolveRosterAssignmentAccount({ role: "teacher", rosterId: teacherRosterId, newPassword })
+      : { account: await resolveAssignmentLocalAccount({ role: "teacher", id: teacherId, source: teacherSource }), created: false };
+    if (studentResolution.error === "PASSWORD_REQUIRED" || teacherResolution.error === "PASSWORD_REQUIRED") {
+      return res.status(400).json({ ok: false, message: "Set a temporary password of at least 6 characters for the new roster login." });
+    }
+    const student = studentResolution.account;
+    const teacher = teacherResolution.account;
     if (!student) {
       return res.status(400).json({ ok: false, message: "Select an approved student account." });
     }
@@ -2253,12 +2332,24 @@ app.post("/api/admin/assignments", async (req, res) => {
     } catch (pushError) {
       console.error("Assignment push failed:", pushError.message);
     }
+    const createdLogins = [];
+    if (studentResolution.created) {
+      createdLogins.push({ role: "student", name: student.full_name, loginId: student.login_id });
+    }
+    if (teacherResolution.created) {
+      createdLogins.push({ role: "teacher", name: teacher.full_name, loginId: teacher.login_id });
+    }
+    let message = `Mapped ${assignment.student.full_name} with ${assignment.teacher.full_name}.`;
+    if (createdLogins.length) {
+      message += ` Created login ${createdLogins.map((item) => `${item.name} (${item.loginId})`).join(" and ")} — sign in with the Account ID and the temporary password you set.`;
+    }
     return res.status(201).json({
       ok: true,
-      message: `Mapped ${assignment.student.full_name} with ${assignment.teacher.full_name}.`,
+      message,
       assignment,
       assignments: listAssignments(),
-      pushNotifications
+      pushNotifications,
+      createdLogins
     });
   } catch (error) {
     if (String(error.message) === "STUDENT_NOT_FOUND") {
