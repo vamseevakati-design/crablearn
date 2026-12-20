@@ -453,3 +453,142 @@ test("admin profile edits reject unauthorized requests, invalid input, and dupli
   assert.equal(dbStudent.email, emailFor("db-student-updated"), "failed edits must not change the account");
   assert.equal(dbStudent.phone, uniquePhone(4));
 });
+
+test("admin can update a student or educator and reset the password with confirmation", async () => {
+  const phone = uniquePhone(6);
+  const email = emailFor("password-edit");
+  const created = await request(app).post("/api/admin/users").send(adminPayload({
+    fullName: "Password Edit Educator",
+    phone,
+    password: "InitialPass!123",
+    role: "teacher",
+    status: "approved"
+  }));
+  assert.equal(created.status, 201);
+  const teacherId = created.body.student.id;
+
+  const mismatch = await request(app).post("/api/admin/users/update").send(adminPayload({
+    targetRole: "teacher",
+    targetSource: "local",
+    targetId: teacherId,
+    fullName: "Password Edit Educator",
+    phone,
+    email,
+    qualification: "B.Ed",
+    specialization: "Mathematics",
+    newPassword: "NewAdminPass!456",
+    confirmPassword: "DifferentPass!789"
+  }));
+  assert.equal(mismatch.status, 400);
+  assert.match(mismatch.body.message, /do not match/i);
+
+  const oldStillWorks = await request(app).post("/api/auth/login").send({ phone, password: "InitialPass!123", role: "teacher" });
+  assert.equal(oldStillWorks.status, 200, "a rejected password confirmation must leave the old password working");
+
+  const updated = await request(app).post("/api/admin/users/update").send(adminPayload({
+    targetRole: "teacher",
+    targetSource: "local",
+    targetId: teacherId,
+    fullName: "Password Edit Educator",
+    phone,
+    email,
+    qualification: "B.Ed",
+    specialization: "Mathematics",
+    newPassword: "NewAdminPass!456",
+    confirmPassword: "NewAdminPass!456"
+  }));
+  assert.equal(updated.status, 200);
+  assert.equal(updated.body.ok, true);
+  assert.equal(updated.body.passwordUpdated, true);
+  assert.match(updated.body.message, /new password is active/i);
+  assert.equal(updated.body.user.email, email);
+  assert.equal(updated.body.user.qualification, "B.Ed");
+
+  const oldLogin = await request(app).post("/api/auth/login").send({ phone, password: "InitialPass!123", role: "teacher" });
+  assert.equal(oldLogin.status, 401);
+  const newLogin = await request(app).post("/api/auth/login").send({ phone, password: "NewAdminPass!456", role: "teacher" });
+  assert.equal(newLogin.status, 200);
+});
+
+test("admin can update roster-only student and educator contact details and qualifications", async () => {
+  const before = await listUsers();
+  const teacher = (before.body.accountsRoster?.teachers || [])[0];
+  const student = (before.body.accountsRoster?.students || [])[0];
+  assert.ok(teacher?.clt_id, "a roster teacher is required");
+  assert.ok(student?.student_id, "a roster student is required");
+  const teacherPhone = uniquePhone(7);
+  const teacherEmail = emailFor("roster-teacher");
+  const studentEmail = emailFor("roster-student");
+
+  try {
+    const updatedTeacher = await request(app).post("/api/admin/users/update").send(adminPayload({
+      targetRole: "teacher",
+      targetSource: "roster",
+      targetIdentifier: teacher.clt_id,
+      fullName: teacher.teacher_name,
+      phone: teacherPhone,
+      email: teacherEmail,
+      qualification: "M.Ed",
+      specialization: "English"
+    }));
+    assert.equal(updatedTeacher.status, 200);
+    assert.equal(updatedTeacher.body.ok, true);
+    assert.match(updatedTeacher.body.message, /does not create a login account/i);
+
+    const updatedStudent = await request(app).post("/api/admin/users/update").send(adminPayload({
+      targetRole: "student",
+      targetSource: "roster",
+      targetIdentifier: student.student_id,
+      fullName: student.student_name,
+      phone: uniquePhone(8),
+      email: studentEmail
+    }));
+    assert.equal(updatedStudent.status, 200);
+
+    const after = await listUsers();
+    const teacherRow = (after.body.accountsRoster.teachers || []).find((entry) => entry.clt_id === teacher.clt_id);
+    assert.equal(teacherRow.phone, teacherPhone);
+    assert.equal(teacherRow.email, teacherEmail);
+    assert.equal(teacherRow.qualification, "M.Ed");
+    assert.equal(teacherRow.specialization, "English");
+    const studentRow = (after.body.accountsRoster.students || []).find((entry) => entry.student_id === student.student_id);
+    assert.equal(studentRow.email, studentEmail);
+    assert.equal(after.body.users.some((user) => user.email === teacherEmail), false, "roster editing must not create a login");
+  } finally {
+    await queryAuthDatabase("DELETE FROM roster_profiles WHERE role = 'teacher' AND identifier = $1", [teacher.clt_id]);
+    await queryAuthDatabase("DELETE FROM roster_profiles WHERE role = 'student' AND identifier = $1", [student.student_id]);
+  }
+});
+
+test("admin user list merges a local duplicate login when the PostgreSQL account shares its phone", async () => {
+  const phone = uniquePhone(9);
+  const localEmail = emailFor("duplicate-local");
+  const dbEmail = emailFor("duplicate-postgres");
+  const created = await request(app).post("/api/admin/users").send(adminPayload({
+    fullName: "Duplicate Mirror Educator",
+    phone,
+    password: "DuplicatePass!123",
+    role: "teacher",
+    status: "approved"
+  }));
+  assert.equal(created.status, 201);
+
+  const inserted = await queryAuthDatabase(
+    `INSERT INTO educators (full_name, first_name, last_name, phone, email, password, qualification, specialization, status)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'approved')
+     RETURNING *`,
+    ["Duplicate Mirror Educator", "Duplicate", "Mirror", phone, dbEmail, "DuplicatePass!123", "B.Ed", "Science"]
+  );
+  const insertedId = inserted.rows[0].educator_id ?? inserted.rows[0].id;
+  try {
+    const list = await listUsers();
+    const matches = (list.body.users || []).filter((user) => (
+      user.role === "teacher" && String(user.phone || "").replace(/\D/g, "").endsWith(phone.slice(-10))
+    ));
+    assert.equal(matches.length, 1, "the local duplicate must be merged into the PostgreSQL login");
+    assert.equal(matches[0].accountSource, "postgres");
+    assert.equal(matches[0].email, dbEmail);
+  } finally {
+    await queryAuthDatabase("DELETE FROM educators WHERE educator_id = $1", [insertedId]);
+  }
+});

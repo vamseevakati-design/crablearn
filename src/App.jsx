@@ -512,12 +512,6 @@ function getPublicScreenFromPath(pathname) {
   if (isEducatorJoinPath(pathname)) {
     return "become-educator";
   }
-  if (isEducatorAuthPath(pathname)) {
-    return "educator-login";
-  }
-  if (isStudentJoinPath(pathname)) {
-    return "join-student";
-  }
   if (isQuizPath(pathname)) {
     return "practice-quiz";
   }
@@ -531,8 +525,14 @@ function getPublicScreenFromPath(pathname) {
 }
 
 function getRoleFromPathname(pathname) {
-  if (isEducatorJoinPath(pathname) || isEducatorAuthPath(pathname) || isStudentJoinPath(pathname) || isQuizPath(pathname) || isBookEducatorPath(pathname)) {
+  if (isEducatorJoinPath(pathname) || isQuizPath(pathname) || isBookEducatorPath(pathname)) {
     return null;
+  }
+  if (isEducatorAuthPath(pathname)) {
+    return "teacher";
+  }
+  if (isStudentJoinPath(pathname)) {
+    return "student";
   }
   const normalizedPath = decodeURIComponent(String(pathname || "")).trim().toLowerCase();
   if (normalizedPath.endsWith("student portal")) {
@@ -867,8 +867,10 @@ function buildAdminPeopleRows({ users, roster, classes, assignments }) {
       role: "student",
       fullName: String(entry?.student_name || "Unnamed roster student"),
       status: "roster",
-      phone: "",
-      email: "",
+      phone: entry?.phone || "",
+      email: entry?.email || "",
+      qualification: "",
+      specialization: "",
       identifier: entry?.student_id || "",
       loginUser: null,
       rosterEntry: entry,
@@ -888,8 +890,10 @@ function buildAdminPeopleRows({ users, roster, classes, assignments }) {
       role: "teacher",
       fullName: String(entry?.teacher_name || "Unnamed roster educator"),
       status: "roster",
-      phone: "",
-      email: "",
+      phone: entry?.phone || "",
+      email: entry?.email || "",
+      qualification: entry?.qualification || "",
+      specialization: entry?.specialization || "",
       identifier: entry?.clt_id || "",
       loginUser: null,
       rosterEntry: entry,
@@ -1556,7 +1560,8 @@ function App() {
   const showPortalPreviewSection = showPortalSection && !showAccountsDashboard;
   const showStudentPortalTabs = Boolean(currentUser) && ["student", "teacher"].includes(activePortalRole) && (currentUserRole === activePortalRole || isAdmin);
   const showPrivilegedWorkspaceTabs = Boolean(currentUser) && isAdmin;
-  const showStudentSupportContent = !showAccountsDashboard && !isAdmin && portalScreen === "login";
+  const isPortalLoginView = portalScreen === "login" && ["student", "teacher"].includes(activePortalRole);
+  const showStudentSupportContent = !showAccountsDashboard && !isAdmin && portalScreen === "login" && !isPortalLoginView;
   const isStudentLoginView = activePortalRole === "student" && portalScreen === "login";
   const isStudentWorkspaceView = ["student", "teacher"].includes(activePortalRole) && ["dashboard", "live", "schedule", "history", "security"].includes(portalScreen);
   const isEducatorWorkspace = Boolean(currentUser) && activePortalRole === "teacher" && isStudentWorkspaceView;
@@ -1630,10 +1635,10 @@ function App() {
       const path = window.location.pathname;
       const publicScreen = getPublicScreenFromPath(path);
       if (publicScreen !== "home") {
-        setRouteRole(null);
-        if (publicScreen === "educator-login") {
+        setRouteRole(getRoleFromPathname(path));
+        if (isEducatorAuthPath(path)) {
           setSignInRole("teacher");
-        } else if (publicScreen === "join-student") {
+        } else if (isStudentJoinPath(path)) {
           setSignInRole("student");
         }
         setPortalScreen(publicScreen);
@@ -1671,6 +1676,15 @@ function App() {
       return isPrivilegedAccount(currentUser?.role) ? "admin-dashboard" : "dashboard";
     });
   }, [routeRole, currentUser]);
+
+  useEffect(() => {
+    const path = window.location.pathname;
+    if (isEducatorAuthPath(path)) {
+      window.history.replaceState({}, "", "/Teacher%20portal");
+    } else if (isStudentJoinPath(path)) {
+      window.history.replaceState({}, "", "/Student%20portal");
+    }
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -2266,6 +2280,11 @@ function App() {
     const identifier = addCountryCode(String(formData.get("identifier") || "").trim(), String(formData.get("countryCode") || "+91"));
     const otp = String(formData.get("otp") || "");
     const newPassword = String(formData.get("newPassword") || "");
+    const confirmPassword = String(formData.get("confirmPassword") || "");
+    if (newPassword !== confirmPassword) {
+      setLoginMessage("New password and Confirm password do not match.");
+      return;
+    }
     try {
       const endpoint = passwordRequestId ? "/api/auth/change-password/complete" : "/api/auth/change-password";
       const body = passwordRequestId
@@ -2322,6 +2341,7 @@ function App() {
 
   async function handleRegisterSubmit(event) {
     event.preventDefault();
+    const form = event.currentTarget;
     const formData = new FormData(event.currentTarget);
     const firstName = String(formData.get("first_name") || "").trim();
     const lastName = String(formData.get("last_name") || "").trim();
@@ -2339,8 +2359,20 @@ function App() {
     const password = String(formData.get("password") || "");
     const confirmPassword = String(formData.get("confirm_password") || "");
 
-    if (confirmPassword && password !== confirmPassword) {
-      setLoginMessage("Passwords do not match.");
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setLoginMessage("Enter a valid email address. Email is used for sign-in recovery and Google Sign-In.");
+      return;
+    }
+    if (!confirmPassword) {
+      setLoginMessage("Enter your new password again in Confirm password.");
+      return;
+    }
+    if (password !== confirmPassword) {
+      setLoginMessage("Password and Confirm password do not match.");
+      return;
+    }
+    if (String(signInRole || "").toLowerCase() === "teacher" && (!qualification || !specialization)) {
+      setLoginMessage("Educator accounts need both a qualification and a specialization.");
       return;
     }
 
@@ -2377,7 +2409,7 @@ function App() {
 
       setLoginMessage(payload.message || "Account created. You can sign in now.");
       setAuthMode("login");
-      event.currentTarget.reset();
+      form.reset();
     } catch (error) {
       setLoginMessage("Registration service is unavailable. Please check the API server and try again.");
     }
@@ -2385,6 +2417,7 @@ function App() {
 
   async function handleCallbackSubmit(event) {
     event.preventDefault();
+    const form = event.currentTarget;
     const formData = new FormData(event.currentTarget);
     const parentName = String(formData.get("parentName") || "");
     const parentPhone = String(formData.get("parentPhone") || "");
@@ -2413,7 +2446,7 @@ function App() {
       }
 
       setCallbackMessage(payload.message || "Callback request saved successfully.");
-      event.currentTarget.reset();
+      form.reset();
     } catch (error) {
       setCallbackMessage("Callback service is unavailable. Please check the API server and try again.");
     }
@@ -2852,6 +2885,7 @@ function App() {
 
   async function handleAdminCreateUser(event) {
     event.preventDefault();
+    const form = event.currentTarget;
     const formData = new FormData(event.currentTarget);
     const fullName = String(formData.get("fullName") || "").trim();
     const phone = String(formData.get("phone") || "").trim();
@@ -2867,13 +2901,14 @@ function App() {
     });
 
     if (result?.ok) {
-      event.currentTarget.reset();
+      form.reset();
       await handleAdminListUsers();
     }
   }
 
   async function handleAdminApproveUser(event) {
     event.preventDefault();
+    const form = event.currentTarget;
     const formData = new FormData(event.currentTarget);
     const phone = String(formData.get("phone") || "").trim();
     if (!phone) {
@@ -2883,13 +2918,14 @@ function App() {
 
     const result = await runAdminAction(`/api/admin/users/${encodeURIComponent(phone)}/approve`, {});
     if (result?.ok) {
-      event.currentTarget.reset();
+      form.reset();
       await handleAdminListUsers();
     }
   }
 
   async function handleAdminResetPassword(event) {
     event.preventDefault();
+    const form = event.currentTarget;
     const formData = new FormData(event.currentTarget);
     const phone = String(formData.get("phone") || "").trim();
     const newPassword = String(formData.get("newPassword") || "");
@@ -2900,7 +2936,7 @@ function App() {
 
     const result = await runAdminAction(`/api/admin/users/${encodeURIComponent(phone)}/reset-password`, { newPassword });
     if (result?.ok) {
-      event.currentTarget.reset();
+      form.reset();
       await handleAdminListUsers();
     }
   }
@@ -2984,7 +3020,9 @@ function App() {
     setGoogleAuthLoading(false);
     if (mode === "login") setPasswordRequestId("");
     setShowAuthPassword(false);
-    goToPublicScreen("educator-login", "/educator-login");
+    goToSignInRoute("teacher");
+    setPortalScreen("login");
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function goToEducatorJoin() {
@@ -3006,7 +3044,9 @@ function App() {
     setGoogleAuthLoading(false);
     setPasswordRequestId("");
     setShowAuthPassword(false);
-    goToPublicScreen("join-student", "/join-student");
+    goToSignInRoute("student");
+    setPortalScreen("login");
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function handleHeroCta(theme) {
@@ -4398,7 +4438,7 @@ function App() {
             ) : null}
           </section>
         ) : showPortalPreviewSection ? (
-        <section className={`section portal-section${isStudentLoginView ? " student-portal-section" : ""}${isAccountsPortal && portalScreen === "login" ? " accounts-login-section" : ""}${activePortalRole === "teacher" && portalScreen === "login" ? " educator-portal-section" : ""}${activePortalRole === "teacher" && isStudentWorkspaceView ? " educator-workspace-section" : ""}${isStudentWorkspaceView ? " student-workspace-section" : ""}${portalScreen === "admin-dashboard" ? " admin-portal-section" : ""}`} id="portal">
+        <section className={`section portal-section${isStudentLoginView ? " student-portal-section" : ""}${isAccountsPortal && portalScreen === "login" ? " accounts-login-section" : ""}${activePortalRole === "teacher" && portalScreen === "login" ? " educator-portal-section" : ""}${activePortalRole === "teacher" && isStudentWorkspaceView ? " educator-workspace-section" : ""}${isStudentWorkspaceView ? " student-workspace-section" : ""}${portalScreen === "admin-dashboard" ? " admin-portal-section" : ""}${isPortalLoginView ? " portal-login-section" : ""}`} id="portal">
           {isEducatorWorkspace || (isStudentWorkspaceView && activePortalRole === "student") ? (
             <div className="educator-workspace-toolbar">
               <button className="educator-workspace-brand" type="button" onClick={goToHomePage}>crablearn.in</button>
@@ -4472,7 +4512,7 @@ function App() {
                   {!isAccountsPortal ? (
                   <div className="login-card login-summary-card" data-testid="auth-login-card">
                       <div className="badge success">{`Secure ${activeSignInProfile.badgeText} access`}</div>
-                    <h3 data-testid="auth-login-title">{authMode === "change-password" ? "Reset your password" : activeSignInProfile.welcomeTitle}</h3>
+                    <h3 data-testid="auth-login-title">{authMode === "change-password" ? "Reset your password" : authMode === "register" ? (activeAuthRole === "teacher" ? "Create educator account" : "Create student account") : activeSignInProfile.welcomeTitle}</h3>
                     <p>{loginMessage}</p>
                   </div>
                   ) : (
@@ -4507,7 +4547,9 @@ function App() {
                           </>
                         ) : null}
                         <label htmlFor="portalChangeNewPassword">New password</label>
-                        <input id="portalChangeNewPassword" name="newPassword" type="password" minLength="6" placeholder="At least 6 characters" required />
+                        <input id="portalChangeNewPassword" name="newPassword" type="password" minLength="6" placeholder="At least 6 characters" autoComplete="new-password" required />
+                        <label htmlFor="portalChangeConfirmPassword">Confirm Password</label>
+                        <input id="portalChangeConfirmPassword" name="confirmPassword" type="password" minLength="6" placeholder="Re-enter new password" autoComplete="new-password" required />
                         <button className="button portal-button blue" type="submit">{passwordRequestId ? "Update password" : "Send OTP"}</button>
                         {passwordRequestId ? (
                           <button className="button ghost" type="button" onClick={handleResendPasswordOtp} disabled={passwordOtpResending}>{passwordOtpResending ? "Sending new code..." : "Resend OTP"}</button>
@@ -4544,7 +4586,19 @@ function App() {
                             </button>
                           </>
                         ) : null}
-                        {!isAccountsPortal ? <button className="button ghost" type="button" onClick={() => setAuthMode("register")}>Create new account</button> : null}
+                        {!isAccountsPortal ? (
+                          <button
+                            className="button ghost"
+                            type="button"
+                            onClick={() => {
+                              setLoginTotpRequired(false);
+                              setLoginMessage("Create your account with your email, phone number, and a confirmed password. An admin or supervisor will review it before first sign-in.");
+                              setAuthMode("register");
+                            }}
+                          >
+                            Create new account
+                          </button>
+                        ) : null}
                         {!isAccountsPortal ? (
                           <button
                             className="portal-forgot-link"
@@ -4563,16 +4617,27 @@ function App() {
                       </form>
                     ) : (
                       <form key="portal-register-form" className="mobile-form" onSubmit={handleRegisterSubmit}>
-                        <label htmlFor="fullName">Full Name</label>
-                        <input id="fullName" name="fullName" type="text" placeholder="Enter your full name" required />
-                        <label htmlFor="registerPhone">Phone Number</label>
-                        <input id="registerPhone" name="phone" type="tel" placeholder="Enter your phone number" required />
+                        <label htmlFor="registerFullName">Full name</label>
+                        <input id="registerFullName" name="fullName" type="text" placeholder="Enter your full name" autoComplete="name" required />
+                        <label htmlFor="registerEmail">Email</label>
+                        <input id="registerEmail" name="email" type="email" placeholder="name@example.com" autoComplete="email" required />
+                        <label htmlFor="registerPhone">Phone number</label>
+                        <input id="registerPhone" name="phone" type="tel" placeholder="Enter your phone number" autoComplete="tel" required />
+                        {activeAuthRole === "teacher" ? (
+                          <>
+                            <label htmlFor="registerQualification">Qualification</label>
+                            <input id="registerQualification" name="qualification" type="text" placeholder="e.g. B.Ed, M.Sc, B.Tech" required />
+                            <label htmlFor="registerSpecialization">Specialization / subject</label>
+                            <input id="registerSpecialization" name="specialization" type="text" placeholder="e.g. Mathematics, Physics" required />
+                          </>
+                        ) : null}
                         <label htmlFor="registerPassword">Password</label>
-                        <input id="registerPassword" name="password" type="password" placeholder="Create a password" required />
-                        <label htmlFor="registerExtraInfo">{activeSignInProfile.extraLabel}</label>
-                        <input id="registerExtraInfo" name="registerExtraInfo" type="text" placeholder={activeSignInProfile.extraPlaceholder} />
+                        <input id="registerPassword" name="password" type="password" minLength="6" placeholder="At least 6 characters" autoComplete="new-password" required />
+                        <label htmlFor="registerConfirmPassword">Confirm Password</label>
+                        <input id="registerConfirmPassword" name="confirm_password" type="password" minLength="6" placeholder="Re-enter your password" autoComplete="new-password" required />
+                        <p className="auth-form-note">New student and educator accounts are reviewed by an admin or supervisor before first sign-in.</p>
                         <button className="button portal-button blue" type="submit">Register</button>
-                        <button className="button ghost" type="button" onClick={() => setAuthMode("login")}>Back</button>
+                        <button className="button ghost" type="button" onClick={() => { setAuthMode("login"); setLoginMessage("Use your username, email, or registered phone number with password to continue."); }}>Back to login</button>
                       </form>
                     )}
                   </div>
@@ -5024,7 +5089,7 @@ function App() {
                               <div className="admin-panel-head">
                                 <div>
                                   <h4>People directory</h4>
-                                  <p>{adminFilteredPeople.length} matching record{adminFilteredPeople.length === 1 ? "" : "s"} from login accounts and the Accounts roster.</p>
+                                  <p>{adminFilteredPeople.length} matching record{adminFilteredPeople.length === 1 ? "" : "s"} from login accounts and the Accounts roster. Duplicate login records are merged; roster Account IDs distinguish people with the same name.</p>
                                 </div>
                               </div>
                               {adminPeopleNotice ? (
@@ -5203,6 +5268,12 @@ function App() {
                                                           <span>account_id</span>
                                                           <strong>{person.identifier || "—"}</strong>
                                                         </div>
+                                                        {person.role === "teacher" && (person.loginUser?.qualification || person.qualification || person.loginUser?.specialization || person.specialization) ? (
+                                                          <div className="admin-detail-item">
+                                                            <span>educator details</span>
+                                                            <strong>{[person.loginUser?.qualification || person.qualification, person.loginUser?.specialization || person.specialization].filter(Boolean).join(" · ")}</strong>
+                                                          </div>
+                                                        ) : null}
                                                         <div className="admin-detail-item">
                                                           <span>login_status</span>
                                                           <strong>{person.status === "roster" ? "no_login" : toSnakeCase(person.status)}</strong>
@@ -5256,7 +5327,7 @@ function App() {
                                                             </button>
                                                         ) : null}
                                                         {!person.loginUser && canEditAdminPerson(person) ? (
-                                                          <span className="admin-edit-note">Roster-only record — only the Accounts display name can be edited here.</span>
+                                                          <span className="admin-edit-note">Roster-only record — name, contact details and educator details can be updated here. No login is created.</span>
                                                         ) : null}
                                                         {person.mappingNames.length ? (
                                                           <button

@@ -1,150 +1,99 @@
-# Admin Student & Educator Editing
+# Admin student & educator editing
 
-## What was added
+## What can be edited
 
-The admin **People** directory now has an **Edit** pencil button in every
-student/educator row and an **Edit profile** button in the expanded row details.
-The pencil opens a focused edit modal.
+The admin **People** directory has a pencil button in every student/educator row and an **Edit profile** button in the expanded details. Both open the edit modal.
 
-Editable fields for login-linked student/educator accounts:
+### Login-linked accounts
+
+Editable fields:
 
 - Full name
 - Phone
 - Email
 - Qualification and specialization (educators only)
+- **New password + Confirm password (optional)** — leave both blank to keep the current password; if filled they must match and be at least 6 characters
 
-Editable field for roster-only Accounts records (students/educators with no
-login account yet):
+Changes to phone/email take effect at the next sign-in; existing sessions are not revoked. A new password takes effect immediately for future sign-ins. Password reset happens in the same modal as the profile update, so there is no separate "reset" step.
 
-- Full name — updates the display name on all Accounts entries with that
-  student/clt ID.
+### Roster-only Accounts records
 
-For login-linked accounts, the form requires a full name and at least one
-contact (phone or email). Both client and server validate email format and
-length. Roster-only edits require only a full name. Passwords, approval status,
-roles, and login identifiers such as account IDs are not changed by this form.
-Existing approvals and the Tools → Reset User Password flow continue to work.
+Accounts roster records with no login account have `no_login` status. They now support directory fields:
 
-Staff accounts are intentionally not editable here. Roster-only Accounts
-records have no phone, email, qualification, or login profile to edit, so their
-modal exposes only the full-name field and explains that limitation. The
-Accounts workspace remains the place for detailed finance/roster data.
+- Full name (updates all `account_entries` rows with that student/clt ID)
+- Phone (optional)
+- Email (optional)
+- Qualification + specialization (educator records only)
 
-## Data handling
+These values are stored in the `roster_profiles` table (created automatically) and shown in the People directory; they do **not** create a login account or password. To give a roster person login access, create/link a login account separately; the roster name match will merge the two rows.
 
-The People directory combines PostgreSQL login accounts and local JSON login
-accounts. Each login user now carries an `accountSource` value:
+## Login accounts and duplicates
 
-- `postgres` — the authoritative login account for students/educators; when a
-  matching local copy exists, the PostgreSQL record is shown and edited.
-- `local` — a login account that exists only in the local account store.
+The People list combines PostgreSQL login accounts and local JSON login accounts.
 
-When an edit is saved, the primary record is updated and a linked copy in the
-other store (matched by role and current phone/email) is synced so assignment,
-meeting, and notification views remain consistent. A warning is returned if a
-linked copy cannot be synced.
+- PostgreSQL accounts are authoritative for student/educator login.
+- Duplicate login records are merged by **role + email** and now also by **role + phone digits**. A local mirror that shares either identity with a PostgreSQL account is hidden from People. Example: a local educator record left behind after the PostgreSQL educator was created no longer appears as a second "Padmaja Vakati".
+- Editing a PostgreSQL account also syncs a linked local copy found by phone/email; editing a local account mirrors to a linked PostgreSQL account when one exists. A warning is returned if the mirror cannot be updated.
+- Roster people with the same name but different Account IDs are separate people; the People table header explains that Account IDs should be used to distinguish them.
 
-For roster-only records, the update applies the new full name to every row in
-`account_entries` with the matching `student_id` (student) or `clt_id`
-(educator). This keeps roster totals and mappings on one display name. It does
-not create a login account or change phone/email details.
+The People panel now uses `roster_profiles` contact data for roster-only rows, so those rows can show phone/email and educator details instead of only a name. The modal still requires a full name for login accounts and at least one login contact (phone or email) for login accounts; roster-only records can be saved with any name and optional contact fields.
 
-Phone and email conflicts are rejected with `409`. Legacy local data may contain
-the same phone on an educator and a staff account; such an account can still be
-edited while keeping its existing contact unchanged. Any new/changed contact
-must be unique. Editing a phone or email changes that user's sign-in identifier
-on their next login; existing session tokens are not revoked.
+## Data storage
 
-PostgreSQL account queries now handle both schema variants (`student_id` /
-`id` for students and `educator_id` / `id` for educators) and return
-qualification/specialization for educators.
+- Login accounts: `students` / `educators` in PostgreSQL (bcrypt passwords) or `crablearn-data.json` for legacy local accounts.
+- Roster directory overrides: `roster_profiles` keyed by `(role, identifier)`.
+- Roster display names: `account_entries.student_name` / `teacher_name`.
 
 ## API
 
 `POST /api/admin/users/update`
 
-The endpoint uses the same admin/supervisor verification as the other
-`/api/admin/users/*` endpoints: the body must include `adminIdentifier` and
-`adminPassword` for an approved admin or supervisor.
+Admin/supervisor authorization is required (`adminIdentifier`, `adminPassword`).
+
+Login account payload:
 
 ```json
 {
-  "adminIdentifier": "<admin phone or email>",
-  "adminPassword": "<admin password>",
-  "targetRole": "student",
-  "targetId": 5,
-  "targetSource": "postgres",
-  "fullName": "Student Full Name",
+  "targetRole": "teacher",
+  "targetSource": "local",
+  "targetId": 2,
+  "fullName": "Educator Name",
   "phone": "9876543210",
-  "email": "student@example.com",
-  "qualification": "",
-  "specialization": ""
+  "email": "educator@example.com",
+  "qualification": "M.Ed",
+  "specialization": "English",
+  "newPassword": "optional-new-password",
+  "confirmPassword": "optional-new-password"
 }
 ```
 
-`targetRole` is `student` or `teacher` (`educator` is accepted as an alias).
-`targetSource` is `postgres`, `local`, or `roster`. Student payloads ignore
-qualification and specialization. A successful login edit returns `{ ok: true,
-message, user, mirrored, mirror_warning }`.
+`targetRole` is `student` or `teacher` (`educator` accepted). `targetSource` is `postgres` or `local`. Omit the password fields to leave the password unchanged. Mismatched/missing/short passwords return `400` before any profile changes. Responses include `{ ok, message, user, mirrored, mirror_warning, passwordUpdated }`.
 
-Roster-only request:
+Roster-only payload:
 
 ```json
 {
-  "adminIdentifier": "<admin phone or email>",
-  "adminPassword": "<admin password>",
-  "targetRole": "student",
+  "targetRole": "teacher",
   "targetSource": "roster",
-  "targetIdentifier": "CLS-0044",
-  "fullName": "Updated Roster Name"
+  "targetIdentifier": "CLT-001",
+  "fullName": "Roster Educator",
+  "phone": "9000000000",
+  "email": "roster@example.com",
+  "qualification": "B.Ed",
+  "specialization": "Mathematics"
 }
 ```
 
-A successful roster edit returns `{ ok: true, message, mirrored: false,
-mirror_warning: null, roster, rows_updated }`. `targetIdentifier` is
-`student_id` for students and `clt_id` for educators.
+Only full name is required for roster records; the other fields are optional. The response reports `does not create a login account`.
 
-Validation/authorization behavior:
+## Login page cleanup
 
-- Missing admin credentials: `400`
-- Wrong admin password: `401`
-- Non-privileged account: `403`
-- Invalid role/source/contact/email: `400`
-- Account not found in the selected store: `404`
-- Missing/unknown Accounts roster ID: `400` / `404`
-- Duplicate phone or email: `409`
-- Missing full name or both contact fields empty: `400`
+`/educator-login` and `/join-student` now redirect to the single clean `/Teacher portal` and `/Student portal` login screens. The old duplicate marketing/login layouts, duplicate brand rows, "secure access" badge and login tabs are no longer shown. Both pages now include:
 
-## Files
+- A focused sign-in card with only the required fields
+- **Forgot password?** with **New password + Confirm Password**
+- Real **Continue with Google** (when Firebase is configured)
+- **Create new account** with full name, email, phone, qualification/specialization (educators), password, and **Confirm Password**
+- Client and server validation for matching passwords; new registrations are created as pending for admin/supervisor approval
 
-- `src/AdminAccountEditModal.jsx` — edit dialog (portal, fields, validation,
-  saving/error states, Escape/backdrop close).
-- `src/admin-edit.css` — modal, notice, and blue edit-icon styles.
-- `src/App.jsx` — edit action buttons, source-aware people display, save
-  handler, refresh/notice flow.
-- `src/main.jsx` — imports the modal stylesheet.
-- `server/index.js` — source-tagged admin users list and account update route.
-- `server/accountsDb.js` — roster name update across matching Accounts entries.
-- `server/authDb.js` — schema-flexible account listing and PostgreSQL profile
-  lookup/update helpers.
-- `server/db.js` — local JSON account lookup/update helpers and uniqueness
-  handling.
-- `tests/admin-account-edit.test.mjs` — seven integration tests covering both
-  stores, linked-copy sync, educator fields, legacy duplicate contacts,
-  roster-only student/educator names, auth, validation, and conflicts.
-
-## Verification
-
-- `npm test` — 58 tests pass (51 existing FCM/push tests plus 7 new edit tests).
-- `npm run build` — production build passes.
-- Browser smoke test against an isolated local data copy and a temporary
-  PostgreSQL student verified:
-  - The default People page shows 20 edit controls.
-  - Roster-only student and educator modals open as "Edit roster name" with
-    only the full-name field; saves update the Accounts rows.
-  - Login-linked student modal opens with PostgreSQL source and correct
-    prefill; save updates the row and PostgreSQL record.
-  - Local educator modal opens with local source and qualification/
-    specialization fields; save updates the row and local JSON record.
-  - Required-name client validation works.
-  - The edit flow logs no page or console errors.
+Legacy links on the home page now point to these canonical login portals.

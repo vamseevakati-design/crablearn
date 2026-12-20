@@ -200,6 +200,33 @@
   font-size: 0.77rem;
 }
 
+.admin-edit-password-block {
+  margin-top: 0.9rem;
+  padding: 0.85rem;
+  border: 1px solid #e2e9f1;
+  border-radius: 0.65rem;
+  background: #f8fafd;
+}
+
+.admin-edit-section-title {
+  display: block;
+  margin-bottom: 0.6rem;
+  color: #475569;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.admin-edit-password-block .admin-edit-hint {
+  margin: 0.55rem 0 0;
+  font-size: 0.7rem;
+}
+
+.admin-edit-password-block .admin-edit-grid {
+  gap: 0.65rem;
+}
+
 @media (max-width: 600px) {
   .admin-edit-backdrop {
     align-items: flex-end;

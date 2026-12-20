@@ -493,6 +493,23 @@ export function updateLocalAccountProfile({
   return target;
 }
 
+export function updateLocalAccountPassword(role, id, newPassword) {
+  const normalizedRole = String(role || "").trim().toLowerCase();
+  const numericId = Number(id);
+  const password = String(newPassword || "");
+  if (!["student", "teacher"].includes(normalizedRole) || !Number.isFinite(numericId) || numericId <= 0 || password.length < 6) {
+    return null;
+  }
+  const target = accountCollectionForRole(normalizedRole).find((account) => Number(account.id) === numericId);
+  if (!target) {
+    return null;
+  }
+  target.password = password;
+  target.updated_at = new Date().toISOString();
+  saveData();
+  return target;
+}
+
 export function toPublicUser(user) {
   if (!user) {
     return null;

@@ -5,10 +5,12 @@ function initialForm(person) {
   const user = person?.loginUser || {};
   return {
     fullName: user.full_name || person?.fullName || "",
-    phone: user.phone || "",
-    email: user.email || "",
-    qualification: user.qualification || "",
-    specialization: user.specialization || ""
+    phone: user.phone || person?.phone || "",
+    email: user.email || person?.email || "",
+    qualification: user.qualification || person?.qualification || "",
+    specialization: user.specialization || person?.specialization || "",
+    newPassword: "",
+    confirmPassword: ""
   };
 }
 
@@ -76,6 +78,8 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
     const fullName = form.fullName.trim();
     const phone = form.phone.trim();
     const email = form.email.trim().toLowerCase();
+    const newPassword = form.newPassword;
+    const confirmPassword = form.confirmPassword;
     if (!fullName) {
       setError("Full name is required.");
       return;
@@ -84,9 +88,23 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
       setError("Provide at least one phone number or email address.");
       return;
     }
-    if (hasLogin && email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       setError("Enter a valid email address.");
       return;
+    }
+    if (hasLogin && (newPassword || confirmPassword)) {
+      if (!newPassword) {
+        setError("Enter a new password, or clear the Confirm password field to leave the password unchanged.");
+        return;
+      }
+      if (newPassword !== confirmPassword) {
+        setError("New password and Confirm password do not match.");
+        return;
+      }
+      if (newPassword.length < 6) {
+        setError("New password must be at least 6 characters.");
+        return;
+      }
     }
     setSaving(true);
     setError("");
@@ -97,13 +115,20 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
         ...(isRosterOnly
           ? {
             targetSource: "roster",
-            targetIdentifier: person.identifier
+            targetIdentifier: person.identifier,
+            phone,
+            email,
+            ...(isEducator ? {
+              qualification: form.qualification.trim(),
+              specialization: form.specialization.trim()
+            } : {})
           }
           : {
             targetId: Number(loginUser.id),
             targetSource: loginUser.accountSource || "",
             phone,
             email,
+            ...(newPassword ? { newPassword, confirmPassword } : {}),
             ...(isEducator ? {
               qualification: form.qualification.trim(),
               specialization: form.specialization.trim()
@@ -145,7 +170,7 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
         <header className="admin-edit-head">
           <div>
             <span className="admin-edit-eyebrow">Edit {isEducator ? "educator" : "student"}</span>
-            <h3 id="adminEditAccountTitle">{isRosterOnly ? "Edit roster name" : "Edit profile"}</h3>
+            <h3 id="adminEditAccountTitle">{isRosterOnly ? "Edit roster details" : "Edit profile"}</h3>
             <p>{sourceLabel} · ID {hasLogin ? loginUser.id : person.identifier} · {status}</p>
           </div>
           <button
@@ -174,37 +199,33 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
                 disabled={saving}
               />
             </label>
-            {hasLogin ? (
-              <>
-                <label className="admin-edit-field">
-                  <span>Phone</span>
-                  <input
-                    name="phone"
-                    type="tel"
-                    value={form.phone}
-                    onChange={updateField("phone")}
-                    maxLength={40}
-                    autoComplete="off"
-                    placeholder="Phone number"
-                    disabled={saving}
-                  />
-                </label>
-                <label className="admin-edit-field">
-                  <span>Email</span>
-                  <input
-                    name="email"
-                    type="email"
-                    value={form.email}
-                    onChange={updateField("email")}
-                    maxLength={200}
-                    autoComplete="off"
-                    placeholder="name@example.com"
-                    disabled={saving}
-                  />
-                </label>
-              </>
-            ) : null}
-            {hasLogin && isEducator ? (
+            <label className="admin-edit-field">
+              <span>Phone{isRosterOnly ? " (optional)" : ""}</span>
+              <input
+                name="phone"
+                type="tel"
+                value={form.phone}
+                onChange={updateField("phone")}
+                maxLength={40}
+                autoComplete="off"
+                placeholder="Phone number"
+                disabled={saving}
+              />
+            </label>
+            <label className="admin-edit-field">
+              <span>Email{isRosterOnly ? " (optional)" : ""}</span>
+              <input
+                name="email"
+                type="email"
+                value={form.email}
+                onChange={updateField("email")}
+                maxLength={200}
+                autoComplete="off"
+                placeholder="name@example.com"
+                disabled={saving}
+              />
+            </label>
+            {isEducator ? (
               <>
                 <label className="admin-edit-field">
                   <span>Qualification</span>
@@ -231,15 +252,49 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
               </>
             ) : null}
           </div>
+          {hasLogin ? (
+            <div className="admin-edit-password-block">
+              <span className="admin-edit-section-title">Reset password (optional)</span>
+              <div className="admin-edit-grid">
+                <label className="admin-edit-field">
+                  <span>New password</span>
+                  <input
+                    name="newPassword"
+                    type="password"
+                    value={form.newPassword}
+                    onChange={updateField("newPassword")}
+                    maxLength={200}
+                    autoComplete="new-password"
+                    placeholder="Leave blank to keep current password"
+                    disabled={saving}
+                  />
+                </label>
+                <label className="admin-edit-field">
+                  <span>Confirm password</span>
+                  <input
+                    name="confirmPassword"
+                    type="password"
+                    value={form.confirmPassword}
+                    onChange={updateField("confirmPassword")}
+                    maxLength={200}
+                    autoComplete="new-password"
+                    placeholder="Re-enter new password"
+                    disabled={saving}
+                  />
+                </label>
+              </div>
+              <p className="admin-edit-hint">Leave both password fields blank to keep the current password. A new password takes effect at the next sign-in.</p>
+            </div>
+          ) : null}
           {isRosterOnly ? (
             <p className="admin-edit-hint">
-              This is a roster-only Accounts record. Its display name can be updated here for every Accounts
-              entry with this roster ID. Phone, email, qualification and login details require a linked login account.
+              This is a roster-only Accounts record. You can update the name, contact details and educator details saved
+              in the People directory. This does not create a login account or a password.
             </p>
           ) : (
             <p className="admin-edit-hint">
               Full name is required, along with at least one phone number or email address. Phone or email is
-              used to sign in, so a change takes effect on the next sign-in. The password is not changed here.
+              used to sign in, so a change takes effect on the next sign-in. The password changes only when you fill the optional password fields above.
             </p>
           )}
           {error ? (
