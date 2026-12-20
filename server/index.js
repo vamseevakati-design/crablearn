@@ -50,6 +50,7 @@ import {
   deleteAssignment,
   ensurePrivilegedAccounts,
   getAssignmentsForUser,
+  refreshAssignmentsCache,
   getClassesForUser,
   getDb,
   listAllClasses,
@@ -72,6 +73,7 @@ import {
   updateLocalAccountPassword,
   unlockStudent
 } from "./db.js";
+import { createPersistentAssignment, deletePersistentAssignment } from "./assignmentsDb.js";
 import {
   sendMeetingNotifications,
   sendApprovalStatusNotification,
@@ -146,6 +148,16 @@ function shouldUseDirectJunnuDb(roomId) {
 
 app.use(cors());
 app.use(express.json({ limit: "8mb" }));
+app.use(async (req, _res, next) => {
+  if (req.path.startsWith("/api/")) {
+    try {
+      await refreshAssignmentsCache();
+    } catch (_error) {
+      // Assignment persistence is best-effort when PostgreSQL is unavailable.
+    }
+  }
+  next();
+});
 
 app.get("/healthz", (_req, res) => {
   res.status(200).json({ ok: true, service: "crablearn-signaling" });
@@ -1688,7 +1700,7 @@ app.post("/api/classes/mine", async (req, res) => {
   } catch (_error) {
     // JSON class quotas remain when accounts data is unavailable.
   }
-  return res.json({ ok: true, classes });
+  return res.json({ ok: true, classes, assignments: getAssignmentsForUser(actor) });
 });
 
 app.post("/api/meetings", async (req, res) => {
@@ -2134,18 +2146,107 @@ app.patch("/api/admin/meetings/:id", async (req, res) => {
   }
 });
 
+async function resolveAssignmentLocalAccount({ role, id, source }) {
+  const normalizedRole = String(role || "").trim().toLowerCase();
+  const numericId = Number(id);
+  const sourceKey = String(source || "").trim().toLowerCase();
+  if (!Number.isFinite(numericId) || numericId <= 0) {
+    return null;
+  }
+  if (sourceKey !== "postgres") {
+    const local = findLocalAccountById(normalizedRole, numericId);
+    if (local && String(local.status || "approved").toLowerCase() === "approved") {
+      return local;
+    }
+    if (sourceKey === "local") {
+      return null;
+    }
+  }
+  let dbAccount = null;
+  try {
+    dbAccount = await getRegisteredAccountById(normalizedRole, numericId);
+  } catch (error) {
+    console.error("Assignment account lookup failed:", error.message);
+  }
+  if (!dbAccount || String(dbAccount.status || "approved").toLowerCase() !== "approved") {
+    return null;
+  }
+  let mirror = findLocalAccountByContact({ role: normalizedRole, phone: dbAccount.phone, email: dbAccount.email });
+  if (mirror) {
+    return mirror;
+  }
+  // Assignments reference the local identity used by the calendar/classroom
+  // store. If a PostgreSQL account has no local copy yet, create an internal
+  // mirror so it can still be mapped; its real login remains in PostgreSQL.
+  try {
+    mirror = createStudent({
+      fullName: dbAccount.full_name,
+      firstName: dbAccount.first_name || "",
+      lastName: dbAccount.last_name || "",
+      email: dbAccount.email || "",
+      phone: dbAccount.phone || "",
+      qualification: dbAccount.qualification || "",
+      specialization: dbAccount.specialization || "",
+      password: crypto.randomBytes(24).toString("hex"),
+      status: "approved",
+      role: normalizedRole
+    });
+    return mirror;
+  } catch (error) {
+    console.error("Assignment local mirror creation failed:", error.message);
+    return null;
+  }
+}
+
 app.post("/api/admin/assignments", async (req, res) => {
   const actor = requirePrivilegedActor(req, res);
   if (!actor) {
     return;
   }
-  const { studentId, teacherId } = req.body ?? {};
+  const { studentId, teacherId, studentSource, teacherSource } = req.body ?? {};
   try {
-    const assignment = createAssignment({
-      studentId,
-      teacherId,
-      mappedBy: actor.full_name
-    });
+    const student = await resolveAssignmentLocalAccount({ role: "student", id: studentId, source: studentSource });
+    const teacher = await resolveAssignmentLocalAccount({ role: "teacher", id: teacherId, source: teacherSource });
+    if (!student) {
+      return res.status(400).json({ ok: false, message: "Select an approved student account." });
+    }
+    if (!teacher) {
+      return res.status(400).json({ ok: false, message: "Select an approved educator account." });
+    }
+    await refreshAssignmentsCache(true);
+    const exists = listAssignments().some((item) => (
+      Number(item.student_id) === Number(student.id) && Number(item.teacher_id) === Number(teacher.id)
+    ));
+    if (exists) {
+      return res.status(409).json({ ok: false, message: "That student is already mapped to this educator." });
+    }
+    let assignment = null;
+    try {
+      const row = await createPersistentAssignment({
+        studentId: student.id,
+        teacherId: teacher.id,
+        mappedBy: actor.full_name
+      });
+      await refreshAssignmentsCache(true);
+      assignment = listAssignments().find((item) => Number(item.id) === Number(row.id)) || null;
+    } catch (persistError) {
+      if (String(persistError.message) === "ASSIGNMENT_EXISTS") {
+        return res.status(409).json({ ok: false, message: "That student is already mapped to this educator." });
+      }
+      if (String(persistError.code) === "ASSIGNMENT_DB_REQUIRED") {
+        const localAssignment = createAssignment({
+          studentId: student.id,
+          teacherId: teacher.id,
+          mappedBy: actor.full_name
+        });
+        assignment = listAssignments().find((item) => Number(item.id) === Number(localAssignment.id)) || localAssignment;
+      } else {
+        throw persistError;
+      }
+    }
+    if (!assignment) {
+      return res.status(500).json({ ok: false, message: "The mapping was saved but could not be loaded." });
+    }
     let pushNotifications = null;
     try {
       pushNotifications = await notifyAssignmentCreated({ assignment, requestedBy: actor });
@@ -2164,21 +2265,35 @@ app.post("/api/admin/assignments", async (req, res) => {
       return res.status(400).json({ ok: false, message: "Select an approved student account." });
     }
     if (String(error.message) === "TEACHER_NOT_FOUND") {
-      return res.status(400).json({ ok: false, message: "Select an educator account." });
+      return res.status(400).json({ ok: false, message: "Select an approved educator account." });
     }
     if (String(error.message) === "ASSIGNMENT_EXISTS") {
       return res.status(409).json({ ok: false, message: "That student is already mapped to this educator." });
     }
+    console.error("Assignment creation failed:", error.message);
     return res.status(500).json({ ok: false, message: "Could not save the mapping." });
   }
 });
 
-app.post("/api/admin/assignments/:id/remove", (req, res) => {
+app.post("/api/admin/assignments/:id/remove", async (req, res) => {
   const actor = requirePrivilegedActor(req, res);
   if (!actor) {
     return;
   }
-  const removed = deleteAssignment(req.params.id);
+  const numericId = Number(req.params.id);
+  await refreshAssignmentsCache(true);
+  let removed = false;
+  try {
+    if (Number.isFinite(numericId) && numericId >= 100000) {
+      removed = await deletePersistentAssignment(numericId);
+    } else {
+      removed = Boolean(deleteAssignment(numericId));
+    }
+  } catch (error) {
+    console.error("Mapping removal failed:", error.message);
+    return res.status(500).json({ ok: false, message: "Could not remove the mapping." });
+  }
+  await refreshAssignmentsCache(true);
   if (!removed) {
     return res.status(404).json({ ok: false, message: "Mapping not found." });
   }

@@ -1884,10 +1884,26 @@ function App() {
       if (payload?.ok && payload.classes) {
         setClassPack(payload.classes);
       }
+      if (payload?.ok && Array.isArray(payload.assignments)) {
+        setMappedRoster(payload.assignments);
+      }
     } catch (_error) {
       // Keep the class list from login when the refresh call is unavailable.
     }
   }
+
+  useEffect(() => {
+    if (!currentUser || !["student", "teacher"].includes(currentUserRole)) {
+      return;
+    }
+    if (!["dashboard", "live"].includes(portalScreen)) {
+      return;
+    }
+    if (!sessionPasswordRef.current && !pushSessionToken) {
+      return;
+    }
+    loadMyClasses(currentUser.phone || currentUser.full_name, sessionPasswordRef.current, pushSessionToken);
+  }, [portalScreen, currentUser?.id]);
 
   function openDirectRoom(assignment) {
     if (!assignment || !assignment.id) {
@@ -2702,13 +2718,21 @@ function App() {
 
   async function handleMapAssignment(event) {
     event.preventDefault();
-    if (!mapStudentId || !mapTeacherId) {
+    const parseChoice = (value) => {
+      const [source, ...rest] = String(value || "").split(":");
+      return { source: source || "local", id: Number(rest.join(":")) };
+    };
+    const studentChoice = parseChoice(mapStudentId);
+    const teacherChoice = parseChoice(mapTeacherId);
+    if (!Number.isFinite(studentChoice.id) || !Number.isFinite(teacherChoice.id)) {
       setAssignmentMessage("Choose one student and one educator to map.");
       return;
     }
     const result = await runAdminAction("/api/admin/assignments", {
-      studentId: Number(mapStudentId),
-      teacherId: Number(mapTeacherId)
+      studentId: studentChoice.id,
+      studentSource: studentChoice.source,
+      teacherId: teacherChoice.id,
+      teacherSource: teacherChoice.source
     });
     if (result?.ok) {
       setAssignmentMessage(result.message || "Student mapped with educator.");
@@ -2718,7 +2742,7 @@ function App() {
       setMapStudentId("");
       setMapTeacherId("");
     } else {
-      setAssignmentMessage("Could not save the mapping. Check supervisor password and try again.");
+      setAssignmentMessage(result?.message || "Could not save the mapping. Check supervisor password and try again.");
     }
   }
 
@@ -6053,7 +6077,7 @@ function App() {
                                     <select id="mapStudentId" value={mapStudentId} onChange={(event) => setMapStudentId(event.target.value)} required>
                                       <option value="">Select student</option>
                                       {directoryStudents.map((user) => (
-                                        <option key={user.id} value={user.id}>{`${user.full_name} (${user.phone})`}</option>
+                                        <option key={`${user.accountSource || "local"}-${user.id}`} value={`${user.accountSource || "local"}:${user.id}`}>{`${user.full_name} (${user.phone || user.email || "no contact"})`}</option>
                                       ))}
                                     </select>
                                   </label>
@@ -6062,7 +6086,7 @@ function App() {
                                     <select id="mapTeacherId" value={mapTeacherId} onChange={(event) => setMapTeacherId(event.target.value)} required>
                                       <option value="">Select educator</option>
                                       {directoryTeachers.map((user) => (
-                                        <option key={user.id} value={user.id}>{`${user.full_name} (${user.phone})`}</option>
+                                        <option key={`${user.accountSource || "local"}-${user.id}`} value={`${user.accountSource || "local"}:${user.id}`}>{`${user.full_name} (${user.phone || user.email || "no contact"})`}</option>
                                       ))}
                                     </select>
                                   </label>

@@ -4,6 +4,7 @@ import crypto from "crypto";
 import { fileURLToPath } from "url";
 import { updateRegisteredAccountPassword } from "./authDb.js";
 import { passwordOtpMaxAttempts } from "./passwordOtp.js";
+import { listPersistentAssignments } from "./assignmentsDb.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const bundledDbPath = path.join(__dirname, "../crablearn-data.json");
@@ -547,8 +548,41 @@ function hydrateAssignment(row) {
   };
 }
 
+let persistentAssignments = [];
+let persistentAssignmentsAt = 0;
+
+export async function refreshAssignmentsCache(force = false) {
+  const now = Date.now();
+  if (!force && now - persistentAssignmentsAt < 4000) {
+    return;
+  }
+  persistentAssignmentsAt = now;
+  try {
+    persistentAssignments = await listPersistentAssignments();
+  } catch (error) {
+    console.error("Assignments cache refresh failed:", error.message);
+  }
+}
+
 export function listAssignments() {
-  return data.assignments.map(hydrateAssignment).filter(Boolean);
+  return [...data.assignments, ...persistentAssignments].map(hydrateAssignment).filter(Boolean);
+}
+
+function assignmentAccountMatches(actor, account) {
+  if (!actor || !account) {
+    return false;
+  }
+  if (Number(actor.id) === Number(account.id)) {
+    return true;
+  }
+  const actorEmail = String(actor.email || "").trim().toLowerCase();
+  const accountEmail = String(account.email || "").trim().toLowerCase();
+  if (actorEmail && accountEmail && actorEmail === accountEmail) {
+    return true;
+  }
+  const actorPhone = String(actor.phone || "").replace(/\D/g, "").slice(-10);
+  const accountPhone = String(account.phone || "").replace(/\D/g, "").slice(-10);
+  return Boolean(actorPhone && accountPhone && actorPhone === accountPhone);
 }
 
 export function getAssignmentsForUser(user) {
@@ -559,10 +593,10 @@ export function getAssignmentsForUser(user) {
     return all;
   }
   if (role === "teacher") {
-    return all.filter((item) => Number(item.teacher_id) === userId);
+    return all.filter((item) => Number(item.teacher_id) === userId || assignmentAccountMatches(user, item.teacher));
   }
   if (role === "student") {
-    return all.filter((item) => Number(item.student_id) === userId);
+    return all.filter((item) => Number(item.student_id) === userId || assignmentAccountMatches(user, item.student));
   }
   return [];
 }
