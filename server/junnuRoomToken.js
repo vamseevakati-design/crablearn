@@ -39,6 +39,9 @@ export function createJunnuRoomToken({ actor, roomId, ttlSeconds = DEFAULT_TTL_S
     sub: String(actor.id),
     role: String(actor.role || "").trim().toLowerCase(),
     name: String(actor.full_name || actor.name || "Junnu user"),
+    phone: String(actor.phone || "").trim(),
+    email: String(actor.email || "").trim().toLowerCase(),
+    source: String(actor.accountSource || "").trim().toLowerCase(),
     room: String(roomId),
     iat: now,
     exp: now + ttl
@@ -89,6 +92,9 @@ export function verifyJunnuRoomToken(token, roomId) {
     role: String(payload.role || ""),
     full_name: String(payload.name || "Junnu user"),
     name: String(payload.name || "Junnu user"),
+    phone: String(payload.phone || ""),
+    email: String(payload.email || ""),
+    accountSource: String(payload.source || ""),
     roomId: String(roomId),
     viaRoomToken: true
   };
