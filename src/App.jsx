@@ -1483,9 +1483,9 @@ function App() {
     {
       id: "people",
       group: "Workspace",
-      label: "People",
+      label: "User Management",
       Icon: Users,
-      description: "Students, educators, and staff from login accounts and the Accounts roster.",
+      description: "Manage students, educators, staff, and their accounts.",
       count: adminPeopleRows.length
     },
     {
@@ -5439,7 +5439,7 @@ function App() {
                             <section className="admin-panel">
                               <div className="admin-panel-head">
                                 <div>
-                                  <h4>People directory</h4>
+                                  <h4>User directory</h4>
                                   <p>{adminFilteredPeople.length} matching record{adminFilteredPeople.length === 1 ? "" : "s"} from login accounts and the Accounts roster. Duplicate login records are merged; roster Account IDs distinguish people with the same name.</p>
                                 </div>
                               </div>
@@ -5454,7 +5454,7 @@ function App() {
                                     value={adminPeopleSearch}
                                     onChange={(event) => setAdminPeopleSearch(event.target.value)}
                                     placeholder="Name, phone, email, account ID, or role..."
-                                    aria-label="Search people"
+                                    aria-label="Search users"
                                   />
                                 </label>
                                 <label className="admin-filter-field">
@@ -5715,7 +5715,7 @@ function App() {
                                   </div>
                                   <div className="admin-table-footer">
                                     <span>
-                                      Showing {(adminPeoplePageSafe - 1) * ADMIN_TABLE_PAGE_SIZE + 1}–{Math.min(adminPeoplePageSafe * ADMIN_TABLE_PAGE_SIZE, adminFilteredPeople.length)} of {adminFilteredPeople.length} people
+                                    Showing {(adminPeoplePageSafe - 1) * ADMIN_TABLE_PAGE_SIZE + 1}–{Math.min(adminPeoplePageSafe * ADMIN_TABLE_PAGE_SIZE, adminFilteredPeople.length)} of {adminFilteredPeople.length} users
                                     </span>
                                     {adminPeoplePageCount > 1 ? (
                                       <div className="admin-pagination">
@@ -5741,7 +5741,7 @@ function App() {
                                   </div>
                                 </>
                               ) : (
-                                <div className="admin-empty">No people match these filters.</div>
+                              <div className="admin-empty">No users match these filters.</div>
                               )}
                             </section>
                           ) : null}
