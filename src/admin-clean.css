@@ -407,41 +407,117 @@
 }
 
 .admin-shell .admin-table thead th {
-  padding: 0.42rem 0.5rem;
+  padding: 0.5rem 0.55rem;
   border-bottom: 1px solid #e5ecf4;
-  background: #f7f9fc;
-  color: #728398;
-  font-size: 0.5rem;
+  background: #f4f7fb;
+  color: #4c627a;
+  font-size: 0.58rem;
   font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  white-space: nowrap;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.admin-shell .admin-table thead th .admin-sort-btn {
+  justify-content: flex-start;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  font-weight: 800;
   white-space: nowrap;
 }
 
+.admin-shell .admin-table thead th .admin-sort-btn:hover,
+.admin-shell .admin-table thead th .admin-sort-btn.active {
+  color: #0b6bcb;
+}
+
+.admin-shell .admin-table thead th:first-child,
+.admin-shell .admin-table tbody td:first-child {
+  width: 3.1rem;
+  min-width: 3.1rem;
+  text-align: center !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-shell .admin-table thead th:first-child {
+  color: #6d8198;
+}
+
+.admin-shell .admin-table tbody td:first-child {
+  color: #8394a8;
+  font-size: 0.62rem;
+  font-weight: 700;
+}
+
 .admin-shell .admin-table tbody td {
-  padding: 0.42rem 0.5rem;
+  padding: 0.5rem 0.55rem;
   border-bottom: 1px solid #eef2f7;
   color: #33475f;
-  font-size: 0.66rem;
+  font-size: 0.68rem;
   vertical-align: middle;
+  text-align: left;
+  height: 2.9rem;
 }
 
 .admin-shell .admin-table tbody tr.admin-data-row:hover {
   background: #f8fbff;
 }
 
-.admin-table--people {
-  table-layout: auto;
+.admin-shell .admin-table tbody tr.admin-data-row:nth-child(even) {
+  background: #fcfdff;
 }
 
-/* Hide index + secondary metrics so the directory stays focused */
-.admin-table--people thead th:nth-child(1),
+.admin-shell .admin-table thead th.admin-table-number,
+.admin-shell .admin-table tbody td.admin-table-number {
+  text-align: center !important;
+}
+
+.admin-shell .admin-table thead th.admin-action-head,
+.admin-shell .admin-table tbody td.admin-action-cell,
+.admin-shell .admin-table tbody td:last-child:has(.admin-icon-btn),
+.admin-shell .admin-table tbody td:last-child:has(.admin-action-stack) {
+  text-align: right !important;
+}
+
+.admin-shell .admin-table thead th .admin-sort-arrow {
+  color: #8195aa;
+  font-size: 0.52rem;
+}
+
+.admin-shell .admin-table tbody tr.admin-detail-row td {
+  height: auto;
+  padding: 0;
+  text-align: left !important;
+}
+
+.admin-shell .admin-table tbody tr.admin-detail-row td:first-child {
+  width: auto !important;
+  min-width: 0 !important;
+  text-align: left !important;
+}
+
+.admin-table--people {
+  table-layout: auto;
+  min-width: 62rem;
+}
+
+/* Hide secondary metrics so the directory stays focused */
 .admin-table--people thead th:nth-child(6),
 .admin-table--people thead th:nth-child(7),
-.admin-table--people tbody tr.admin-data-row td:nth-child(1),
 .admin-table--people tbody tr.admin-data-row td:nth-child(6),
 .admin-table--people tbody tr.admin-data-row td:nth-child(7) {
   display: none;
+}
+
+.admin-table--classes {
+  min-width: 61rem;
+}
+
+.admin-table--mappings {
+  min-width: 42rem;
 }
 
 .admin-shell .admin-avatar {

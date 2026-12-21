@@ -5663,16 +5663,16 @@ function App() {
                                     <table className="admin-table admin-table--people">
                                       <thead>
                                         <tr>
-                                          <th>s_no</th>
-                                          <AdminSortHeader label="name" column="name" sort={adminPeopleSort} onSort={sortAdminPeople} />
-                                          <AdminSortHeader label="role" column="role" sort={adminPeopleSort} onSort={sortAdminPeople} />
-                                          <AdminSortHeader label="account_id" column="identifier" sort={adminPeopleSort} onSort={sortAdminPeople} />
-                                          <AdminSortHeader label="contact" column="contact" sort={adminPeopleSort} onSort={sortAdminPeople} />
-                                          <AdminSortHeader label="scheduled_classes" column="scheduledClasses" sort={adminPeopleSort} onSort={sortAdminPeople} align="number" />
-                                          <AdminSortHeader label="accounts_records" column="accountRecords" sort={adminPeopleSort} onSort={sortAdminPeople} align="number" />
-                                          <AdminSortHeader label="mapping" column="mapping" sort={adminPeopleSort} onSort={sortAdminPeople} />
-                                          <AdminSortHeader label="login_status" column="status" sort={adminPeopleSort} onSort={sortAdminPeople} />
-                                          <th>action</th>
+                                          <th>S.No</th>
+                                          <AdminSortHeader label="Name" column="name" sort={adminPeopleSort} onSort={sortAdminPeople} />
+                                          <AdminSortHeader label="Role" column="role" sort={adminPeopleSort} onSort={sortAdminPeople} />
+                                          <AdminSortHeader label="Account ID" column="identifier" sort={adminPeopleSort} onSort={sortAdminPeople} />
+                                          <AdminSortHeader label="Contact" column="contact" sort={adminPeopleSort} onSort={sortAdminPeople} />
+                                          <AdminSortHeader label="Classes" column="scheduledClasses" sort={adminPeopleSort} onSort={sortAdminPeople} align="number" />
+                                          <AdminSortHeader label="Records" column="accountRecords" sort={adminPeopleSort} onSort={sortAdminPeople} align="number" />
+                                          <AdminSortHeader label="Mapping" column="mapping" sort={adminPeopleSort} onSort={sortAdminPeople} />
+                                          <AdminSortHeader label="Login Status" column="status" sort={adminPeopleSort} onSort={sortAdminPeople} />
+                                          <th className="admin-action-head">Actions</th>
                                         </tr>
                                       </thead>
                                       <tbody>
@@ -5975,15 +5975,15 @@ function App() {
                                     <table className="admin-table admin-table--classes">
                                       <thead>
                                         <tr>
-                                          <th>s_no</th>
-                                          <AdminSortHeader label="class_name" column="class" sort={adminClassSort} onSort={sortAdminClasses} />
-                                          <AdminSortHeader label="date_time" column="starts_at" sort={adminClassSort} onSort={sortAdminClasses} />
-                                          <AdminSortHeader label="educator" column="educator" sort={adminClassSort} onSort={sortAdminClasses} />
-                                          <AdminSortHeader label="students" column="students" sort={adminClassSort} onSort={sortAdminClasses} />
-                                          <AdminSortHeader label="mode" column="mode" sort={adminClassSort} onSort={sortAdminClasses} />
-                                          <AdminSortHeader label="duration" column="duration" sort={adminClassSort} onSort={sortAdminClasses} align="number" />
-                                          <AdminSortHeader label="status" column="status" sort={adminClassSort} onSort={sortAdminClasses} />
-                                          <th>action</th>
+                                          <th>S.No</th>
+                                          <AdminSortHeader label="Class Name" column="class" sort={adminClassSort} onSort={sortAdminClasses} />
+                                          <AdminSortHeader label="Date & Time" column="starts_at" sort={adminClassSort} onSort={sortAdminClasses} />
+                                          <AdminSortHeader label="Educator" column="educator" sort={adminClassSort} onSort={sortAdminClasses} />
+                                          <AdminSortHeader label="Students" column="students" sort={adminClassSort} onSort={sortAdminClasses} />
+                                          <AdminSortHeader label="Mode" column="mode" sort={adminClassSort} onSort={sortAdminClasses} />
+                                          <AdminSortHeader label="Duration" column="duration" sort={adminClassSort} onSort={sortAdminClasses} align="number" />
+                                          <AdminSortHeader label="Status" column="status" sort={adminClassSort} onSort={sortAdminClasses} />
+                                          <th className="admin-action-head">Actions</th>
                                         </tr>
                                       </thead>
                                       <tbody>
@@ -6193,11 +6193,11 @@ function App() {
                                     <table className="admin-table admin-table--mappings">
                                       <thead>
                                         <tr>
-                                          <th>s_no</th>
-                                          <AdminSortHeader label="student_name" column="student" sort={adminLiveMappingSort} onSort={sortAdminLiveMappings} />
-                                          <AdminSortHeader label="teacher_name" column="teacher" sort={adminLiveMappingSort} onSort={sortAdminLiveMappings} />
-                                          <AdminSortHeader label="classes" column="classes" sort={adminLiveMappingSort} onSort={sortAdminLiveMappings} align="number" />
-                                          <th>action</th>
+                                          <th>S.No</th>
+                                          <AdminSortHeader label="Student" column="student" sort={adminLiveMappingSort} onSort={sortAdminLiveMappings} />
+                                          <AdminSortHeader label="Educator" column="teacher" sort={adminLiveMappingSort} onSort={sortAdminLiveMappings} />
+                                          <AdminSortHeader label="Classes" column="classes" sort={adminLiveMappingSort} onSort={sortAdminLiveMappings} align="number" />
+                                          <th className="admin-action-head">Actions</th>
                                         </tr>
                                       </thead>
                                       <tbody>
@@ -6321,12 +6321,12 @@ function App() {
                                       <table className="admin-table admin-table--mappings">
                                         <thead>
                                           <tr>
-                                            <th>s_no</th>
-                                            <AdminSortHeader label="student_name" column="student" sort={adminRosterMappingSort} onSort={sortAdminRosterMappings} />
-                                            <AdminSortHeader label="student_id" column="student_id" sort={adminRosterMappingSort} onSort={sortAdminRosterMappings} />
-                                            <AdminSortHeader label="teacher_name" column="teacher" sort={adminRosterMappingSort} onSort={sortAdminRosterMappings} />
-                                            <AdminSortHeader label="clt_id" column="clt_id" sort={adminRosterMappingSort} onSort={sortAdminRosterMappings} />
-                                            <AdminSortHeader label="accounts_records" column="records" sort={adminRosterMappingSort} onSort={sortAdminRosterMappings} align="number" />
+                                            <th>S.No</th>
+                                            <AdminSortHeader label="Student" column="student" sort={adminRosterMappingSort} onSort={sortAdminRosterMappings} />
+                                            <AdminSortHeader label="Student ID" column="student_id" sort={adminRosterMappingSort} onSort={sortAdminRosterMappings} />
+                                            <AdminSortHeader label="Educator" column="teacher" sort={adminRosterMappingSort} onSort={sortAdminRosterMappings} />
+                                            <AdminSortHeader label="Educator ID" column="clt_id" sort={adminRosterMappingSort} onSort={sortAdminRosterMappings} />
+                                            <AdminSortHeader label="Accounts Records" column="records" sort={adminRosterMappingSort} onSort={sortAdminRosterMappings} align="number" />
                                           </tr>
                                         </thead>
                                         <tbody>
