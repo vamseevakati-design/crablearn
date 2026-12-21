@@ -669,6 +669,117 @@
   line-height: 1.5;
 }
 
+.admin-live-rooms {
+  margin-bottom: 0.7rem;
+  background: linear-gradient(120deg, #f7fbff 0%, #f2f8ff 100%);
+  border-color: #d5e4f5;
+}
+
+.admin-live-rooms .admin-block-head {
+  align-items: flex-start;
+  gap: 0.6rem;
+}
+
+.admin-live-rooms .admin-block-head p {
+  margin: 0.14rem 0 0;
+  color: #6b7f94;
+  font-size: 0.62rem;
+  line-height: 1.45;
+}
+
+.admin-live-room-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex: 0 0 auto;
+}
+
+.admin-live-count {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.6rem;
+  padding: 0.2rem 0.48rem;
+  border: 1px solid #dbe6f1;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #667b91;
+  font-size: 0.56rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.admin-live-count.is-live {
+  border-color: #a7e8bd;
+  background: #ebfff1;
+  color: #12813b;
+}
+
+.admin-live-room-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: 0.45rem;
+  margin-top: 0.5rem;
+}
+
+.admin-live-room {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.55rem 0.6rem;
+  border: 1px solid #d9e7f5;
+  border-radius: 9px;
+  background: #ffffff;
+}
+
+.admin-live-room-info {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.admin-live-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  width: fit-content;
+  color: #12813b;
+  font-size: 0.5rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.admin-live-badge span {
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.14);
+}
+
+.admin-live-room-info strong {
+  overflow: hidden;
+  color: #14304c;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-live-room-info small {
+  color: #73869a;
+  font-size: 0.56rem;
+}
+
+.admin-live-room .admin-btn {
+  flex: 0 0 auto;
+  min-height: 1.9rem;
+  padding: 0.3rem 0.58rem;
+  border-radius: 7px;
+  font-size: 0.62rem;
+}
+
 /* Responsive */
 @media (max-width: 1100px) {
   .admin-shell {

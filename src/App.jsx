@@ -1321,6 +1321,9 @@ function App() {
   const [adminUsersLoading, setAdminUsersLoading] = useState(false);
   const [adminUsers, setAdminUsers] = useState([]);
   const [adminClasses, setAdminClasses] = useState([]);
+  const [adminLiveRooms, setAdminLiveRooms] = useState([]);
+  const [adminLiveRoomsBusy, setAdminLiveRoomsBusy] = useState(false);
+  const [adminLiveRoomsError, setAdminLiveRoomsError] = useState("");
   const [adminRoster, setAdminRoster] = useState({ students: [], teachers: [], mappings: [] });
   const [adminPeopleFilter, setAdminPeopleFilter] = useState("all");
   const [adminPeopleStatusFilter, setAdminPeopleStatusFilter] = useState("all");
@@ -2684,6 +2687,45 @@ function App() {
     }
   }, [portalScreen, currentUser?.id, isAdmin]);
 
+  async function loadAdminLiveRooms() {
+    if (!currentUser || !adminPassword) {
+      return;
+    }
+    setAdminLiveRoomsBusy(true);
+    setAdminLiveRoomsError("");
+    try {
+      const response = await fetch(`${apiBaseUrl}/api/admin/live-rooms`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          adminIdentifier: currentUser.full_name || currentUser.phone,
+          adminPassword
+        })
+      });
+      const payload = await response.json();
+      if (!response.ok || !payload?.ok) {
+        throw new Error(payload?.message || "Could not load active classrooms.");
+      }
+      setAdminLiveRooms(Array.isArray(payload.rooms) ? payload.rooms : []);
+    } catch (error) {
+      setAdminLiveRoomsError(error.message || "Could not load active classrooms.");
+    } finally {
+      setAdminLiveRoomsBusy(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!currentUser || !isAdmin || !adminPassword) {
+      return undefined;
+    }
+    if (portalScreen !== "admin-dashboard" || adminWorkspaceTab !== "classes") {
+      return undefined;
+    }
+    loadAdminLiveRooms();
+    const timer = window.setInterval(loadAdminLiveRooms, 12000);
+    return () => window.clearInterval(timer);
+  }, [portalScreen, adminWorkspaceTab, currentUser?.id, adminPassword, isAdmin]);
+
   useEffect(() => {
     setAdminPeoplePage(1);
   }, [adminPeopleFilter, adminPeopleStatusFilter, adminPeopleSearch, adminPeopleSort]);
@@ -3337,6 +3379,24 @@ function App() {
     const teacherOptions = adminPairFilter && selectedStudentId
       ? baseTeacherOptions.filter((person) => mappedRoster.some((item) => Number(item.student_id) === selectedStudentId && Number(item.teacher_id) === Number(person.id)))
       : baseTeacherOptions;
+    const adminM2m = isAdmin && meetingKind === "m2m";
+    const selectedM2mTeacherIds = meetingTeacherIds.map(Number);
+    const m2mTeacherOptions = baseTeacherOptions;
+    const m2mStudentOptions = adminM2m && selectedM2mTeacherIds.length
+      ? baseStudentOptions.filter((person) => mappedRoster.some((item) => selectedM2mTeacherIds.includes(Number(item.teacher_id)) && Number(item.student_id) === Number(person.id)))
+      : studentOptions;
+    function toggleM2mTeacher(id) {
+      const numericId = Number(id);
+      const nextIds = meetingTeacherIds.includes(numericId)
+        ? meetingTeacherIds.filter((item) => Number(item) !== numericId)
+        : [...meetingTeacherIds, numericId];
+      setMeetingTeacherIds(nextIds);
+      if (!isAdmin || !nextIds.length) {
+        return;
+      }
+      const allowedStudentIds = new Set(baseStudentOptions.filter((person) => mappedRoster.some((item) => nextIds.map(Number).includes(Number(item.teacher_id)) && Number(item.student_id) === Number(person.id))).map((person) => Number(person.id)));
+      setMeetingStudentIds((current) => current.filter((studentId) => allowedStudentIds.has(Number(studentId))));
+    }
     function handleScheduleStudentChange(value) {
       setMeetingStudentId(value);
       if (!adminPairFilter || !value) {
@@ -3416,26 +3476,27 @@ function App() {
           </>
         ) : (
           <>
+            {isAdmin ? (
+              <fieldset className="meeting-pick">
+                <legend>Educators</legend>
+                {m2mTeacherOptions.length ? m2mTeacherOptions.map((user) => (
+                  <label key={user.id}>
+                    <input type="checkbox" checked={meetingTeacherIds.includes(Number(user.id))} onChange={() => toggleM2mTeacher(user.id)} />
+                    {user.full_name}
+                  </label>
+                )) : <p>No mapped educators available to pick.</p>}
+              </fieldset>
+            ) : null}
             <fieldset className="meeting-pick">
-              <legend>Students</legend>
-              {studentOptions.length ? studentOptions.map((user) => (
+              <legend>Students{adminM2m && selectedM2mTeacherIds.length ? " (mapped to selected educators)" : ""}</legend>
+              {m2mStudentOptions.length ? m2mStudentOptions.map((user) => (
                 <label key={user.id}>
                   <input type="checkbox" checked={meetingStudentIds.includes(Number(user.id))} onChange={() => toggleMeetingPerson(meetingStudentIds, setMeetingStudentIds, user.id)} />
                   {user.full_name}
                 </label>
-              )) : <p>No students available to pick.</p>}
+              )) : <p>No students available to pick for the selected educator(s).</p>}
             </fieldset>
-            {isAdmin ? (
-              <fieldset className="meeting-pick">
-                <legend>Educators</legend>
-                {directoryTeachers.map((user) => (
-                  <label key={user.id}>
-                    <input type="checkbox" checked={meetingTeacherIds.includes(Number(user.id))} onChange={() => toggleMeetingPerson(meetingTeacherIds, setMeetingTeacherIds, user.id)} />
-                    {user.full_name}
-                  </label>
-                ))}
-              </fieldset>
-            ) : null}
+            {adminM2m && !selectedM2mTeacherIds.length ? <p className="schedule-empty">Select one or more educators first to filter the student list to their mapped students.</p> : null}
           </>
         )}
         {currentUserRole === "student" && !teacherOptions.length ? (
@@ -5946,6 +6007,43 @@ function App() {
 
                           {adminWorkspaceTab === "classes" ? (
                             <section className="admin-panel">
+                              <div className="admin-section-block admin-live-rooms">
+                                <div className="admin-block-head">
+                                  <div>
+                                    <h5>Live now — instant classrooms</h5>
+                                    <p>Join any active instant class as a supervisor. Upcoming and live scheduled classes can be joined from the list below.</p>
+                                  </div>
+                                  <div className="admin-live-room-actions">
+                                    <span className={`admin-live-count${adminLiveRooms.length ? " is-live" : ""}`}>{adminLiveRooms.length ? `${adminLiveRooms.length} live` : "No instant rooms active"}</span>
+                                    <button className="admin-btn admin-btn--ghost admin-btn--small" type="button" onClick={loadAdminLiveRooms} disabled={adminLiveRoomsBusy}>
+                                      {adminLiveRoomsBusy ? "Refreshing..." : "Refresh"}
+                                    </button>
+                                  </div>
+                                </div>
+                                {adminLiveRoomsError ? <p className="admin-inline-message" role="alert">{adminLiveRoomsError}</p> : null}
+                                {adminLiveRooms.length ? (
+                                  <div className="admin-live-room-grid">
+                                    {adminLiveRooms.map((room) => (
+                                      <article className="admin-live-room" key={room.room_id}>
+                                        <div className="admin-live-room-info">
+                                          <span className="admin-live-badge"><span /> Live</span>
+                                          <strong>{room.student?.full_name || "Student"} ↔ {room.teacher?.full_name || "Educator"}</strong>
+                                          <small>Instant 1 to 1 · {room.active_peer_count || 1} participant{(room.active_peer_count || 1) === 1 ? "" : "s"} online</small>
+                                        </div>
+                                        <button
+                                          className="admin-btn admin-btn--primary"
+                                          type="button"
+                                          onClick={() => joinScheduledClass(room)}
+                                        >
+                                          Join class
+                                        </button>
+                                      </article>
+                                    ))}
+                                  </div>
+                                ) : (
+                                  <p className="admin-mapping-note">No instant classroom is active right now. As soon as a student or educator starts one, a Join class button will appear here automatically.</p>
+                                )}
+                              </div>
                               <div className="admin-panel-head admin-panel-head--split">
                                 <div>
                                   <h4>All scheduled classes</h4>

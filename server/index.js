@@ -75,7 +75,7 @@ import {
   updateLocalAccountPassword,
   unlockStudent
 } from "./db.js";
-import { createPersistentAssignment, deletePersistentAssignment } from "./assignmentsDb.js";
+import { createPersistentAssignment, deletePersistentAssignment, listActiveDirectRooms } from "./assignmentsDb.js";
 import { saveRosterLoginAccount } from "./rosterLoginsDb.js";
 import {
   sendMeetingNotifications,
@@ -2433,6 +2433,55 @@ async function syncRosterAssignments({ newPassword }) {
   await refreshAssignmentsCache(true);
   return { createdMappings, skipped, createdLogins, totalPairs: pairs.length };
 }
+
+app.post("/api/admin/live-rooms", async (req, res) => {
+  const actor = requirePrivilegedActor(req, res);
+  if (!actor) {
+    return;
+  }
+  try {
+    await refreshAssignmentsCache(true);
+    const activeRows = await listActiveDirectRooms();
+    const assignments = listAssignments();
+    const nowIso = new Date().toISOString();
+    const rooms = activeRows.map((row) => {
+      const roomId = String(row.room_id || "");
+      const match = roomId.match(/^Direct-(\d+)$/i);
+      const assignmentId = match ? Number(match[1]) : 0;
+      const assignment = assignments.find((item) => Number(item.id) === assignmentId);
+      if (!assignment || !assignment.student || !assignment.teacher) {
+        return null;
+      }
+      const activeNames = Array.isArray(row.names) ? row.names.filter(Boolean) : [];
+      return {
+        id: assignment.id,
+        meeting_id: null,
+        room_id: roomId,
+        kind: "o2o",
+        subject: "Instant live class",
+        title: "Instant live class",
+        mode_label: "1 to 1",
+        platform: "Junnu",
+        starts_at: nowIso,
+        started_at: nowIso,
+        status: "live",
+        duration_min: 60,
+        student_id: assignment.student_id,
+        teacher_id: assignment.teacher_id,
+        student: assignment.student,
+        teacher: assignment.teacher,
+        participant_ids: [assignment.student_id, assignment.teacher_id].filter(Boolean),
+        active_peer_count: Number(row.peer_count) || activeNames.length,
+        active_names: activeNames,
+        last_seen: row.last_seen
+      };
+    }).filter(Boolean);
+    return res.json({ ok: true, rooms });
+  } catch (error) {
+    console.error("Active classroom list failed:", error.message);
+    return res.status(500).json({ ok: false, message: "Could not load active classrooms." });
+  }
+});
 
 app.post("/api/admin/assignments", async (req, res) => {
   const actor = requirePrivilegedActor(req, res);

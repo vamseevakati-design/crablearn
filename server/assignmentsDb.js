@@ -75,3 +75,28 @@ export async function deletePersistentAssignment(id) {
   const result = await queryAuthDatabase("DELETE FROM app_assignments WHERE id = $1", [Number(id)]);
   return Number(result.rowCount) > 0;
 }
+
+export async function listActiveDirectRooms() {
+  if (!isAuthDbConfigured()) {
+    return [];
+  }
+  try {
+    const result = await queryAuthDatabase(`
+      SELECT room_id,
+             COUNT(*)::int AS peer_count,
+             JSON_AGG(DISTINCT name) AS names,
+             MAX(seen_at) AS last_seen
+      FROM junnu_direct_peers
+      WHERE seen_at > NOW() - INTERVAL '35 seconds'
+        AND room_id ~ '^Direct-[0-9]+$'
+      GROUP BY room_id
+      ORDER BY MAX(seen_at) DESC
+    `);
+    return result.rows;
+  } catch (error) {
+    if (String(error?.code) !== "42P01") {
+      console.error("Active direct classroom lookup failed:", error.message);
+    }
+    return [];
+  }
+}
