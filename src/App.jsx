@@ -1490,10 +1490,26 @@ function App() {
     (adminClassPageSafe - 1) * ADMIN_TABLE_PAGE_SIZE,
     adminClassPageSafe * ADMIN_TABLE_PAGE_SIZE
   );
+  const adminRosterMappingQuery = adminRosterMappingSearch.trim().toLowerCase();
   const adminLiveMappings = mappedRoster
     .slice()
     .sort((left, right) => compareAdminLiveMappings(left, right, adminLiveMappingSort, adminClasses));
-  const adminRosterMappingQuery = adminRosterMappingSearch.trim().toLowerCase();
+  const adminFilteredLiveMappings = adminLiveMappings.filter((mapping) => {
+    if (!adminRosterMappingQuery) {
+      return true;
+    }
+    return [
+      mapping.student?.full_name,
+      mapping.student?.phone,
+      mapping.student?.email,
+      mapping.student_id,
+      mapping.teacher?.full_name,
+      mapping.teacher?.phone,
+      mapping.teacher?.email,
+      mapping.teacher_id,
+      mapping.mapped_by
+    ].some((value) => String(value || "").toLowerCase().includes(adminRosterMappingQuery));
+  });
   const adminFilteredRosterMappings = adminRoster.mappings.filter((mapping) => {
     if (!adminRosterMappingQuery) {
       return true;
@@ -6148,12 +6164,31 @@ function App() {
                                 </div>
                               </div>
 
+                              <div className="admin-table-toolbar admin-mapping-search">
+                                <label className="admin-filter-field admin-filter-field--search">
+                                  <span>Search mappings</span>
+                                  <input
+                                    type="search"
+                                    value={adminRosterMappingSearch}
+                                    onChange={(event) => setAdminRosterMappingSearch(event.target.value)}
+                                    placeholder="Student, educator, Account ID, phone, or CLT ID..."
+                                    aria-label="Search mappings"
+                                  />
+                                </label>
+                                {adminRosterMappingSearch ? (
+                                  <button className="admin-btn admin-btn--ghost" type="button" onClick={() => setAdminRosterMappingSearch("")}>Clear search</button>
+                                ) : (
+                                  <span className="admin-mapping-search-hint">Search filters both lists as you type</span>
+                                )}
+                              </div>
+
                               <div className="admin-section-block">
                                 <div className="admin-block-head">
                                   <h5>Live-class mappings</h5>
-                                  <span className="admin-count-pill">{mappedRoster.length}</span>
+                                  <span className="admin-count-pill">{adminRosterMappingQuery ? `${adminFilteredLiveMappings.length} of ${mappedRoster.length}` : mappedRoster.length}</span>
                                 </div>
                                 {mappedRoster.length ? (
+                                  adminFilteredLiveMappings.length ? (
                                   <div className="admin-table-wrap">
                                     <table className="admin-table admin-table--mappings">
                                       <thead>
@@ -6166,7 +6201,7 @@ function App() {
                                         </tr>
                                       </thead>
                                       <tbody>
-                                        {adminLiveMappings.map((item, index) => {
+                                        {adminFilteredLiveMappings.map((item, index) => {
                                           const pairClasses = liveMappingClassCount(item, adminClasses);
                                           return (
                                             <tr key={`admin-mapping-${item.id}`}>
@@ -6198,6 +6233,9 @@ function App() {
                                       </tbody>
                                     </table>
                                   </div>
+                                  ) : (
+                                    <div className="admin-empty admin-empty--small">No live-class mappings match this search.</div>
+                                  )
                                 ) : (
                                   <div className="admin-empty admin-empty--small">No live-class mappings yet.</div>
                                 )}
@@ -6275,20 +6313,7 @@ function App() {
                               <div className="admin-section-block">
                                 <div className="admin-block-head">
                                   <h5>Accounts roster mappings</h5>
-                                  <span className="admin-count-pill">{adminRoster.mappings.length}</span>
-                                </div>
-                                <div className="admin-table-toolbar admin-table-toolbar--compact">
-                                  <label className="admin-filter-field admin-filter-field--search">
-                                    <span>search_mappings</span>
-                                    <input
-                                      type="search"
-                                      value={adminRosterMappingSearch}
-                                      onChange={(event) => setAdminRosterMappingSearch(event.target.value)}
-                                      placeholder="Student, educator, student ID, or CLT ID..."
-                                      aria-label="Search Accounts roster mappings"
-                                    />
-                                  </label>
-                                  <button className="admin-btn admin-btn--ghost" type="button" onClick={() => setAdminRosterMappingSearch("")}>Clear</button>
+                                  <span className="admin-count-pill">{adminRosterMappingQuery ? `${adminFilteredRosterMappings.length} of ${adminRoster.mappings.length}` : adminRoster.mappings.length}</span>
                                 </div>
                                 {adminVisibleRosterMappings.length ? (
                                   <>
