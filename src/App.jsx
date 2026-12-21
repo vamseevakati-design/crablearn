@@ -728,6 +728,14 @@ function isAccountsSummaryName(value) {
   return /^(CMC|COC|TEC)\b|CURRENT MONTH CLASS|CARRY OVER CLASSES|TOTAL ELIGIBLE CLASS/i.test(String(value || "").trim());
 }
 
+function formatAdminDisplayLabel(value) {
+  const text = String(value || "").replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+  if (!text) {
+    return "—";
+  }
+  return text.split(" ").map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase()).join(" ");
+}
+
 function buildAdminPeopleRows({ users, roster, classes, assignments }) {
   const accountUsers = (Array.isArray(users) ? users : []).filter((user) => !(
     String(user?.role || "").toLowerCase() === "student" && isAccountsSummaryName(user.full_name)
@@ -5627,7 +5635,7 @@ function App() {
                               ) : null}
                               <div className="admin-table-toolbar">
                                 <label className="admin-filter-field admin-filter-field--search">
-                                  <span>search</span>
+                                  <span>Search</span>
                                   <input
                                     type="search"
                                     value={adminPeopleSearch}
@@ -5637,22 +5645,22 @@ function App() {
                                   />
                                 </label>
                                 <label className="admin-filter-field">
-                                  <span>role</span>
+                                  <span>Role</span>
                                   <select value={adminPeopleFilter} onChange={(event) => setAdminPeopleFilter(event.target.value)} aria-label="Filter by role">
-                                    <option value="all">all_roles</option>
-                                    <option value="students">students ({adminStudentRows.length})</option>
-                                    <option value="educators">educators ({adminEducatorRows.length})</option>
-                                    <option value="staff">staff ({adminStaffRows.length})</option>
+                                    <option value="all">All roles</option>
+                                    <option value="students">Students ({adminStudentRows.length})</option>
+                                    <option value="educators">Educators ({adminEducatorRows.length})</option>
+                                    <option value="staff">Staff ({adminStaffRows.length})</option>
                                   </select>
                                 </label>
                                 <label className="admin-filter-field">
-                                  <span>status</span>
+                                  <span>Status</span>
                                   <select value={adminPeopleStatusFilter} onChange={(event) => setAdminPeopleStatusFilter(event.target.value)} aria-label="Filter by status">
-                                    <option value="all">all_statuses</option>
-                                    <option value="approved">approved</option>
-                                    <option value="pending">pending</option>
-                                    <option value="denied">denied</option>
-                                    <option value="roster">roster_only_no_login</option>
+                                    <option value="all">All statuses</option>
+                                    <option value="approved">Approved</option>
+                                    <option value="pending">Pending</option>
+                                    <option value="denied">Denied</option>
+                                    <option value="roster">No login (roster only)</option>
                                   </select>
                                 </label>
                                 <button className="admin-btn admin-btn--ghost" type="button" onClick={clearAdminPeopleFilters}>Clear</button>
@@ -5683,8 +5691,8 @@ function App() {
                                           const supportsClasses = ["student", "teacher"].includes(person.role);
                                           const isExpanded = expandedAdminPersonKey === person.key;
                                           const sourceLabel = person.rosterEntry
-                                            ? (person.loginUser ? "login_account_and_accounts_roster" : "accounts_roster")
-                                            : "login_account";
+                                            ? (person.loginUser ? "Login account + Accounts roster" : "Accounts roster only")
+                                            : "Login account only";
                                           return (
                                             <Fragment key={person.key}>
                                               <tr
@@ -5708,7 +5716,7 @@ function App() {
                                                   </button>
                                                 </td>
                                                 <td>
-                                                  <span className={`admin-badge admin-role-badge admin-role-badge--${person.role}`}>{toSnakeCase(person.role)}</span>
+                                                  <span className={`admin-badge admin-role-badge admin-role-badge--${person.role}`}>{person.role === "teacher" ? "Educator" : formatAdminDisplayLabel(person.role)}</span>
                                                 </td>
                                                 <td>
                                                   {person.identifier ? <code className="admin-code">{person.identifier}</code> : <span className="admin-cell-muted">—</span>}
@@ -5736,9 +5744,9 @@ function App() {
                                                 </td>
                                                 <td>
                                                   {person.status === "roster" ? (
-                                                    <span className="admin-badge admin-badge--muted">no_login</span>
+                                                    <span className="admin-badge admin-badge--muted">No Login</span>
                                                   ) : (
-                                                    <span className={`admin-badge admin-badge--${person.status}`}>{toSnakeCase(person.status)}</span>
+                                                    <span className={`admin-badge admin-badge--${person.status}`}>{formatAdminDisplayLabel(person.status)}</span>
                                                   )}
                                                 </td>
                                                 <td className="admin-action-cell">
@@ -5934,7 +5942,7 @@ function App() {
                                 </div>
                                 <div className="admin-toolbar-actions">
                                   <div className="admin-segmented" role="tablist" aria-label="Class filters">
-                                    {[["all", "all"], ["upcoming", "upcoming"]].map(([value, label]) => (
+                                    {[["all", "All classes"], ["upcoming", "Upcoming"]].map(([value, label]) => (
                                       <button
                                         key={value}
                                         type="button"
@@ -5958,7 +5966,7 @@ function App() {
                               </div>
                               <div className="admin-table-toolbar admin-table-toolbar--compact admin-classes-toolbar">
                                 <label className="admin-filter-field admin-filter-field--search">
-                                  <span>search_classes</span>
+                                  <span>Search classes</span>
                                   <input
                                     type="search"
                                     value={adminClassSearch}
@@ -6018,7 +6026,7 @@ function App() {
                                                 <td>{formatClassWhen(session.starts_at)}</td>
                                                 <td>{participants.teachers}</td>
                                                 <td>{participants.students}</td>
-                                                <td>{toSnakeCase(session.mode_label || "1 to 1")}{session.platform ? ` · ${toSnakeCase(session.platform)}` : ""}</td>
+                                                <td>{`${formatAdminDisplayLabel(session.mode_label || "1 to 1")}${session.platform ? ` · ${String(session.platform).toLowerCase() === "junnu" ? "Junnu" : formatAdminDisplayLabel(session.platform)}` : ""}`}</td>
                                                 <td className="admin-table-number">{Number(session.duration_min) || 45} min</td>
                                                 <td>
                                                   <span className={`admin-badge admin-badge--class-${state.key}`}>{statusLabel}</span>
@@ -6071,7 +6079,7 @@ function App() {
                                                         </div>
                                                         <div className="admin-detail-item">
                                                           <span>mode</span>
-                                                          <strong>{toSnakeCase(session.mode_label || "1 to 1")}{session.platform ? ` · ${toSnakeCase(session.platform)}` : ""}</strong>
+                                                          <strong>{`${formatAdminDisplayLabel(session.mode_label || "1 to 1")}${session.platform ? ` · ${String(session.platform).toLowerCase() === "junnu" ? "Junnu" : formatAdminDisplayLabel(session.platform)}` : ""}`}</strong>
                                                         </div>
                                                         <div className="admin-detail-item">
                                                           <span>duration</span>

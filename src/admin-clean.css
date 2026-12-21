@@ -534,6 +534,22 @@
   color: #12263f;
 }
 
+.admin-shell .admin-row-trigger,
+.admin-shell .admin-class-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  text-align: left;
+  gap: 0.4rem;
+}
+
+.admin-shell .admin-row-trigger .admin-row-title,
+.admin-shell .admin-class-trigger .admin-row-title {
+  justify-content: flex-start;
+  text-align: left;
+}
+
 .admin-shell .admin-name-cell small,
 .admin-shell .admin-row-title small {
   font-size: 0.57rem;
