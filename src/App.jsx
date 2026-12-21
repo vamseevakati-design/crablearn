@@ -736,6 +736,17 @@ function formatAdminDisplayLabel(value) {
   return text.split(" ").map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase()).join(" ");
 }
 
+function formatAdminModeLabel(value) {
+  const text = String(value || "1 to 1").replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
+  if (text === "1 to 1") {
+    return "1 to 1";
+  }
+  if (text === "many to many") {
+    return "Many to many";
+  }
+  return formatAdminDisplayLabel(text);
+}
+
 function buildAdminPeopleRows({ users, roster, classes, assignments }) {
   const accountUsers = (Array.isArray(users) ? users : []).filter((user) => !(
     String(user?.role || "").toLowerCase() === "student" && isAccountsSummaryName(user.full_name)
@@ -6026,10 +6037,10 @@ function App() {
                                                 <td>{formatClassWhen(session.starts_at)}</td>
                                                 <td>{participants.teachers}</td>
                                                 <td>{participants.students}</td>
-                                                <td>{`${formatAdminDisplayLabel(session.mode_label || "1 to 1")}${session.platform ? ` · ${String(session.platform).toLowerCase() === "junnu" ? "Junnu" : formatAdminDisplayLabel(session.platform)}` : ""}`}</td>
+                                                <td>{`${formatAdminModeLabel(session.mode_label || "1 to 1")}${session.platform ? ` · ${String(session.platform).toLowerCase() === "junnu" ? "Junnu" : formatAdminDisplayLabel(session.platform)}` : ""}`}</td>
                                                 <td className="admin-table-number">{Number(session.duration_min) || 45} min</td>
                                                 <td>
-                                                  <span className={`admin-badge admin-badge--class-${state.key}`}>{statusLabel}</span>
+                                                  <span className={`admin-badge admin-badge--class-${state.key}`}>{formatAdminDisplayLabel(statusLabel)}</span>
                                                 </td>
                                                 <td className="admin-action-cell">
                                                   <div className="admin-action-stack">
@@ -6079,7 +6090,7 @@ function App() {
                                                         </div>
                                                         <div className="admin-detail-item">
                                                           <span>mode</span>
-                                                          <strong>{`${formatAdminDisplayLabel(session.mode_label || "1 to 1")}${session.platform ? ` · ${String(session.platform).toLowerCase() === "junnu" ? "Junnu" : formatAdminDisplayLabel(session.platform)}` : ""}`}</strong>
+                                                          <strong>{`${formatAdminModeLabel(session.mode_label || "1 to 1")}${session.platform ? ` · ${String(session.platform).toLowerCase() === "junnu" ? "Junnu" : formatAdminDisplayLabel(session.platform)}` : ""}`}</strong>
                                                         </div>
                                                         <div className="admin-detail-item">
                                                           <span>duration</span>
