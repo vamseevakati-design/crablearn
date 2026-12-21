@@ -724,9 +724,15 @@ function uniqueDirectoryNames(values) {
   return [...new Set((values || []).map((value) => String(value || "").trim()).filter(Boolean))];
 }
 
+function isAccountsSummaryName(value) {
+  return /^(CMC|COC|TEC)\b|CURRENT MONTH CLASS|CARRY OVER CLASSES|TOTAL ELIGIBLE CLASS/i.test(String(value || "").trim());
+}
+
 function buildAdminPeopleRows({ users, roster, classes, assignments }) {
-  const accountUsers = Array.isArray(users) ? users : [];
-  const rosterStudents = Array.isArray(roster?.students) ? roster.students : [];
+  const accountUsers = (Array.isArray(users) ? users : []).filter((user) => !(
+    String(user?.role || "").toLowerCase() === "student" && isAccountsSummaryName(user.full_name)
+  ));
+  const rosterStudents = (Array.isArray(roster?.students) ? roster.students : []).filter((entry) => !isAccountsSummaryName(entry?.student_name));
   const rosterTeachers = Array.isArray(roster?.teachers) ? roster.teachers : [];
   const rosterMappings = Array.isArray(roster?.mappings) ? roster.mappings : [];
   const classList = Array.isArray(classes) ? classes : [];
@@ -1337,6 +1343,7 @@ function App() {
   const pendingPasswordRequests = passwordChangeRequests.filter((request) => String(request.status || "").toLowerCase() === "pending");
   const educatorStudents = mappedRoster
     .map((item) => item.student)
+    .filter((person) => person && !isAccountsSummaryName(person.full_name))
     .filter((person, index, list) => person && list.findIndex((row) => Number(row.id) === Number(person.id)) === index);
   const learnerTeachers = mappedRoster
     .map((item) => item.teacher)
@@ -1390,6 +1397,7 @@ function App() {
     }
     return (mappedRoster || [])
       .filter((assignment) => assignment?.student && assignment?.teacher)
+      .filter((assignment) => !isAccountsSummaryName((role === "student" ? assignment.teacher : assignment.student)?.full_name))
       .map((assignment) => ({
         assignment,
         counterpart: role === "student" ? assignment.teacher : assignment.student
@@ -5557,7 +5565,7 @@ function App() {
                               <span className="admin-kpi-label">students</span>
                             </span>
                             <strong>{adminStudentRows.length}</strong>
-                            <small>{adminRoster.students.length} accounts_roster + {adminLoginOnlyStudentCount} login_only</small>
+                            <small>{adminStudentRows.filter((person) => person.rosterEntry).length} accounts_roster + {adminLoginOnlyStudentCount} login_only</small>
                           </button>
                           <button className="admin-kpi-card" type="button" onClick={() => openAdminPeople("educators")}>
                             <span className="admin-kpi-top">
@@ -5565,7 +5573,7 @@ function App() {
                               <span className="admin-kpi-label">educators</span>
                             </span>
                             <strong>{adminEducatorRows.length}</strong>
-                            <small>{adminRoster.teachers.length} accounts_roster + {adminLoginOnlyEducatorCount} login_only</small>
+                            <small>{adminEducatorRows.filter((person) => person.rosterEntry).length} accounts_roster + {adminLoginOnlyEducatorCount} login_only</small>
                           </button>
                           <button className="admin-kpi-card" type="button" onClick={() => openAdminTab("classes")}>
                             <span className="admin-kpi-top">
@@ -5759,7 +5767,7 @@ function App() {
                                               </tr>
                                               {isExpanded ? (
                                                 <tr className="admin-detail-row">
-                                                  <td colSpan={10}>
+                                                  <td colSpan={7}>
                                                     <div className="admin-detail-panel">
                                                       <div className="admin-detail-grid">
                                                         <div className="admin-detail-item">
