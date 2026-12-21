@@ -1533,7 +1533,14 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
   }
 
   const activePanel = peopleOpen ? "people" : chatOpen ? "chat" : notesOpen ? "notes" : profileOpen ? "profile" : "";
-  const roleLabel = String(userRole || "").toLowerCase() === "teacher" ? "Educator" : "Student";
+  const roleKey = String(userRole || "").toLowerCase();
+  const roleLabel = roleKey === "teacher"
+    ? "Educator"
+    : roleKey === "student"
+      ? "Student"
+      : ["admin", "supervisor"].includes(roleKey)
+        ? "Supervisor"
+        : "Participant";
 
   function toggleProfilePanel() {
     const opening = activePanel !== "profile";
