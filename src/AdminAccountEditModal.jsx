@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { combinePhoneNumber, countryCodes, splitPhoneNumber } from "./countryCodes";
+import { EDUCATOR_QUALIFICATION_OPTIONS, EDUCATOR_SPECIALIZATION_OPTIONS } from "./educatorOptions";
 
 function initialForm(person) {
   const user = person?.loginUser || {};
@@ -329,9 +330,12 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
                   <input
                     name="qualification"
                     type="text"
+                    list="adminEditQualificationOptions"
                     value={form.qualification}
                     onChange={updateField("qualification")}
                     maxLength={160}
+                    autoComplete="off"
+                    placeholder="Choose a qualification or type your own"
                     disabled={saving}
                   />
                 </label>
@@ -340,12 +344,16 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
                   <input
                     name="specialization"
                     type="text"
+                    list="adminEditSpecializationOptions"
                     value={form.specialization}
                     onChange={updateField("specialization")}
                     maxLength={160}
+                    autoComplete="off"
+                    placeholder="Choose a subject or type your own"
                     disabled={saving}
                   />
                 </label>
+                <p className="admin-edit-field-note admin-edit-options-note">Select a suggestion from the list — or simply type the exact qualification / subject if it is not listed.</p>
               </>
             ) : null}
             <label className="admin-edit-field admin-edit-field--wide">
@@ -428,6 +436,20 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
               <option key={option} value={option} />
             ))}
           </datalist>
+          {isEducator ? (
+            <>
+              <datalist id="adminEditQualificationOptions">
+                {EDUCATOR_QUALIFICATION_OPTIONS.map((option) => (
+                  <option key={option} value={option} />
+                ))}
+              </datalist>
+              <datalist id="adminEditSpecializationOptions">
+                {EDUCATOR_SPECIALIZATION_OPTIONS.map((option) => (
+                  <option key={option} value={option} />
+                ))}
+              </datalist>
+            </>
+          ) : null}
           {hasLogin ? (
             <div className="admin-edit-password-block">
               <span className="admin-edit-section-title">Reset password (optional)</span>

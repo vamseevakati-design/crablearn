@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { combinePhoneNumber, countryCodes } from "./countryCodes";
+import { EDUCATOR_QUALIFICATION_OPTIONS, EDUCATOR_SPECIALIZATION_OPTIONS } from "./educatorOptions";
 
 export default function AdminAddAccountModal({ initialRole = "student", onClose, onSave }) {
-  const [role, setRole] = useState(initialRole === "teacher" ? "teacher" : "student");
+  const role = initialRole === "teacher" ? "teacher" : "student";
   const [phoneCountryCode, setPhoneCountryCode] = useState("+91");
   const [form, setForm] = useState({
     fullName: "",
@@ -162,13 +163,6 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
         <form className="admin-edit-form" onSubmit={handleSubmit} noValidate>
           <div className="admin-edit-grid">
             <label className="admin-edit-field admin-edit-field--wide">
-              <span>Account type</span>
-              <select name="role" value={role} onChange={(event) => setRole(event.target.value)} disabled={saving}>
-                <option value="student">Student</option>
-                <option value="teacher">Educator</option>
-              </select>
-            </label>
-            <label className="admin-edit-field admin-edit-field--wide">
               <span>Full name</span>
               <input
                 name="fullName"
@@ -277,9 +271,12 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
                   <input
                     name="qualification"
                     type="text"
+                    list="adminAddQualificationOptions"
                     value={form.qualification}
                     onChange={updateField("qualification")}
                     maxLength={160}
+                    autoComplete="off"
+                    placeholder="Choose a qualification or type your own"
                     disabled={saving}
                   />
                 </label>
@@ -288,12 +285,16 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
                   <input
                     name="specialization"
                     type="text"
+                    list="adminAddSpecializationOptions"
                     value={form.specialization}
                     onChange={updateField("specialization")}
                     maxLength={160}
+                    autoComplete="off"
+                    placeholder="Choose a subject or type your own"
                     disabled={saving}
                   />
                 </label>
+                <p className="admin-edit-field-note admin-edit-options-note">Select a suggestion from the list — or simply type the exact qualification / subject if it is not listed.</p>
               </>
             ) : null}
             <label className="admin-edit-field admin-edit-field--wide">
@@ -376,6 +377,20 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
               <option key={option} value={option} />
             ))}
           </datalist>
+          {isEducator ? (
+            <>
+              <datalist id="adminAddQualificationOptions">
+                {EDUCATOR_QUALIFICATION_OPTIONS.map((option) => (
+                  <option key={option} value={option} />
+                ))}
+              </datalist>
+              <datalist id="adminAddSpecializationOptions">
+                {EDUCATOR_SPECIALIZATION_OPTIONS.map((option) => (
+                  <option key={option} value={option} />
+                ))}
+              </datalist>
+            </>
+          ) : null}
           <div className="admin-edit-password-block">
             <span className="admin-edit-section-title">Temporary sign-in password</span>
             <div className="admin-edit-grid">

@@ -10,6 +10,7 @@ import AdminAccountEditModal from "./AdminAccountEditModal";
 import AdminAddAccountModal from "./AdminAddAccountModal";
 import AdminOffboardModal from "./AdminOffboardModal";
 import { addCountryCode, countryCodes } from "./countryCodes";
+import { EDUCATOR_QUALIFICATION_OPTIONS, EDUCATOR_SPECIALIZATION_OPTIONS } from "./educatorOptions";
 import { unregisterCurrentDeviceForLogout } from "./services/pushNotificationService";
 import {
   googleAuthErrorMessage,
@@ -4848,9 +4849,15 @@ function App() {
                     <input id="educatorEmail" name="email" type="email" placeholder="you@example.com" required />
                     <CountryPhoneField id="educatorAuthRegId" name="phone" label="Phone number" placeholder="Optional mobile number" />
                     <label htmlFor="educatorQualification">Qualification<span>*</span></label>
-                    <input id="educatorQualification" name="qualification" type="text" placeholder="B.Ed, M.Sc, Ph.D, etc." required />
+                    <input id="educatorQualification" name="qualification" type="text" list="educatorQualificationOptions" placeholder="Choose a qualification or type your own" autoComplete="off" required />
+                    <datalist id="educatorQualificationOptions">
+                      {EDUCATOR_QUALIFICATION_OPTIONS.map((option) => <option key={option} value={option} />)}
+                    </datalist>
                     <label htmlFor="educatorSpecialization">Subject specialization<span>*</span></label>
-                    <input id="educatorSpecialization" name="specialization" type="text" placeholder="Mathematics, Science, English" required />
+                    <input id="educatorSpecialization" name="specialization" type="text" list="educatorSpecializationOptions" placeholder="Choose a subject or type your own" autoComplete="off" required />
+                    <datalist id="educatorSpecializationOptions">
+                      {EDUCATOR_SPECIALIZATION_OPTIONS.map((option) => <option key={option} value={option} />)}
+                    </datalist>
                     <label htmlFor="educatorAddressLine1">Address line 1<span>*</span></label>
                     <input id="educatorAddressLine1" name="address_line1" type="text" placeholder="Street address" required />
                     <label htmlFor="educatorAddressLine2">Address line 2</label>
@@ -5440,9 +5447,15 @@ function App() {
                         {registrationRole === "teacher" ? (
                           <>
                             <label htmlFor="registerQualification">Qualification</label>
-                            <input id="registerQualification" name="qualification" type="text" placeholder="e.g. B.Ed, M.Sc, B.Tech" required />
+                            <input id="registerQualification" name="qualification" type="text" list="registerQualificationOptions" placeholder="Choose a qualification or type your own" autoComplete="off" required />
+                            <datalist id="registerQualificationOptions">
+                              {EDUCATOR_QUALIFICATION_OPTIONS.map((option) => <option key={option} value={option} />)}
+                            </datalist>
                             <label htmlFor="registerSpecialization">Specialization / subject</label>
-                            <input id="registerSpecialization" name="specialization" type="text" placeholder="e.g. Mathematics, Physics" required />
+                            <input id="registerSpecialization" name="specialization" type="text" list="registerSpecializationOptions" placeholder="Choose a subject or type your own" autoComplete="off" required />
+                            <datalist id="registerSpecializationOptions">
+                              {EDUCATOR_SPECIALIZATION_OPTIONS.map((option) => <option key={option} value={option} />)}
+                            </datalist>
                           </>
                         ) : null}
                         <label htmlFor="registerPassword">Password</label>

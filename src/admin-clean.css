@@ -937,6 +937,11 @@
   line-height: 1.35;
 }
 
+.admin-edit-options-note {
+  grid-column: 1 / -1;
+  margin: -0.12rem 0 0;
+}
+
 .admin-edit-phone-row {
   display: flex;
   align-items: stretch;
