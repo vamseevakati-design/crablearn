@@ -1362,7 +1362,7 @@ textarea.form-control {
   box-sizing: border-box;
 }
 
-.ws2-shell .schedule-form input,
+.ws2-shell .schedule-form input:not([type="checkbox"]):not([type="radio"]),
 .ws2-shell .schedule-form select {
   height: 44px !important;
   min-height: 44px !important;
