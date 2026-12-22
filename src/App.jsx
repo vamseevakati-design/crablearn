@@ -1480,18 +1480,31 @@ function App() {
       return [];
     }
     const role = String(currentUser.role || "").trim().toLowerCase();
-    if (!["student", "teacher"].includes(role)) {
+    if (!["student", "teacher", "admin", "supervisor"].includes(role)) {
       return [];
     }
+    const isPrivilegedHost = role === "admin" || role === "supervisor";
     return (mappedRoster || [])
       .filter((assignment) => assignment?.student && assignment?.teacher)
-      .filter((assignment) => !isAccountsSummaryName((role === "student" ? assignment.teacher : assignment.student)?.full_name))
+      .filter((assignment) => {
+        if (isPrivilegedHost) {
+          return !isAccountsSummaryName(assignment.student?.full_name) && !isAccountsSummaryName(assignment.teacher?.full_name);
+        }
+        return !isAccountsSummaryName((role === "student" ? assignment.teacher : assignment.student)?.full_name);
+      })
       .map((assignment) => ({
         assignment,
-        counterpart: role === "student" ? assignment.teacher : assignment.student
+        counterpart: isPrivilegedHost
+          ? {
+            full_name: `${assignment.student.full_name || "Student"} ↔ ${assignment.teacher.full_name || "Educator"}`,
+            phone: "",
+            role: "pair"
+          }
+          : role === "student" ? assignment.teacher : assignment.student
       }));
   }, [currentUser, mappedRoster]);
-  const instantCounterpartLabel = currentUserRole === "student" ? "educator" : "student";
+  const isPrivilegedInstantHost = ["admin", "supervisor"].includes(currentUserRole);
+  const instantCounterpartLabel = currentUserRole === "student" ? "educator" : isPrivilegedInstantHost ? "student–educator pair" : "student";
   const adminPeopleRows = useMemo(() => buildAdminPeopleRows({
     users: adminUsers,
     roster: adminRoster,
@@ -2077,7 +2090,11 @@ function App() {
 
   function handleStartInstantClass() {
     if (!instantClassOptions.length) {
-      setInstantClassMessage(`No ${instantCounterpartLabel} is mapped to your account yet. Ask the admin to map you first.`);
+      setInstantClassMessage(
+        isPrivilegedInstantHost
+          ? "No mapped student–educator pairs are available yet. Add a mapping in Admin → Mappings first."
+          : `No ${instantCounterpartLabel} is mapped to your account yet. Ask the admin to map you first.`
+      );
       return;
     }
     const selected = instantClassOptions.find(({ assignment }) => String(assignment.id) === String(instantAssignmentId))
@@ -3990,7 +4007,7 @@ function App() {
             {portalScreen === "live" ? (
               <>
                 <div className="ws2-page-head">
-                  <div><p>Classroom</p><h2>{isPrivilegedViewer ? "Review scheduled classrooms." : isTeacher ? "Teach live. Keep it simple." : "Join live. Stay focused."}</h2><span>{isPrivilegedViewer ? "Open a scheduled session below. Instant rooms are started by the mapped educator or student." : isTeacher ? "Start an instant room or join a scheduled session." : "Your scheduled and instant classrooms live here."}</span></div>
+                  <div><p>Classroom</p><h2>{isPrivilegedViewer ? "Start a class now, or join a scheduled one." : isTeacher ? "Teach live. Keep it simple." : "Join live. Stay focused."}</h2><span>{isPrivilegedViewer ? "Start an instant room for any mapped student–educator pair, or open a scheduled session below." : isTeacher ? "Start an instant room or join a scheduled session." : "Your scheduled and instant classrooms live here."}</span></div>
                   <button className="ws2-btn ws2-btn--ghost" type="button" onClick={() => setPortalScreen("dashboard")}>Back to classes</button>
                 </div>
                 <div className="ws2-grid-2">
@@ -4001,16 +4018,8 @@ function App() {
                     )}
                   </section>
                   <section className="ws2-card">
-                    {isPrivilegedViewer ? (
-                      <>
-                        <div className="ws2-card-head"><div><p>Admin scheduling</p><h3>Schedule for any student</h3></div><span className="ws2-card-icon ws2-card-icon--inline"><CalendarPlus size={18} /></span></div>
-                        <p className="ws2-muted">Instant rooms are started by the mapped educator or student. As an admin or supervisor, choose any student and educator in the schedule form and save the class.</p>
-                        <button className="ws2-btn ws2-btn--primary ws2-btn--wide" type="button" onClick={() => setPortalScreen("schedule")}><CalendarPlus size={18} /> Open schedule form</button>
-                      </>
-                    ) : (
-                    <>
                     <div className="ws2-card-head"><div><p>Instant room</p><h3>Start a live class now</h3></div><span className="ws2-live-pill"><span className="ws2-live-dot" /> Instant</span></div>
-                    <p className="ws2-muted">Open a classroom immediately and wait for your {instantCounterpartLabel}. You can share the room link on WhatsApp or email while you wait.</p>
+                    <p className="ws2-muted">{isPrivilegedViewer ? "Open a classroom immediately for any mapped student–educator pair. You can share the room link on WhatsApp or email while you wait." : `Open a classroom immediately and wait for your ${instantCounterpartLabel}. You can share the room link on WhatsApp or email while you wait.`}</p>
                     {instantClassOptions.length ? (
                       <>
                         {instantClassOptions.length > 1 ? (
@@ -4029,10 +4038,11 @@ function App() {
                         <button className="ws2-btn ws2-btn--primary ws2-btn--wide" type="button" onClick={handleStartInstantClass}><PlayCircle size={18} /> Start instant live class</button>
                       </>
                     ) : (
-                      <div className="ws2-empty ws2-empty--compact"><span className="ws2-empty-icon"><Users size={23} /></span><h4>No {instantCounterpartLabel} mapped yet</h4><p>Ask the admin to map your account, then come back to start an instant class.</p></div>
+                      <div className="ws2-empty ws2-empty--compact"><span className="ws2-empty-icon"><Users size={23} /></span><h4>No {instantCounterpartLabel} mapped yet</h4><p>{isPrivilegedViewer ? "Add a mapped student–educator pair in Admin → Mappings first." : "Ask the admin to map your account, then come back to start an instant class."}</p></div>
                     )}
-                    </>
-                    )}
+                    {isPrivilegedViewer ? (
+                      <button className="ws2-btn ws2-btn--ghost ws2-btn--wide ws2-instant-schedule" type="button" onClick={() => setPortalScreen("schedule")}><CalendarPlus size={18} /> Schedule a class instead</button>
+                    ) : null}
                   </section>
                 </div>
                 {classroomFeatureStrip}
@@ -5449,7 +5459,7 @@ function App() {
                         </article>
                       ))
                     )}
-                    {["student", "teacher"].includes(currentUserRole) ? (
+                    {["student", "teacher", "admin", "supervisor"].includes(currentUserRole) ? (
                       <article className="mobile-card live-card instant-class-card">
                         <div className="card-header-line">
                           <span className="badge gold">Instant live class</span>

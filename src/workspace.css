@@ -1974,3 +1974,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.ws2-instant-schedule {
+  margin-top: 0.45rem;
+}
