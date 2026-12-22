@@ -1673,7 +1673,7 @@
 }
 
 /* Medium laptop screens (e.g. 1440x900): trim spacing but keep cards roomy. */
-@media (min-width: 861px) and (min-height: 861px) and (max-height: 940px) {
+@media (min-width: 861px) and (min-height: 861px) and (max-height: 1105px) {
   .ws2-main {
     padding: 0.65rem 0.95rem 0.7rem;
   }
@@ -1724,7 +1724,7 @@
   }
 }
 
-@media (min-width: 1250px) and (max-height: 940px) {
+@media (min-width: 1250px) and (max-height: 1105px) {
   .ws2-feature-grid {
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }

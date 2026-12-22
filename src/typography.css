@@ -1091,7 +1091,7 @@ label {
 
 /* Short laptop screens: keep the dashboard on one screen by tightening chrome
    and using the compact feature strip (titles only) at laptop heights. */
-@media (min-width: 861px) and (max-height: 940px) {
+@media (min-width: 861px) and (max-height: 1105px) {
   .ws2-feature small {
     display: none;
   }
