@@ -47,6 +47,7 @@ import {
   cancelMeeting,
   rescheduleMeeting,
   markSessionStartedByRoom,
+  normalizeMeetingKind,
   settleClassStatuses,
   deleteAssignment,
   ensurePrivilegedAccounts,
@@ -1977,8 +1978,8 @@ app.post("/api/meetings", async (req, res) => {
       ? [actor.id, ...(Array.isArray(teacherIds) ? teacherIds : [])]
       : (Array.isArray(teacherIds) ? teacherIds : [teacherIds]);
     if (role === "student") {
-      if (String(kind || "o2o").toLowerCase() !== "o2o") {
-        return res.status(400).json({ ok: false, message: "Students can schedule 1 to 1 Junnu calls only." });
+      if (normalizeMeetingKind(kind) !== "o2o") {
+        return res.status(400).json({ ok: false, message: "Students can schedule o2o Junnu calls only." });
       }
       const requestedTeacherIds = Array.isArray(teacherIds) ? teacherIds : [teacherIds];
       if (requestedTeacherIds.length !== 1 || !assignedTeacherIds.includes(Number(requestedTeacherIds[0]))) {
@@ -2044,10 +2045,10 @@ app.post("/api/meetings", async (req, res) => {
     });
   } catch (error) {
     if (String(error.message) === "O2O_REQUIRES_PAIR") {
-      return res.status(400).json({ ok: false, message: "1 to 1 needs one student and one educator." });
+      return res.status(400).json({ ok: false, message: "o2o needs one student and one educator." });
     }
     if (String(error.message) === "M2M_REQUIRES_GROUP") {
-      return res.status(400).json({ ok: false, message: "Many to many needs at least three people." });
+      return res.status(400).json({ ok: false, message: "o2m needs at least three people." });
     }
     if (String(error.message) === "START_REQUIRED") {
       return res.status(400).json({ ok: false, message: "Choose a start time." });
@@ -2708,7 +2709,7 @@ app.post("/api/admin/live-rooms", async (req, res) => {
         kind: "o2o",
         subject: "Instant live class",
         title: "Instant live class",
-        mode_label: "1 to 1",
+        mode_label: "o2o",
         platform: "Junnu",
         starts_at: nowIso,
         started_at: nowIso,

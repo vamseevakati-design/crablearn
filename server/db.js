@@ -720,7 +720,7 @@ function hydrateScheduledClass(row) {
     started_at: row.started_at || null,
     completed_at: row.completed_at || null,
     kind: "o2o",
-    mode_label: "1 to 1",
+    mode_label: "o2o",
     month_key: String(startsAt || "").slice(0, 7)
   };
 }
@@ -805,8 +805,13 @@ function rewriteAnonymousMeetUrl(url) {
   }
 }
 
+export function normalizeMeetingKind(value) {
+  const key = String(value || "").trim().toLowerCase().replace(/[_\s-]+/g, "");
+  return ["m2m", "o2m", "manytomany"].includes(key) ? "o2m" : "o2o";
+}
+
 function meetingRoomUrl(id, kind = "o2o") {
-  const isGroup = String(kind).toLowerCase() === "m2m";
+  const isGroup = normalizeMeetingKind(kind) === "o2m";
   const settings = [
     "config.prejoinConfig.enabled=false",
     "config.requireDisplayName=false",
@@ -833,12 +838,12 @@ function hydrateMeeting(row) {
   const participantIds = uniqueIds(row.participant_ids?.length ? row.participant_ids : [...studentIds, ...teacherIds]);
   const students = studentIds.map(findUserById).filter(Boolean).map(toPublicUser);
   const teachers = teacherIds.map(findUserById).filter(Boolean).map(toPublicUser);
-  const kind = String(row.kind || "o2o").toLowerCase() === "m2m" ? "m2m" : "o2o";
+  const kind = normalizeMeetingKind(row.kind);
   return {
     id: `meet-${row.id}`,
     meeting_id: row.id,
     kind,
-    mode_label: kind === "m2m" ? "Many to many" : "1 to 1",
+    mode_label: kind === "o2m" ? "o2m" : "o2o",
     student_id: studentIds[0] || null,
     teacher_id: teacherIds[0] || null,
     host_id: row.host_id || null,
@@ -849,7 +854,7 @@ function hydrateMeeting(row) {
     teacher: teachers[0] || null,
     students,
     teachers,
-    subject: row.title || (kind === "m2m" ? "Group class" : "1 to 1 class"),
+    subject: row.title || (kind === "o2m" ? "Group class" : "o2o class"),
     platform: row.platform || "Junnu",
     starts_at: row.starts_at,
     duration_min: Number(row.duration_min || 45),
@@ -886,7 +891,7 @@ export function createMeeting({
   createdBy = null,
   recurrence = "none"
 }) {
-  const normalizedKind = String(kind || "o2o").toLowerCase() === "m2m" ? "m2m" : "o2o";
+  const normalizedKind = normalizeMeetingKind(kind);
   const students = uniqueIds(studentIds).map(findUserById).filter((user) => String(user?.role || "").toLowerCase() === "student");
   const teachers = uniqueIds(teacherIds).map(findUserById).filter((user) => String(user?.role || "").toLowerCase() === "teacher");
   if (!startsAt) {
@@ -902,7 +907,7 @@ export function createMeeting({
   const meeting = {
     id: data.nextId++,
     kind: normalizedKind,
-    title: String(title || "").trim() || (normalizedKind === "m2m" ? "Group class" : "1 to 1 class"),
+    title: String(title || "").trim() || (normalizedKind === "o2m" ? "Group class" : "o2o class"),
     starts_at: String(startsAt),
     duration_min: Math.max(15, Number(durationMin) || 45),
     platform: String(platform || "Junnu").trim() || "Junnu",

@@ -151,7 +151,7 @@ const adminFeatures = [
   "View reports and analytics",
   "Manage callback requests",
   "Map students with educators",
-  "Schedule 1 to 1 and many to many calls",
+  "Schedule o2o and o2m calls",
   "System settings"
 ];
 
@@ -727,15 +727,28 @@ function formatAdminDisplayLabel(value) {
   return text.split(" ").map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase()).join(" ");
 }
 
+function normalizeMeetingKind(value) {
+  const key = String(value || "").trim().toLowerCase().replace(/[_\s-]+/g, "");
+  return ["m2m", "o2m", "manytomany"].includes(key) ? "o2m" : "o2o";
+}
+
+function formatMeetingModeLabel(value) {
+  const raw = String(value ?? "").trim();
+  if (!raw) {
+    return "o2o";
+  }
+  const key = raw.toLowerCase().replace(/[_\s-]+/g, "");
+  if (["o2o", "1to1", "1on1", "onetoone"].includes(key)) {
+    return "o2o";
+  }
+  if (["m2m", "o2m", "manytomany"].includes(key)) {
+    return "o2m";
+  }
+  return raw;
+}
+
 function formatAdminModeLabel(value) {
-  const text = String(value || "1 to 1").replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
-  if (text === "1 to 1") {
-    return "1 to 1";
-  }
-  if (text === "many to many") {
-    return "Many to many";
-  }
-  return formatAdminDisplayLabel(text);
+  return formatMeetingModeLabel(value);
 }
 
 function buildAdminPeopleRows({ users, roster, classes, assignments }) {
@@ -1353,7 +1366,7 @@ function App() {
   const [meetingTeacherId, setMeetingTeacherId] = useState("");
   const [meetingStudentIds, setMeetingStudentIds] = useState([]);
   const [meetingTeacherIds, setMeetingTeacherIds] = useState([]);
-  const [meetingMessage, setMeetingMessage] = useState("Pick 1 to 1 or many to many, then save the call.");
+  const [meetingMessage, setMeetingMessage] = useState("Pick o2o or o2m, then save the call.");
   const [mapStudentId, setMapStudentId] = useState("");
   const [mapTeacherId, setMapTeacherId] = useState("");
   const [mapNewPassword, setMapNewPassword] = useState("");
@@ -1460,7 +1473,7 @@ function App() {
   const currentLoginIdentifier = currentUser?.phone || currentUser?.loginId || currentUser?.full_name || "";
   const roleLabel = formatPortalRoleLabel(currentUserRole || activePortalRole);
   const usesLargeJunnuRoom = activeMeeting
-    ? activeMeeting.kind === "m2m" || (Array.isArray(activeMeeting.participant_ids) && activeMeeting.participant_ids.length > 2)
+    ? normalizeMeetingKind(activeMeeting.kind) === "o2m" || (Array.isArray(activeMeeting.participant_ids) && activeMeeting.participant_ids.length > 2)
     : false;
   const junnuRoomProps = activeMeeting ? {
     apiBaseUrl: junnuApiBaseUrl,
@@ -1469,7 +1482,7 @@ function App() {
     identifier: currentLoginIdentifier,
     password: sessionPasswordRef.current || "",
     title: meetingDisplayTitle(activeMeeting),
-    waitingFor: activeMeeting.kind === "m2m" ? "other participants" : sessionPeopleLabel(activeMeeting),
+    waitingFor: normalizeMeetingKind(activeMeeting.kind) === "o2m" ? "other participants" : sessionPeopleLabel(activeMeeting),
     invite: directInviteFor(activeMeeting),
     participantCount: sessionParticipantCount(activeMeeting),
     userRole: currentUser?.role,
@@ -2081,7 +2094,7 @@ function App() {
       teacher_id: assignment.teacher_id,
       student: assignment.student,
       teacher: assignment.teacher,
-      mode_label: "1 to 1",
+      mode_label: "o2o",
       month_key: now.slice(0, 7)
     });
     setPortalScreen("meet");
@@ -2164,7 +2177,7 @@ function App() {
   }
 
   function sessionPeopleLabel(session) {
-    if (session?.kind === "m2m") {
+    if (normalizeMeetingKind(session?.kind) === "o2m") {
       const names = [
         ...(session.teachers || []).map((person) => person.full_name),
         ...(session.students || []).map((person) => person.full_name)
@@ -2183,7 +2196,7 @@ function App() {
       return subject;
     }
     const participant = sessionPeopleLabel(session);
-    return participant ? `Private lesson with ${participant}` : session?.kind === "m2m" ? "Group class" : "Private lesson";
+    return participant ? `Private lesson with ${participant}` : normalizeMeetingKind(session?.kind) === "o2m" ? "Group class" : "Private lesson";
   }
 
   function goToHomePage() {
@@ -3161,7 +3174,7 @@ function App() {
       setMeetingMessage("Choose a valid start date and time.");
       return;
     }
-    const isGroup = meetingKind === "m2m";
+    const isGroup = meetingKind === "o2m";
     const studentIds = (currentUserRole === "student" ? [Number(currentUser.id)] : (isGroup ? meetingStudentIds : [Number(meetingStudentId)]))
       .map((id) => Number(id))
       .filter((id) => Number.isFinite(id) && id > 0);
@@ -3621,7 +3634,7 @@ function App() {
     const teacherOptions = adminPairFilter && selectedStudentId
       ? baseTeacherOptions.filter((person) => mappedRoster.some((item) => Number(item.student_id) === selectedStudentId && Number(item.teacher_id) === Number(person.id)))
       : baseTeacherOptions;
-    const adminM2m = isAdmin && meetingKind === "m2m";
+    const adminM2m = isAdmin && meetingKind === "o2m";
     const selectedM2mTeacherIds = meetingTeacherIds.map(Number);
     const m2mTeacherOptions = baseTeacherOptions;
     const m2mStudentOptions = adminM2m && selectedM2mTeacherIds.length
@@ -3670,8 +3683,8 @@ function App() {
             <div className="schedule-field">
               <label htmlFor="scheduleMeetingKind">Call type</label>
               <select id="scheduleMeetingKind" value={meetingKind} onChange={(event) => setMeetingKind(event.target.value)}>
-                <option value="o2o">1 to 1</option>
-                <option value="m2m">Many to many</option>
+                <option value="o2o">o2o</option>
+                <option value="o2m">o2m</option>
               </select>
             </div>
           ) : null}
@@ -3802,8 +3815,8 @@ function App() {
             <strong>{new Date(session.starts_at).getDate()}</strong>
           </div>
           <div className="ws2-session-info">
-            <strong>{session.subject || session.mode_label || "Junnu class"}</strong>
-            <span>{session.mode_label || "1 to 1"} · {formatClassWhen(session.starts_at)} · {session.platform}</span>
+            <strong>{session.subject || formatMeetingModeLabel(session.mode_label || session.kind || "o2o")}</strong>
+            <span>{formatMeetingModeLabel(session.mode_label || session.kind || "o2o")} · {formatClassWhen(session.starts_at)} · {session.platform}</span>
             <small>{sessionPeopleLabel(session)}</small>
           </div>
           <div className="ws2-session-action">
@@ -4068,7 +4081,7 @@ function App() {
                         {savedCalls.map((session) => (
                           <li key={session.id}>
                             <div className="ws2-saved-icon"><Video size={17} /></div>
-                            <div className="ws2-saved-copy"><strong>{session.mode_label || "Class"}: {session.subject}</strong><span>{formatClassWhen(session.starts_at)}</span><small>{sessionPeopleLabel(session)}</small></div>
+                            <div className="ws2-saved-copy"><strong>{formatMeetingModeLabel(session.mode_label || session.kind || "o2o")}: {session.subject}</strong><span>{formatClassWhen(session.starts_at)}</span><small>{sessionPeopleLabel(session)}</small></div>
                             <SessionJoinControls session={session} onJoin={joinScheduledClass} joinLabel="Join" role={currentUserRole} now={nowTick} />
                           </li>
                         ))}
@@ -4102,7 +4115,7 @@ function App() {
                       {classHistory.filter((session) => session.month_key === historyMonth).map((session) => (
                         <article className="ws2-history-row" key={session.id}>
                           <span className="ws2-history-icon"><History size={18} /></span>
-                          <div><strong>{session.subject || session.mode_label || "Junnu class"}</strong><span>{session.mode_label || "1 to 1"} · {formatClassWhen(session.starts_at)} · {session.platform}</span><small>{sessionPeopleLabel(session)}</small></div>
+                          <div><strong>{session.subject || formatMeetingModeLabel(session.mode_label || session.kind || "o2o")}</strong><span>{formatMeetingModeLabel(session.mode_label || session.kind || "o2o")} · {formatClassWhen(session.starts_at)} · {session.platform}</span><small>{sessionPeopleLabel(session)}</small></div>
                         </article>
                       ))}
                     </div>
@@ -5070,7 +5083,7 @@ function App() {
         {activeMeeting ? (
           <section className="meet-room meet-room--overlay">
             <ErrorBoundary onReset={leaveMeeting}>
-              <div className={`meet-focus${activeMeeting.kind === "m2m" ? " meet-focus--group" : ""}`}>
+              <div className={`meet-focus${normalizeMeetingKind(activeMeeting.kind) === "o2m" ? " meet-focus--group" : ""}`}>
                 {usesLargeJunnuRoom ? (
                   <Suspense
                     fallback={(
@@ -5120,7 +5133,7 @@ function App() {
                 <ul className="roster-list">
                   {classPack.sessions.filter((item) => item.meeting_id).map((item) => (
                     <li key={item.id}>
-                      <strong>{item.mode_label}: {item.subject}</strong>
+                      <strong>{formatMeetingModeLabel(item.mode_label || item.kind || "o2o")}: {item.subject}</strong>
                       <span>{formatClassWhen(item.starts_at)}</span>
                       <span>{sessionPeopleLabel(item)}</span>
                       <SessionJoinControls session={item} onJoin={joinScheduledClass} role={currentUserRole} now={nowTick} />
@@ -5403,8 +5416,8 @@ function App() {
                       <ul className="roster-list">
                         {classPack.sessions.map((session) => (
                           <li key={session.id}>
-                            <strong>{session.subject || session.mode_label || "Junnu class"}</strong>
-                            <span>{session.mode_label || "1 to 1"} · {formatClassWhen(session.starts_at)} · {session.platform}</span>
+                            <strong>{session.subject || formatMeetingModeLabel(session.mode_label || session.kind || "o2o")}</strong>
+                            <span>{formatMeetingModeLabel(session.mode_label || session.kind || "o2o")} · {formatClassWhen(session.starts_at)} · {session.platform}</span>
                             <span>{sessionPeopleLabel(session)}</span>
                             <SessionJoinControls session={session} onJoin={joinScheduledClass} role={currentUserRole} now={nowTick} />
                           </li>
@@ -5452,7 +5465,7 @@ function App() {
                       classPack.sessions.map((session) => (
                         <article className="mobile-card live-card" key={session.id}>
                           <h3>{session.subject}</h3>
-                          <p className="live-type">{session.mode_label || "1 to 1"} · {session.platform}</p>
+                          <p className="live-type">{formatMeetingModeLabel(session.mode_label || session.kind || "o2o")} · {session.platform}</p>
                           <p>{formatClassWhen(session.starts_at)}</p>
                           <p>{sessionPeopleLabel(session)}</p>
                           <SessionJoinControls session={session} onJoin={joinScheduledClass} joinLabel="Join class" role={currentUserRole} now={nowTick} />
@@ -5544,8 +5557,8 @@ function App() {
                       <ul className="roster-list">
                         {classHistory.filter((session) => session.month_key === historyMonth).map((session) => (
                           <li key={session.id}>
-                            <strong>{session.subject || session.mode_label || "Junnu class"}</strong>
-                            <span>{session.mode_label || "1 to 1"} · {formatClassWhen(session.starts_at)} · {session.platform}</span>
+                            <strong>{session.subject || formatMeetingModeLabel(session.mode_label || session.kind || "o2o")}</strong>
+                            <span>{formatMeetingModeLabel(session.mode_label || session.kind || "o2o")} · {formatClassWhen(session.starts_at)} · {session.platform}</span>
                             <span>{sessionPeopleLabel(session)}</span>
                           </li>
                         ))}
@@ -6241,7 +6254,7 @@ function App() {
                                         <div className="admin-live-room-info">
                                           <span className="admin-live-badge"><span /> Live</span>
                                           <strong>{room.student?.full_name || "Student"} ↔ {room.teacher?.full_name || "Educator"}</strong>
-                                          <small>Instant 1 to 1 · {room.active_peer_count || 1} participant{(room.active_peer_count || 1) === 1 ? "" : "s"} online</small>
+                                          <small>Instant o2o · {room.active_peer_count || 1} participant{(room.active_peer_count || 1) === 1 ? "" : "s"} online</small>
                                         </div>
                                         <button
                                           className="admin-btn admin-btn--primary"
@@ -6323,7 +6336,7 @@ function App() {
                                           const state = classJoinState(session, nowTick, currentUserRole);
                                           const participants = sessionParticipantNames(session);
                                           const statusLabel = state.key === "live" ? "live" : state.key === "expired" ? "past" : toSnakeCase(state.label);
-                                          const classTitle = session.subject || session.title || session.mode_label || "Class";
+                                          const classTitle = session.subject || session.title || formatMeetingModeLabel(session.mode_label || session.kind || "o2o") || "Class";
                                           return (
                                             <Fragment key={classKey}>
                                               <tr
@@ -6348,7 +6361,7 @@ function App() {
                                                 <td>{formatClassWhen(session.starts_at)}</td>
                                                 <td>{participants.teachers}</td>
                                                 <td>{participants.students}</td>
-                                                <td>{`${formatAdminModeLabel(session.mode_label || "1 to 1")}${session.platform ? ` · ${String(session.platform).toLowerCase() === "junnu" ? "Junnu" : formatAdminDisplayLabel(session.platform)}` : ""}`}</td>
+                                                <td>{`${formatAdminModeLabel(session.mode_label || session.kind || "o2o")}${session.platform ? ` · ${String(session.platform).toLowerCase() === "junnu" ? "Junnu" : formatAdminDisplayLabel(session.platform)}` : ""}`}</td>
                                                 <td className="admin-table-number">{Number(session.duration_min) || 45} min</td>
                                                 <td>
                                                   <span className={`admin-badge admin-badge--class-${state.key}`}>{formatAdminDisplayLabel(statusLabel)}</span>
@@ -6401,7 +6414,7 @@ function App() {
                                                         </div>
                                                         <div className="admin-detail-item">
                                                           <span>mode</span>
-                                                          <strong>{`${formatAdminModeLabel(session.mode_label || "1 to 1")}${session.platform ? ` · ${String(session.platform).toLowerCase() === "junnu" ? "Junnu" : formatAdminDisplayLabel(session.platform)}` : ""}`}</strong>
+                                                          <strong>{`${formatAdminModeLabel(session.mode_label || session.kind || "o2o")}${session.platform ? ` · ${String(session.platform).toLowerCase() === "junnu" ? "Junnu" : formatAdminDisplayLabel(session.platform)}` : ""}`}</strong>
                                                         </div>
                                                         <div className="admin-detail-item">
                                                           <span>duration</span>
@@ -6828,7 +6841,7 @@ function App() {
                                     <div className="admin-tool-sessions">
                                       {classPack.sessions.filter((item) => item.meeting_id).map((item) => (
                                         <div className="admin-user-row" key={item.id}>
-                                          <strong>{item.mode_label}: {item.subject}</strong>
+                                          <strong>{formatMeetingModeLabel(item.mode_label || item.kind || "o2o")}: {item.subject}</strong>
                                           <p>{formatClassWhen(item.starts_at)}</p>
                                           <p>{sessionPeopleLabel(item)}</p>
                                           <SessionJoinControls session={item} onJoin={joinScheduledClass} role={currentUserRole} now={nowTick} />
