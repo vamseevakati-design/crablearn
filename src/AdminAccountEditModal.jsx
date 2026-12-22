@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { combinePhoneNumber, countryCodes, splitPhoneNumber } from "./countryCodes";
 import { EDUCATOR_QUALIFICATION_OPTIONS, EDUCATOR_SPECIALIZATION_OPTIONS } from "./educatorOptions";
+import SubjectPicker from "./SubjectPicker";
 
 function initialForm(person) {
   const user = person?.loginUser || {};
@@ -308,19 +309,16 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
                     disabled={saving}
                   />
                 </label>
-                <label className="admin-edit-field admin-edit-field--wide">
-                  <span>Subjects</span>
-                  <input
-                    name="subjects"
-                    type="text"
-                    value={form.subjects}
-                    onChange={updateField("subjects")}
-                    maxLength={500}
-                    placeholder="e.g. Mathematics, Science, English"
-                    disabled={saving}
-                  />
-                  <small className="admin-edit-field-note">Separate multiple subjects with commas.</small>
-                </label>
+                <SubjectPicker
+                  value={form.subjects}
+                  onChange={(value) => {
+                    setForm((current) => ({ ...current, subjects: value }));
+                    if (error) {
+                      setError("");
+                    }
+                  }}
+                  disabled={saving}
+                />
               </>
             ) : null}
             {isEducator ? (

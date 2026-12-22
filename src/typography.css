@@ -592,7 +592,10 @@ label {
 
 .junnu-call-header strong,
 .junnu-chat-header strong,
-.meet-room-bar h3 {
+.meet-room-bar h3,
+.bbb-topbar strong,
+.bbb-profile strong,
+.bbb-profile-name {
   font-family: var(--font-heading) !important;
   letter-spacing: -0.015em;
 }

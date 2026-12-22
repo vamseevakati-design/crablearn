@@ -11,7 +11,7 @@ Open **Admin → User Management** and click the single **+ Enroll student / edu
 
 The same **Add** dialog and the **Edit profile** dialog also manage directory/profile fields:
 
-- **Students:** grade/class, subjects (comma-separated, e.g. `Mathematics, Science, English`), date of birth, gender, address line 1, address line 2, city, state, country, postal/ZIP code.
+- **Students:** grade/class, subjects (preloaded multi-select chips plus custom subjects, stored comma-separated), date of birth, gender, address line 1, address line 2, city, state, country, postal/ZIP code.
 - **Educators:** date of birth, gender, qualification, specialization, address line 1, address line 2, city, state, country, postal/ZIP code.
 - **Phone country code (students and educators):** the phone field is split into a country-code selector (19 codes, default `IN +91`) and the local number. Numbers are saved in international format (for example `+447700900123` or `+971501234567`); existing Indian numbers such as `9871587344` open as `IN +91` + `9871587344`. Registration uses the same selector.
 
