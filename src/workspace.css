@@ -973,6 +973,26 @@
   gap: 0.58rem;
 }
 
+.schedule-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem 0.65rem;
+  align-items: end;
+  min-width: 0;
+}
+
+.schedule-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+  min-width: 0;
+}
+
+.schedule-form-grid > .meeting-pick,
+.schedule-form-grid > .schedule-empty {
+  grid-column: 1 / -1;
+}
+
 .ws2-schedule-card .schedule-form label,
 .ws2-schedule-card .mobile-form label {
   display: grid;
@@ -1872,5 +1892,11 @@
 
   .ws2-sidebar-foot {
     gap: 0.4rem;
+  }
+}
+
+@media (max-width: 860px) {
+  .schedule-form-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

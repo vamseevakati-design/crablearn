@@ -3648,87 +3648,106 @@ function App() {
     }
     return (
       <form className="mobile-form schedule-form" onSubmit={handleScheduleMeeting}>
-        {currentUserRole !== "student" ? (
-          <>
-            <label htmlFor="scheduleMeetingKind">Call type</label>
-            <select id="scheduleMeetingKind" value={meetingKind} onChange={(event) => setMeetingKind(event.target.value)}>
-              <option value="o2o">1 to 1</option>
-              <option value="m2m">Many to many</option>
+        <div className="schedule-form-grid">
+          {currentUserRole !== "student" ? (
+            <div className="schedule-field">
+              <label htmlFor="scheduleMeetingKind">Call type</label>
+              <select id="scheduleMeetingKind" value={meetingKind} onChange={(event) => setMeetingKind(event.target.value)}>
+                <option value="o2o">1 to 1</option>
+                <option value="m2m">Many to many</option>
+              </select>
+            </div>
+          ) : null}
+          <div className="schedule-field">
+            <label htmlFor="scheduleMeetingTitle">Title</label>
+            <input id="scheduleMeetingTitle" value={meetingTitle} onChange={(event) => setMeetingTitle(event.target.value)} placeholder="Maths doubt session" />
+          </div>
+          <div className="schedule-field">
+            <label htmlFor="scheduleMeetingStart">Start</label>
+            <input id="scheduleMeetingStart" type="datetime-local" value={meetingStart} onChange={(event) => setMeetingStart(event.target.value)} required />
+          </div>
+          <div className="schedule-field">
+            <label htmlFor="scheduleMeetingDuration">Minutes</label>
+            <input id="scheduleMeetingDuration" type="number" min="15" step="15" value={meetingDuration} onChange={(event) => setMeetingDuration(event.target.value)} />
+          </div>
+          <div className="schedule-field">
+            <label htmlFor="scheduleMeetingRecurrence">Repeat</label>
+            <select id="scheduleMeetingRecurrence" value={meetingRecurrence} onChange={(event) => setMeetingRecurrence(event.target.value)}>
+              <option value="none">Does not repeat</option>
+              <option value="weekly">Weekly</option>
             </select>
-          </>
-        ) : null}
-        <label htmlFor="scheduleMeetingTitle">Title</label>
-        <input id="scheduleMeetingTitle" value={meetingTitle} onChange={(event) => setMeetingTitle(event.target.value)} placeholder="Maths doubt session" />
-        <label htmlFor="scheduleMeetingStart">Start</label>
-        <input id="scheduleMeetingStart" type="datetime-local" value={meetingStart} onChange={(event) => setMeetingStart(event.target.value)} required />
-        <label htmlFor="scheduleMeetingDuration">Minutes</label>
-        <input id="scheduleMeetingDuration" type="number" min="15" step="15" value={meetingDuration} onChange={(event) => setMeetingDuration(event.target.value)} />
-        <label htmlFor="scheduleMeetingRecurrence">Repeat</label>
-        <select id="scheduleMeetingRecurrence" value={meetingRecurrence} onChange={(event) => setMeetingRecurrence(event.target.value)}>
-          <option value="none">Does not repeat</option>
-          <option value="weekly">Weekly</option>
-        </select>
-        {meetingRecurrence === "weekly" ? <><label htmlFor="scheduleMeetingOccurrences">Occurrences</label><input id="scheduleMeetingOccurrences" type="number" min="2" max="52" value={meetingOccurrences} onChange={(event) => setMeetingOccurrences(event.target.value)} /></> : null}
-        {currentUserRole === "student" ? (
-          <>
-            <label htmlFor="scheduleMeetingTeacher">Educator</label>
-            <select id="scheduleMeetingTeacher" value={meetingTeacherId} onChange={(event) => setMeetingTeacherId(event.target.value)} required>
-              <option value="">{teacherOptions.length ? "Select your educator" : "No educator mapped"}</option>
-              {teacherOptions.map((user) => <option key={user.id} value={user.id}>{user.full_name}</option>)}
-            </select>
-          </>
-        ) : meetingKind === "o2o" ? (
-          <>
-            <label htmlFor="scheduleMeetingStudent">Student</label>
-            <select id="scheduleMeetingStudent" value={meetingStudentId} onChange={(event) => handleScheduleStudentChange(event.target.value)} required>
-              <option value="">{studentOptions.length ? "Select student" : "No students available"}</option>
-              {studentOptions.map((user) => (
-                <option key={user.id} value={user.id}>{user.full_name}</option>
-              ))}
-            </select>
-            {isAdmin ? (
-              <>
-                <label htmlFor="scheduleMeetingTeacher">Educator</label>
-                <select id="scheduleMeetingTeacher" value={meetingTeacherId} onChange={(event) => handleScheduleTeacherChange(event.target.value)} required={Boolean(teacherOptions.length)}>
-                  <option value="">{teacherOptions.length ? "Select educator" : "No mapped educators"}</option>
-                  {teacherOptions.map((user) => (
+          </div>
+          {meetingRecurrence === "weekly" ? (
+            <div className="schedule-field">
+              <label htmlFor="scheduleMeetingOccurrences">Occurrences</label>
+              <input id="scheduleMeetingOccurrences" type="number" min="2" max="52" value={meetingOccurrences} onChange={(event) => setMeetingOccurrences(event.target.value)} />
+            </div>
+          ) : null}
+          {currentUserRole === "student" ? (
+            <div className="schedule-field">
+              <label htmlFor="scheduleMeetingTeacher">Educator</label>
+              <select id="scheduleMeetingTeacher" value={meetingTeacherId} onChange={(event) => setMeetingTeacherId(event.target.value)} required>
+                <option value="">{teacherOptions.length ? "Select your educator" : "No educator mapped"}</option>
+                {teacherOptions.map((user) => <option key={user.id} value={user.id}>{user.full_name}</option>)}
+              </select>
+            </div>
+          ) : meetingKind === "o2o" ? (
+            <>
+              <div className="schedule-field">
+                <label htmlFor="scheduleMeetingStudent">Student</label>
+                <select id="scheduleMeetingStudent" value={meetingStudentId} onChange={(event) => handleScheduleStudentChange(event.target.value)} required>
+                  <option value="">{studentOptions.length ? "Select student" : "No students available"}</option>
+                  {studentOptions.map((user) => (
                     <option key={user.id} value={user.id}>{user.full_name}</option>
                   ))}
                 </select>
-                {!teacherOptions.length ? <p className="schedule-empty">No mapped educator is available for this student yet. Add the pair in Admin → Mappings first.</p> : null}
-              </>
-            ) : null}
-          </>
-        ) : (
-          <>
-            {isAdmin ? (
+              </div>
+              {isAdmin ? (
+                <>
+                  <div className="schedule-field">
+                    <label htmlFor="scheduleMeetingTeacher">Educator</label>
+                    <select id="scheduleMeetingTeacher" value={meetingTeacherId} onChange={(event) => handleScheduleTeacherChange(event.target.value)} required={Boolean(teacherOptions.length)}>
+                      <option value="">{teacherOptions.length ? "Select educator" : "No mapped educators"}</option>
+                      {teacherOptions.map((user) => (
+                        <option key={user.id} value={user.id}>{user.full_name}</option>
+                      ))}
+                    </select>
+                  </div>
+                  {!teacherOptions.length ? <p className="schedule-empty">No mapped educator is available for this student yet. Add the pair in Admin → Mappings first.</p> : null}
+                </>
+              ) : null}
+            </>
+          ) : (
+            <>
+              {isAdmin ? (
+                <fieldset className="meeting-pick">
+                  <legend>Educators</legend>
+                  {m2mTeacherOptions.length ? m2mTeacherOptions.map((user) => (
+                    <label key={user.id}>
+                      <input type="checkbox" checked={meetingTeacherIds.includes(Number(user.id))} onChange={() => toggleM2mTeacher(user.id)} />
+                      {user.full_name}
+                    </label>
+                  )) : <p>No mapped educators available to pick.</p>}
+                </fieldset>
+              ) : null}
               <fieldset className="meeting-pick">
-                <legend>Educators</legend>
-                {m2mTeacherOptions.length ? m2mTeacherOptions.map((user) => (
+                <legend>Students{adminM2m && selectedM2mTeacherIds.length ? " (mapped to selected educators)" : ""}</legend>
+                {m2mStudentOptions.length ? m2mStudentOptions.map((user) => (
                   <label key={user.id}>
-                    <input type="checkbox" checked={meetingTeacherIds.includes(Number(user.id))} onChange={() => toggleM2mTeacher(user.id)} />
+                    <input type="checkbox" checked={meetingStudentIds.includes(Number(user.id))} onChange={() => toggleMeetingPerson(meetingStudentIds, setMeetingStudentIds, user.id)} />
                     {user.full_name}
                   </label>
-                )) : <p>No mapped educators available to pick.</p>}
+                )) : <p>No students available to pick for the selected educator(s).</p>}
               </fieldset>
-            ) : null}
-            <fieldset className="meeting-pick">
-              <legend>Students{adminM2m && selectedM2mTeacherIds.length ? " (mapped to selected educators)" : ""}</legend>
-              {m2mStudentOptions.length ? m2mStudentOptions.map((user) => (
-                <label key={user.id}>
-                  <input type="checkbox" checked={meetingStudentIds.includes(Number(user.id))} onChange={() => toggleMeetingPerson(meetingStudentIds, setMeetingStudentIds, user.id)} />
-                  {user.full_name}
-                </label>
-              )) : <p>No students available to pick for the selected educator(s).</p>}
-            </fieldset>
-            {adminM2m && !selectedM2mTeacherIds.length ? <p className="schedule-empty">Select one or more educators first to filter the student list to their mapped students.</p> : null}
-          </>
-        )}
-        {currentUserRole === "student" && !teacherOptions.length ? (
-          <p className="schedule-empty">Ask your educator to map your account before scheduling.</p>
-        ) : currentUserRole !== "student" && !studentOptions.length ? (
-          <p className="schedule-empty">{isAdmin ? "No mapped students are available yet. Import roster mappings or add a mapping first." : "Map a student with this educator first, then return here to set the class time."}</p>
-        ) : null}
+              {adminM2m && !selectedM2mTeacherIds.length ? <p className="schedule-empty">Select one or more educators first to filter the student list to their mapped students.</p> : null}
+            </>
+          )}
+          {currentUserRole === "student" && !teacherOptions.length ? (
+            <p className="schedule-empty">Ask your educator to map your account before scheduling.</p>
+          ) : currentUserRole !== "student" && !studentOptions.length ? (
+            <p className="schedule-empty">{isAdmin ? "No mapped students are available yet. Import roster mappings or add a mapping first." : "Map a student with this educator first, then return here to set the class time."}</p>
+          ) : null}
+        </div>
         <button className="button portal-button blue" type="submit" disabled={currentUserRole === "student" ? !teacherOptions.length : (isAdmin ? (!studentOptions.length || !teacherOptions.length) : !studentOptions.length)}>Save class</button>
       </form>
     );
