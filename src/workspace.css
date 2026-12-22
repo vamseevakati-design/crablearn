@@ -998,7 +998,7 @@
   grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
   align-content: start;
   gap: 0.3rem 0.45rem;
-  max-height: 172px;
+  max-height: 124px;
   margin: 0;
   padding: 0.5rem 0.55rem 0.55rem;
   overflow-y: auto;
