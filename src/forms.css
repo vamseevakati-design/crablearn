@@ -278,7 +278,7 @@
   background: #f3f6fa;
   color: #7b8b9d;
   font-family: var(--font-body);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.04em;
   line-height: 1.4;
@@ -289,7 +289,7 @@
   flex: 0 0 auto;
   color: #7c8fa3;
   font-family: var(--font-body);
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 500;
   white-space: nowrap;
 }
@@ -686,7 +686,7 @@ textarea.form-control {
   border-radius: 4px;
   background: #eef3f8;
   color: #536a80;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
 }
 
@@ -966,7 +966,7 @@ textarea.form-control {
   margin: 0.35rem 0.15rem 0.05rem;
   color: #7b8c9f;
   font-family: var(--font-body);
-  font-size: 10.5px;
+  font-size: 11px;
   line-height: 1.4;
 }
 
@@ -1352,6 +1352,21 @@ textarea.form-control {
 .schedule-form textarea {
   min-height: 44px;
   border-radius: 8px;
+}
+
+/* Keep auth form controls at the shared 44px height (legacy auth CSS uses 2.8rem). */
+.portal-login-section .mobile-form input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+.portal-login-section .mobile-form select {
+  height: 44px;
+  min-height: 44px;
+  box-sizing: border-box;
+}
+
+.ws2-shell .schedule-form input,
+.ws2-shell .schedule-form select {
+  height: 44px !important;
+  min-height: 44px !important;
+  box-sizing: border-box;
 }
 
 @media (max-width: 640px) {

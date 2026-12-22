@@ -1138,3 +1138,205 @@ label {
     padding: 0.28rem 0.34rem;
   }
 }
+
+/* --------------------------------------------------------------------------
+   7. Cross-page audit fixes — minimum readable micro-label sizes
+   No visible interface text below 11px; utility/overline labels sit at
+   11–12px, interactive links at 12px.
+   -------------------------------------------------------------------------- */
+
+.section-kicker,
+.page-fit .section-kicker,
+.page-fit--home .home-deck .section-kicker,
+.page-fit--home .home-deck .section > .section-kicker {
+  font-size: 11.5px !important;
+  line-height: 1.45 !important;
+}
+
+.portal-login-section .auth-or-divider span,
+.edu-or {
+  font-size: 11.5px !important;
+}
+
+/* Student / educator workspace: raise every compact label to at least 11px */
+.ws2-shell .ws2-eyebrow,
+.ws2-shell .ws2-hero-kicker,
+.ws2-shell .ws2-card-head p,
+.ws2-shell .ws2-stat small,
+.ws2-shell .ws2-feature small,
+.ws2-shell .ws2-feature-badge,
+.ws2-shell .ws2-nav-label,
+.ws2-shell .ws2-brand small,
+.ws2-shell .ws2-live-pill,
+.ws2-shell .ws2-hero-panel > span,
+.ws2-shell .ws2-page-head p,
+.ws2-shell .ws2-role-chip,
+.ws2-shell .ws2-avatar,
+.ws2-shell .ws2-user-card span {
+  font-size: 11px !important;
+}
+
+.ws2-shell .ws2-link {
+  font-size: 12px !important;
+  font-weight: 700 !important;
+}
+
+.ws2-shell .ws2-inline-message {
+  font-size: 12px !important;
+  line-height: 1.5 !important;
+}
+
+/* Admin shell: sidebar, KPI, badges, filters, sort controls and table text */
+.admin-shell .admin-sidebar-mark {
+  font-size: 11px !important;
+}
+
+.admin-shell .admin-sidebar-brand small,
+.admin-shell .admin-sidebar-label,
+.admin-shell .admin-sidebar-count,
+.admin-shell .admin-sidebar-account span,
+.admin-shell .admin-topline-eyebrow,
+.admin-shell .admin-kpi-label,
+.admin-shell .admin-main .admin-kpi-label,
+.admin-shell .admin-guide-step,
+.admin-shell .admin-edit-eyebrow {
+  font-size: 11px !important;
+}
+
+.admin-shell .admin-panel--people .admin-filter-field > span {
+  font-size: 11px !important;
+}
+
+.admin-shell .admin-panel--people .admin-table thead th,
+.admin-shell .admin-panel--people .admin-table thead .admin-sort-btn,
+.admin-shell .admin-sort-btn {
+  font-size: 11px !important;
+}
+
+.admin-shell .admin-panel--people .admin-avatar,
+.admin-shell .admin-avatar,
+.admin-shell .admin-panel--people .admin-badge {
+  font-size: 11px !important;
+}
+
+.admin-shell .admin-panel--people .admin-pagination .admin-page-btn,
+.admin-shell .admin-pagination .admin-page-btn {
+  font-size: 11.5px !important;
+  min-width: 1.8rem;
+  height: 1.8rem;
+}
+
+.admin-shell .admin-scroll-note {
+  font-size: 11.5px !important;
+}
+
+/* Admin → Classes tab (shares the generic admin table, not the People table) */
+.admin-shell .admin-section-block .admin-block-head p {
+  font-size: 12px !important;
+  line-height: 1.5 !important;
+}
+
+.admin-shell .admin-live-count {
+  font-size: 11px !important;
+}
+
+.admin-shell .admin-filter-field--search > span,
+.admin-shell .admin-classes-toolbar .admin-filter-field > span {
+  font-size: 11px !important;
+  letter-spacing: 0.06em !important;
+}
+
+.admin-shell .admin-classes-toolbar .admin-filter-field input {
+  height: 40px;
+  min-height: 40px;
+  padding: 0 10px;
+  font-family: var(--font-body);
+  font-size: 13px !important;
+  border: 1px solid #d5dfe9;
+  border-radius: 8px;
+}
+
+.admin-shell .admin-classes-toolbar .admin-filter-field input:focus {
+  outline: none;
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+
+.admin-shell .admin-table--classes thead th,
+.admin-shell .admin-table--classes thead .admin-sort-btn {
+  font-size: 11px !important;
+  line-height: 1.35 !important;
+}
+
+.admin-shell .admin-table--classes tbody td {
+  font-size: 12px !important;
+  line-height: 1.45 !important;
+}
+
+.admin-shell .admin-table--classes tbody td small {
+  font-size: 11px !important;
+}
+
+.admin-shell .admin-table--classes .admin-row-title strong {
+  font-size: 13px !important;
+}
+
+.admin-shell .admin-table--classes .admin-badge {
+  padding: 0.18rem 0.4rem;
+  font-size: 10.5px !important;
+  line-height: 1.35 !important;
+}
+
+.admin-shell .admin-segmented button {
+  font-size: 11.5px !important;
+}
+
+/* Admin → Tools: card headings, meta copy and the legacy verification field */
+.admin-shell .admin-tool-card h4 {
+  font-size: 16px !important;
+  font-weight: 600 !important;
+  line-height: 1.3 !important;
+  letter-spacing: -0.01em !important;
+}
+
+.admin-shell .admin-tool-meta {
+  font-size: 12px !important;
+  line-height: 1.5 !important;
+}
+
+.admin-shell .admin-panel--tools .admin-tool-card > label {
+  display: block;
+  margin-bottom: 0.25rem;
+  color: #3a4a5c;
+  font-family: var(--font-label);
+  font-size: 14px !important;
+  font-weight: 500 !important;
+  line-height: 1.35;
+}
+
+.admin-shell .admin-panel--tools .admin-tool-card > input:not([type="checkbox"]):not([type="radio"]) {
+  width: 100%;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #d5dfe9;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #172b3f;
+  font-family: var(--font-body);
+  font-size: 14px !important;
+  font-weight: 400;
+  box-sizing: border-box;
+}
+
+.admin-shell .admin-panel--tools .admin-tool-card > input:focus {
+  outline: none;
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+
+.admin-shell .admin-panel--tools .admin-tool-card > .admin-btn {
+  min-height: 42px;
+  margin-top: 0.35rem;
+  border-radius: 8px;
+}
