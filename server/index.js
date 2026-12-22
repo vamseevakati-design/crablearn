@@ -31,7 +31,8 @@ import {
   registerAccount,
   updateRegisteredAccountPassword,
   updateRegisteredAccountProfile,
-  updateRegisteredAccountStatus
+  updateRegisteredAccountStatus,
+  updateRegisteredAccountStatusById
 } from "./authDb.js";
 import {
   authenticateStudent,
@@ -67,6 +68,7 @@ import {
   listStudents,
   query,
   resetStudentPassword,
+  setLocalAccountStatusById,
   createPasswordChangeRequest,
   renewPasswordChangeRequestOtp,
   reviewPasswordChangeRequest,
@@ -88,7 +90,7 @@ import { consumeRateLimit } from "./rateLimit.js";
 import { isValidEmail, maskEmail, normalizeEmail, resolveEmailProvider, sendEmailOtp } from "./emailProvider.js";
 import { verifyFirebaseIdToken } from "./firebaseAdmin.js";
 import { getAuthorizationBearer, issuePushSessionToken, verifyPushSessionToken } from "./pushSession.js";
-import { listRosterProfiles, upsertRosterProfile } from "./rosterProfiles.js";
+import { listRosterProfiles, setRosterProfileStatus, upsertRosterProfile } from "./rosterProfiles.js";
 import { buildTotpQrDataUrl, buildTotpUri, normalizeTotpCode } from "./totp.js";
 import { clearTotpForAccount, confirmTotpSetup, disableTotp, getTotpStatus, startTotpSetup, verifyAccountTotp } from "./totpDb.js";
 import { ensurePushSchema } from "./pushDb.js";
@@ -372,12 +374,60 @@ function requirePrivilegedActor(req, res) {
   return actor;
 }
 
+async function isRoomActorActive(actor) {
+  const role = String(actor?.role || "").toLowerCase();
+  if (!["student", "teacher"].includes(role)) {
+    return true;
+  }
+  const source = String(actor?.accountSource || "").toLowerCase();
+  const localCheck = () => {
+    const local = findLocalAccountById(role, actor.id);
+    return local ? local.status === "approved" : null;
+  };
+  const postgresCheck = async () => {
+    if (!isAuthDbConfigured()) {
+      return null;
+    }
+    try {
+      const account = await getRegisteredAccountById(role, actor.id);
+      return account ? account.status === "approved" : null;
+    } catch (error) {
+      console.error("Room actor status check failed:", error.message);
+      return null;
+    }
+  };
+  if (source === "postgres") {
+    const active = await postgresCheck();
+    return active === null ? true : active;
+  }
+  if (source === "local") {
+    const localActive = localCheck();
+    if (localActive !== null) {
+      return localActive;
+    }
+    const active = await postgresCheck();
+    return active === null ? true : active;
+  }
+  // Older room tokens did not carry the account source. Check both stores so
+  // an exited account cannot slip through an ID collision in the other store.
+  const localActive = localCheck();
+  const postgresActive = await postgresCheck();
+  if (localActive === false || postgresActive === false) {
+    return false;
+  }
+  return true;
+}
+
 async function requireJunnuActor(req, res) {
   const roomToken = String(req.body?.roomToken || "").trim();
   const tokenRoomId = String(req.body?.roomId || "").trim();
   if (roomToken && tokenRoomId) {
     const tokenActor = verifyJunnuRoomToken(roomToken, tokenRoomId);
     if (tokenActor) {
+      if (!(await isRoomActorActive(tokenActor))) {
+        res.status(403).json({ ok: false, code: "ACCOUNT_INACTIVE", message: "This account is not active. You can no longer join this classroom." });
+        return null;
+      }
       return tokenActor;
     }
   }
@@ -392,15 +442,25 @@ async function requireJunnuActor(req, res) {
   if (["student", "teacher"].includes(requestedRole) && isAuthDbConfigured()) {
     try {
       actor = await authenticateAccount(loginId, String(password), requestedRole);
+      if (actor) {
+        actor.accountSource = "postgres";
+      }
     } catch (error) {
       console.error("PostgreSQL authentication failed, falling back to local account store:", error.message);
     }
   }
   if (!actor) {
     actor = authenticateStudent(loginId, String(password));
+    if (actor) {
+      actor.accountSource = "local";
+    }
   }
   if (!actor) {
     res.status(401).json({ ok: false, message: "Invalid login credentials." });
+    return null;
+  }
+  if (!(await isRoomActorActive(actor))) {
+    res.status(403).json({ ok: false, code: "ACCOUNT_INACTIVE", message: "This account is not active. You can no longer join this classroom." });
     return null;
   }
   return actor;
@@ -740,6 +800,9 @@ app.post("/api/auth/login", async (req, res) => {
       }
       if (account) {
         if (account.status !== "approved") {
+          if (account.status === "exited") {
+            return res.status(403).json({ ok: false, code: "ACCOUNT_EXITED", message: "This account has exited or been retired. Contact admin or supervisor if you need access." });
+          }
           return res.status(403).json({ ok: false, message: "Your account is awaiting approval from admin or supervisor." });
         }
         const totpChallenge = await loginTotpChallenge({
@@ -776,6 +839,9 @@ app.post("/api/auth/login", async (req, res) => {
     }
 
     if (student.status !== "approved") {
+      if (student.status === "exited") {
+        return res.status(403).json({ ok: false, code: "ACCOUNT_EXITED", message: "This account has exited or been retired. Contact admin or supervisor if you need access." });
+      }
       if (student.status === "denied") {
         return res.status(403).json({ ok: false, message: "Your access request was denied. Contact admin or supervisor for review." });
       }
@@ -841,6 +907,9 @@ app.post("/api/auth/google", async (req, res) => {
       });
     }
     if (String(target.account.status || "").toLowerCase() !== "approved") {
+      if (String(target.account.status || "").toLowerCase() === "exited") {
+        return res.status(403).json({ ok: false, code: "ACCOUNT_EXITED", message: "This account has exited or been retired. Contact admin or supervisor if you need access." });
+      }
       return res.status(403).json({ ok: false, code: "ACCOUNT_NOT_APPROVED", message: "Your account is awaiting approval from admin or supervisor." });
     }
     return res.json({
@@ -1494,6 +1563,7 @@ app.post("/api/admin/users/list", async (req, res) => {
         state: profile?.state || "",
         country_code: profile?.country_code || "",
         postal_code: profile?.postal_code || "",
+        directory_status: profile?.status === "exited" ? "exited" : "active",
         qualification: "",
         specialization: "",
         hasDirectoryProfile: Boolean(profile)
@@ -1513,6 +1583,7 @@ app.post("/api/admin/users/list", async (req, res) => {
         state: profile?.state || "",
         country_code: profile?.country_code || "",
         postal_code: profile?.postal_code || "",
+        directory_status: profile?.status === "exited" ? "exited" : "active",
         hasDirectoryProfile: Boolean(profile)
       };
     });
@@ -2424,6 +2495,9 @@ async function resolveRosterAssignmentAccount({ role, rosterId, newPassword }) {
     email: profile?.email || ""
   });
   if (contactMirror) {
+    if (String(contactMirror.status || "approved").toLowerCase() === "exited") {
+      return { error: "ACCOUNT_INACTIVE" };
+    }
     return { account: contactMirror, created: false };
   }
   const password = String(newPassword || "");
@@ -2576,7 +2650,7 @@ async function syncRosterAssignments({ newPassword }) {
   for (const pair of pairs) {
     const student = await ensureRosterAccount("student", pair.studentId, pair.studentName);
     const teacher = await ensureRosterAccount("teacher", pair.teacherId, pair.teacherName);
-    if (!student || !teacher) {
+    if (!student || !teacher || [student.status, teacher.status].some((status) => String(status || "approved").toLowerCase() === "exited")) {
       skipped += 1;
       continue;
     }
@@ -2808,6 +2882,219 @@ app.post("/api/admin/assignments/:id/remove", async (req, res) => {
     message: "Student and educator mapping removed.",
     assignments: listAssignments()
   });
+});
+
+app.post("/api/admin/users/offboard", async (req, res) => {
+  const actor = requirePrivilegedActor(req, res);
+  if (!actor) {
+    return;
+  }
+  const body = req.body ?? {};
+  const requestedRole = String(body.targetRole ?? body.role ?? "").trim().toLowerCase();
+  const targetRole = requestedRole === "educator" ? "teacher" : requestedRole;
+  if (!["student", "teacher"].includes(targetRole)) {
+    return res.status(400).json({ ok: false, message: "Only student and educator accounts can exit or be reactivated." });
+  }
+  const action = String(body.action ?? "exit").trim().toLowerCase() === "reactivate" ? "reactivate" : "exit";
+  const requestedSource = String(body.targetSource ?? "").trim().toLowerCase();
+  const targetSource = ["postgres", "postgresql", "db", "database"].includes(requestedSource)
+    ? "postgres"
+    : ["local", "json"].includes(requestedSource)
+      ? "local"
+      : ["roster", "accounts_roster", "accounts"].includes(requestedSource)
+        ? "roster"
+        : "";
+  if (!targetSource) {
+    return res.status(400).json({ ok: false, message: "Could not determine where this account is stored." });
+  }
+  const roleLabel = targetRole === "teacher" ? "educator" : "student";
+
+  if (targetSource === "roster") {
+    const targetIdentifier = String(body.targetIdentifier ?? body.identifier ?? "").trim();
+    if (!targetIdentifier) {
+      return res.status(400).json({ ok: false, message: "The Accounts roster ID is required." });
+    }
+    try {
+      const directory = await getRosterDirectory();
+      const rosterEntry = targetRole === "student"
+        ? (directory.students || []).find((entry) => String(entry.student_id) === targetIdentifier)
+        : (directory.teachers || []).find((entry) => String(entry.clt_id) === targetIdentifier);
+      if (!rosterEntry) {
+        return res.status(404).json({ ok: false, message: "Accounts roster record not found." });
+      }
+      const profiles = await listRosterProfiles();
+      const profile = profiles.get(`${targetRole}:${targetIdentifier}`);
+      const currentStatus = profile?.status === "exited" ? "exited" : "active";
+      if (action === "exit" && currentStatus === "exited") {
+        return res.status(409).json({ ok: false, message: "This roster person is already marked as exited." });
+      }
+      if (action === "reactivate" && currentStatus !== "exited") {
+        return res.status(409).json({ ok: false, message: "Only an exited roster person can be reactivated." });
+      }
+      await setRosterProfileStatus({
+        role: targetRole,
+        identifier: targetIdentifier,
+        status: action === "exit" ? "exited" : "active"
+      });
+      const displayName = String(targetRole === "student" ? rosterEntry.student_name : rosterEntry.teacher_name || "This person").trim();
+      return res.json({
+        ok: true,
+        message: action === "exit"
+          ? `${displayName} has been marked as exited / retired in the directory. This roster record has no login account; Accounts history is preserved.`
+          : `${displayName} has been reactivated in the directory.`,
+        action,
+        mappingsRemoved: 0,
+        classesCancelled: 0
+      });
+    } catch (error) {
+      console.error("Roster offboarding failed:", error.message);
+      return res.status(500).json({ ok: false, message: "Could not update the roster person's status." });
+    }
+  }
+
+  const targetId = Number(body.targetId ?? body.userId);
+  if (!Number.isFinite(targetId) || targetId <= 0) {
+    return res.status(400).json({ ok: false, message: "A valid account id is required." });
+  }
+  try {
+    const primary = targetSource === "postgres"
+      ? await getRegisteredAccountById(targetRole, targetId)
+      : findLocalAccountById(targetRole, targetId);
+    if (!primary) {
+      return res.status(404).json({ ok: false, message: "Account not found." });
+    }
+    const currentStatus = String(primary.status || "approved").toLowerCase();
+    if (action === "exit" && currentStatus === "exited") {
+      return res.status(409).json({ ok: false, message: "This account is already marked as exited / retired." });
+    }
+    if (action === "reactivate" && currentStatus !== "exited") {
+      return res.status(409).json({ ok: false, message: "Only an exited / retired account can be reactivated." });
+    }
+    const nextStatus = action === "exit" ? "exited" : "approved";
+    let mirror = null;
+    if (targetSource === "postgres") {
+      mirror = findLocalAccountByContact({ role: targetRole, phone: primary.phone, email: primary.email });
+    } else {
+      mirror = await findRegisteredAccountByContact({ role: targetRole, phone: primary.phone, email: primary.email });
+    }
+    let updated = null;
+    let mirrored = false;
+    if (targetSource === "postgres") {
+      updated = await updateRegisteredAccountStatusById(targetRole, targetId, nextStatus);
+      if (mirror) {
+        try {
+          mirrored = Boolean(setLocalAccountStatusById(targetRole, mirror.id, nextStatus));
+        } catch (mirrorError) {
+          console.error("Offboard local mirror update failed:", mirrorError.message);
+        }
+      }
+    } else {
+      updated = setLocalAccountStatusById(targetRole, targetId, nextStatus);
+      if (mirror) {
+        try {
+          mirrored = Boolean(await updateRegisteredAccountStatusById(targetRole, mirror.id, nextStatus));
+        } catch (mirrorError) {
+          console.error("Offboard PostgreSQL mirror update failed:", mirrorError.message);
+        }
+      }
+    }
+    if (!updated) {
+      return res.status(404).json({ ok: false, message: "Account not found." });
+    }
+
+    const displayName = updated.full_name || primary.full_name;
+    let mappingsRemoved = 0;
+    let classesCancelled = 0;
+    if (action === "exit") {
+      // Live mappings always reference the local classroom identity.
+      const localIdentities = new Set();
+      if (targetSource === "local") {
+        localIdentities.add(Number(primary.id));
+      } else if (mirror) {
+        localIdentities.add(Number(mirror.id));
+      }
+      try {
+        await refreshAssignmentsCache(true);
+        if (localIdentities.size) {
+          const matchingAssignments = listAssignments().filter((assignment) => {
+            const personId = targetRole === "student" ? Number(assignment.student_id) : Number(assignment.teacher_id);
+            return localIdentities.has(personId);
+          });
+          for (const assignment of matchingAssignments) {
+            let removed = false;
+            if (Number(assignment.id) >= 100000) {
+              removed = await deletePersistentAssignment(assignment.id);
+            } else {
+              removed = Boolean(deleteAssignment(assignment.id));
+            }
+            if (removed) {
+              mappingsRemoved += 1;
+            }
+          }
+          await refreshAssignmentsCache(true);
+        }
+        if (localIdentities.size) {
+          const now = Date.now();
+          const sessions = listAllClasses();
+          const upcoming = sessions.filter((session) => {
+            const status = String(session.status || "").toLowerCase();
+            if (["done", "cancelled", "ended", "expired"].includes(status)) {
+              return false;
+            }
+            const startAt = new Date(session.starts_at).getTime();
+            const durationMin = Math.max(15, Number(session.duration_min) || 45);
+            if (Number.isFinite(startAt) && startAt + durationMin * 60 * 1000 < now) {
+              return false;
+            }
+            const participantIds = new Set([
+              session.student_id,
+              session.teacher_id,
+              ...(Array.isArray(session.student_ids) ? session.student_ids : []),
+              ...(Array.isArray(session.teacher_ids) ? session.teacher_ids : []),
+              ...(Array.isArray(session.participant_ids) ? session.participant_ids : []),
+              ...((session.students || []).map((person) => person?.id)),
+              ...((session.teachers || []).map((person) => person?.id))
+            ].map(Number).filter(Number.isFinite));
+            return [...localIdentities].some((identity) => participantIds.has(identity));
+          });
+          for (const session of upcoming) {
+            const cancelled = cancelMeeting(session.id);
+            if (!cancelled) {
+              continue;
+            }
+            classesCancelled += 1;
+            try {
+              await notifyClassCancelled({
+                meeting: cancelled,
+                recipients: meetingPushRecipients(cancelled),
+                requestedBy: actor
+              });
+            } catch (notifyError) {
+              console.error("Offboard class cancellation notice failed:", notifyError.message);
+            }
+          }
+        }
+      } catch (cleanupError) {
+        console.error("Offboarding cleanup warning:", cleanupError.message);
+      }
+    }
+
+    const message = action === "exit"
+      ? `${displayName} (${roleLabel}) has exited / been retired. Sign-in and live-class access are blocked; ${mappingsRemoved} active mapping${mappingsRemoved === 1 ? "" : "s"} removed and ${classesCancelled} upcoming class${classesCancelled === 1 ? "" : "es"} cancelled. Class history and Accounts records are preserved.`
+      : `${displayName} (${roleLabel}) has been reactivated and can sign in again. Re-add mappings in Mappings; previous cancelled classes stay cancelled.`;
+    return res.json({
+      ok: true,
+      message,
+      action,
+      user: sanitizeAdminUser(updated, targetSource),
+      mappingsRemoved,
+      classesCancelled,
+      mirrored
+    });
+  } catch (error) {
+    console.error("Account offboarding failed:", error.message);
+    return res.status(500).json({ ok: false, message: "Could not update the account status. Please try again." });
+  }
 });
 
 app.post("/api/admin/users/:phone/approve", async (req, res) => {

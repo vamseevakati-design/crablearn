@@ -8,6 +8,7 @@ import PushNotificationControls from "./PushNotificationControls";
 import AdminPushCenter from "./AdminPushCenter";
 import AdminAccountEditModal from "./AdminAccountEditModal";
 import AdminAddAccountModal from "./AdminAddAccountModal";
+import AdminOffboardModal from "./AdminOffboardModal";
 import { addCountryCode, countryCodes } from "./countryCodes";
 import { unregisterCurrentDeviceForLogout } from "./services/pushNotificationService";
 import {
@@ -897,7 +898,7 @@ function buildAdminPeopleRows({ users, roster, classes, assignments }) {
       key: `roster-student-${rosterKey}-${index}`,
       role: "student",
       fullName: String(entry?.student_name || "Unnamed roster student"),
-      status: "roster",
+      status: entry?.directory_status === "exited" ? "exited" : "roster",
       phone: entry?.phone || "",
       email: entry?.email || "",
       qualification: "",
@@ -930,7 +931,7 @@ function buildAdminPeopleRows({ users, roster, classes, assignments }) {
       key: `roster-teacher-${rosterKey}-${index}`,
       role: "teacher",
       fullName: String(entry?.teacher_name || "Unnamed roster educator"),
-      status: "roster",
+      status: entry?.directory_status === "exited" ? "exited" : "roster",
       phone: entry?.phone || "",
       email: entry?.email || "",
       qualification: entry?.qualification || "",
@@ -1171,6 +1172,23 @@ function AdminActionIcon({ name }) {
       </svg>
     );
   }
+  if (name === "offboard") {
+    return (
+      <svg {...common}>
+        <circle cx="6" cy="5" r="2.2" />
+        <path d="M1.9 13c.3-2.3 1.8-3.6 4.1-3.6 1.1 0 2 .25 2.7.75" />
+        <path d="M10.6 9.3h4" />
+      </svg>
+    );
+  }
+  if (name === "restore") {
+    return (
+      <svg {...common}>
+        <path d="M13.2 6.6A5.6 5.6 0 1 0 13.6 9" />
+        <path d="M13.4 2.8v3.9h-3.9" />
+      </svg>
+    );
+  }
   return null;
 }
 
@@ -1354,6 +1372,9 @@ function App() {
   const [adminPeopleSort, setAdminPeopleSort] = useState({ key: "role", direction: "asc" });
   const [editingAccount, setEditingAccount] = useState(null);
   const [addAccountRole, setAddAccountRole] = useState(null);
+  const [offboardingPerson, setOffboardingPerson] = useState(null);
+  const [offboardBusy, setOffboardBusy] = useState(false);
+  const [offboardError, setOffboardError] = useState("");
   const [adminPeopleNotice, setAdminPeopleNotice] = useState("");
   const [adminClassFilter, setAdminClassFilter] = useState("all");
   const [adminClassSearch, setAdminClassSearch] = useState("");
@@ -2691,6 +2712,60 @@ function App() {
     await handleAdminListUsers();
     setAdminPeopleNotice(result.message || "Account added.");
     return result;
+  }
+
+  function openOffboardPerson(person) {
+    setOffboardError("");
+    setOffboardingPerson(person);
+  }
+
+  async function handleOffboardPerson(action) {
+    if (!offboardingPerson || offboardBusy) {
+      return;
+    }
+    if (!currentUser) {
+      setOffboardError("Please sign in as admin or supervisor first.");
+      return;
+    }
+    if (!adminPassword) {
+      setOffboardError("Enter your admin/supervisor password to continue.");
+      return;
+    }
+    const person = offboardingPerson;
+    setOffboardBusy(true);
+    setOffboardError("");
+    try {
+      const response = await fetch(`${apiBaseUrl}/api/admin/users/offboard`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          adminIdentifier: currentUser.full_name || currentUser.phone,
+          adminPassword,
+          targetRole: person.role,
+          targetSource: person.loginUser?.accountSource || (person.rosterEntry ? "roster" : "local"),
+          targetId: person.loginUser?.id,
+          targetIdentifier: person.identifier,
+          action
+        })
+      });
+      let result = null;
+      try {
+        result = await response.json();
+      } catch (error) {
+        result = null;
+      }
+      if (!response.ok || !result?.ok) {
+        throw new Error(result?.message || "Could not update the account status.");
+      }
+      setOffboardBusy(false);
+      setOffboardingPerson(null);
+      setAdminActionMessage(result.message || "Account status updated.");
+      await handleAdminListUsers();
+      setAdminPeopleNotice(result.message || "Account status updated.");
+    } catch (error) {
+      setOffboardBusy(false);
+      setOffboardError(error.message || "Could not update the account status. Please try again.");
+    }
   }
 
   async function handleAdminListUsers() {
@@ -5794,6 +5869,13 @@ function App() {
                                     <p>After adding someone, open <b>Mappings</b> to link the pair so classes can be scheduled. Use <b>Import roster mappings</b> to bring in Accounts workbook people in bulk.</p>
                                   </div>
                                 </div>
+                                <div className="admin-people-guide-item">
+                                  <span className="admin-guide-step">4</span>
+                                  <div>
+                                    <strong>Exit / Retire or reactivate</strong>
+                                    <p>Use <b>Exit</b> on a row to offboard. Sign-in and live-room access are blocked, active mappings are removed, and upcoming classes are cancelled while history is kept. Use <b>Reactivate</b> to restore access.</p>
+                                  </div>
+                                </div>
                                 </div>
                               </details>
                               {adminPeopleNotice ? (
@@ -5827,6 +5909,7 @@ function App() {
                                     <option value="pending">Pending</option>
                                     <option value="denied">Denied</option>
                                     <option value="roster">No login (roster only)</option>
+                                    <option value="exited">Exited / Retired</option>
                                   </select>
                                 </label>
                                 <button className="admin-btn admin-btn--ghost" type="button" onClick={clearAdminPeopleFilters}>Clear</button>
@@ -5957,6 +6040,23 @@ function App() {
                                                           onClick={() => openAdminPersonMappings(person)}
                                                         />
                                                       ) : null}
+                                                      {canEditAdminPerson(person) ? (
+                                                        person.status === "exited" ? (
+                                                          <AdminIconButton
+                                                            tone="green"
+                                                            label={`Reactivate ${person.fullName}`}
+                                                            icon="restore"
+                                                            onClick={() => openOffboardPerson(person)}
+                                                          />
+                                                        ) : (
+                                                          <AdminIconButton
+                                                            tone="red"
+                                                            label={`Exit / retire ${person.fullName}`}
+                                                            icon="offboard"
+                                                            onClick={() => openOffboardPerson(person)}
+                                                          />
+                                                        )
+                                                      ) : null}
                                                     </div>
                                                   </div>
                                                 </td>
@@ -6042,6 +6142,31 @@ function App() {
                                                             Edit profile
                                                           </button>
                                                         ) : null}
+                                                        {canEditAdminPerson(person) ? (
+                                                          person.status === "exited" ? (
+                                                            <button
+                                                              className="admin-btn admin-btn--success admin-btn--small"
+                                                              type="button"
+                                                              onClick={(event) => {
+                                                                event.stopPropagation();
+                                                                openOffboardPerson(person);
+                                                              }}
+                                                            >
+                                                              Reactivate account
+                                                            </button>
+                                                          ) : (
+                                                            <button
+                                                              className="admin-btn admin-btn--danger admin-btn--small"
+                                                              type="button"
+                                                              onClick={(event) => {
+                                                                event.stopPropagation();
+                                                                openOffboardPerson(person);
+                                                              }}
+                                                            >
+                                                              Exit / Retire
+                                                            </button>
+                                                          )
+                                                        ) : null}
                                                         {supportsClasses && person.scheduledClasses > 0 ? (
                                                           <button
                                                             className="admin-btn admin-btn--primary admin-btn--small"
@@ -6054,7 +6179,9 @@ function App() {
                                                             View classes
                                                             </button>
                                                         ) : null}
-                                                        {!person.loginUser && canEditAdminPerson(person) ? (
+                                                        {person.status === "exited" ? (
+                                                          <span className="admin-edit-note">Exited / Retired — sign-in is blocked and active mappings were removed. Use Reactivate account when the person returns.</span>
+                                                        ) : !person.loginUser && canEditAdminPerson(person) ? (
                                                           <span className="admin-edit-note">Roster-only record — name, contact details and educator details can be updated here. No login is created.</span>
                                                         ) : null}
                                                         {person.mappingNames.length ? (
@@ -6980,6 +7107,21 @@ function App() {
           initialRole={addAccountRole}
           onClose={() => setAddAccountRole(null)}
           onSave={handleAdminAddAccount}
+        />
+      ) : null}
+      {offboardingPerson ? (
+        <AdminOffboardModal
+          key={`offboard-${offboardingPerson.key}`}
+          person={offboardingPerson}
+          busy={offboardBusy}
+          error={offboardError}
+          onClose={() => {
+            if (!offboardBusy) {
+              setOffboardingPerson(null);
+              setOffboardError("");
+            }
+          }}
+          onConfirm={handleOffboardPerson}
         />
       ) : null}
     </div>

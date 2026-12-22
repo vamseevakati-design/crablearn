@@ -1158,6 +1158,26 @@ export function updateStudentStatus(phone, status, reviewedBy = null) {
   return student;
 }
 
+export function setLocalAccountStatusById(role, id, status) {
+  const normalizedRole = String(role || "").trim().toLowerCase();
+  const numericId = Number(id);
+  const normalizedStatus = String(status || "").trim().toLowerCase();
+  if (!["student", "teacher"].includes(normalizedRole) || !Number.isFinite(numericId) || numericId <= 0) {
+    return null;
+  }
+  if (!["approved", "pending", "denied", "exited"].includes(normalizedStatus)) {
+    return null;
+  }
+  const target = accountCollectionForRole(normalizedRole).find((account) => Number(account.id) === numericId);
+  if (!target) {
+    return null;
+  }
+  target.status = normalizedStatus;
+  target.updated_at = new Date().toISOString();
+  saveData();
+  return target;
+}
+
 export function createApprovalNotification({ student, targets, reviewer = null }) {
   const notification = {
     id: data.nextId++,

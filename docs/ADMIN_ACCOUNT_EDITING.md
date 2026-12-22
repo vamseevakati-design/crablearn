@@ -59,6 +59,37 @@ The People list combines PostgreSQL login accounts and local JSON login accounts
 
 The People panel now uses `roster_profiles` contact data for roster-only rows, so those rows can show phone/email and educator details instead of only a name. The modal still requires a full name for login accounts and at least one login contact (phone or email) for login accounts; roster-only records can be saved with any name and optional contact fields.
 
+## Exiting / retiring a student or educator
+
+Use the red **Exit / Retire** icon on a student/educator row (or open the row and click **Exit / Retire**). The confirmation dialog explains that this is a safe offboarding archive rather than a hard delete:
+
+- Sets the login account status to `exited` (both PostgreSQL and any linked local mirror), which blocks password and Google sign-in with `ACCOUNT_EXITED`.
+- Blocks live-classroom access (including existing room tokens) through the Junnu room authorization check.
+- Removes the person's active live-class mappings (student–educator links) and cancels their upcoming/live scheduled classes.
+- Keeps class history, Accounts records, profile details, and roster data.
+- For roster-only people (no login), stores `status = 'exited'` in `roster_profiles`.
+
+Exited people appear under **Status → Exited / Retired** with a grey badge. Click the green **Reactivate** icon (or **Reactivate account** in the expanded row) to restore sign-in. Previous mappings and cancelled classes are not restored automatically — re-add mappings in Mappings.
+
+Permanent hard deletion is intentionally not offered here because it would break class and fee history. Use Exit / Retire as the delete/offboard action.
+
+### API
+
+`POST /api/admin/users/offboard`
+
+```json
+{
+  "adminIdentifier": "...",
+  "adminPassword": "...",
+  "targetRole": "student",
+  "targetSource": "postgres",
+  "targetId": 22,
+  "action": "exit"
+}
+```
+
+`action` is `exit` or `reactivate`. For a roster-only person use `targetSource: "roster"` and `targetIdentifier` (Account ID) instead of `targetId`. Responses report `mappingsRemoved` and `classesCancelled`.
+
 ## Data storage
 
 - Login accounts: `students` / `educators` in PostgreSQL (bcrypt passwords) or `crablearn-data.json` for legacy local accounts.

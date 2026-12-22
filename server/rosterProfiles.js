@@ -27,6 +27,7 @@ async function ensureRosterProfileSchema() {
         state TEXT,
         country_code TEXT,
         postal_code TEXT,
+        status TEXT NOT NULL DEFAULT 'active',
         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         PRIMARY KEY (role, identifier)
       );
@@ -40,7 +41,8 @@ async function ensureRosterProfileSchema() {
         ADD COLUMN IF NOT EXISTS city TEXT,
         ADD COLUMN IF NOT EXISTS state TEXT,
         ADD COLUMN IF NOT EXISTS country_code TEXT,
-        ADD COLUMN IF NOT EXISTS postal_code TEXT;
+        ADD COLUMN IF NOT EXISTS postal_code TEXT,
+        ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'active';
     `).catch((error) => {
       schemaPromise = null;
       throw error;
@@ -122,6 +124,20 @@ export async function upsertRosterProfile({
       country || null,
       postalCode || null
     ]
+  );
+  return result.rows[0] || null;
+}
+
+export async function setRosterProfileStatus({ role, identifier, status = "active" }) {
+  await ensureRosterProfileSchema();
+  const normalizedStatus = String(status || "").trim().toLowerCase() === "exited" ? "exited" : "active";
+  const result = await queryAuthDatabase(
+    `INSERT INTO roster_profiles (role, identifier, status, updated_at)
+     VALUES ($1, $2, $3, NOW())
+     ON CONFLICT (role, identifier)
+     DO UPDATE SET status = EXCLUDED.status, updated_at = NOW()
+     RETURNING *`,
+    [role, String(identifier), normalizedStatus]
   );
   return result.rows[0] || null;
 }

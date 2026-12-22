@@ -475,7 +475,7 @@ export async function updateRegisteredAccountStatus(identifier, status, reviewed
   }
   const normalizedIdentifier = String(identifier || "").trim().toLowerCase();
   const normalizedStatus = String(status || "").trim().toLowerCase();
-  if (!normalizedIdentifier || !["approved", "denied"].includes(normalizedStatus)) {
+  if (!normalizedIdentifier || !["approved", "pending", "denied", "exited"].includes(normalizedStatus)) {
     return null;
   }
 
@@ -496,6 +496,27 @@ export async function updateRegisteredAccountStatus(identifier, status, reviewed
     RETURNING *, 'teacher' AS role
   `, [normalizedStatus, normalizedIdentifier]);
   return educatorResult.rows[0] ? mapAccount(educatorResult.rows[0], "teacher") : null;
+}
+
+export async function updateRegisteredAccountStatusById(role, id, status) {
+  if (!isAuthDbConfigured() || !["student", "teacher"].includes(role)) {
+    return null;
+  }
+  const numericId = Number(id);
+  const normalizedStatus = String(status || "").trim().toLowerCase();
+  if (!Number.isFinite(numericId) || numericId <= 0 || !["approved", "pending", "denied", "exited"].includes(normalizedStatus)) {
+    return null;
+  }
+  const meta = await getAuthTableMeta(role);
+  const updatedAt = meta.columns.has("updated_at") ? ", updated_at = NOW()" : "";
+  const result = await getPool().query(
+    `UPDATE ${meta.table}
+     SET status = $1${updatedAt}
+     WHERE ${meta.idColumn} = $2
+     RETURNING *`,
+    [normalizedStatus, numericId]
+  );
+  return result.rows[0] ? safeMappedAccount(result.rows[0], role) : null;
 }
 
 export function closeAuthDb() {

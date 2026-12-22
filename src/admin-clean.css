@@ -788,7 +788,7 @@
 
 .admin-people-guide {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.45rem;
   margin-bottom: 0.55rem;
 }
@@ -853,6 +853,56 @@
   border-color: #7fb1e4;
   background: #e6f2ff;
   outline: none;
+}
+
+.admin-badge--exited {
+  border: 1px solid #d8e0e9;
+  background: #eef2f6;
+  color: #455468;
+}
+
+/* Offboarding dialog */
+.admin-offboard-modal {
+  width: min(100%, 34rem);
+}
+
+.admin-offboard-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 0.9rem 1.35rem 1.15rem;
+}
+
+.admin-offboard-lead {
+  margin: 0;
+  color: #334155;
+  font-size: 0.78rem;
+  line-height: 1.55;
+}
+
+.admin-offboard-list {
+  margin: 0;
+  padding: 0.55rem 0.75rem 0.55rem 1.55rem;
+  border: 1px solid #e3ecf6;
+  border-radius: 9px;
+  background: #f8fbff;
+  color: #42566d;
+  font-size: 0.7rem;
+  line-height: 1.65;
+}
+
+.admin-offboard-note {
+  padding: 0.55rem 0.65rem;
+  border: 1px solid #f0e2c0;
+  border-radius: 9px;
+  background: #fffaf0;
+  color: #735a2b;
+  font-size: 0.65rem;
+  line-height: 1.5;
+}
+
+.admin-offboard-body .admin-edit-actions {
+  margin-top: 0.15rem;
 }
 
 .admin-edit-field select {
@@ -945,6 +995,12 @@
 
 .admin-people-guide-details[open] .admin-guide-toggle {
   color: #64748b;
+  font-size: 0;
+}
+
+.admin-people-guide-details[open] .admin-guide-toggle::after {
+  content: "Hide guide";
+  font-size: 0.56rem;
 }
 
 .admin-people-guide-details[open] > summary {
@@ -1310,6 +1366,10 @@
 
   .admin-main {
     padding: 0.7rem;
+  }
+
+  .admin-people-guide {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
