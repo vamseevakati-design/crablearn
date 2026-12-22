@@ -111,8 +111,12 @@ function mapAccount(row, role) {
     gender: row.gender || null,
     address_line1: row.address_line1 || null,
     address_line2: row.address_line2 || null,
+    city: row.city || null,
+    state: row.state || null,
     country_code: row.country_code || null,
     postal_code: row.postal_code || null,
+    grade: row.grade || null,
+    subjects: row.subjects || null,
     password: row.password,
     status: row.status,
     role,
@@ -201,7 +205,11 @@ export async function ensureAuthSchema() {
       ADD COLUMN IF NOT EXISTS gender TEXT,
       ADD COLUMN IF NOT EXISTS address_line1 TEXT,
       ADD COLUMN IF NOT EXISTS address_line2 TEXT,
-      ADD COLUMN IF NOT EXISTS postal_code TEXT;
+      ADD COLUMN IF NOT EXISTS postal_code TEXT,
+      ADD COLUMN IF NOT EXISTS city TEXT,
+      ADD COLUMN IF NOT EXISTS state TEXT,
+      ADD COLUMN IF NOT EXISTS grade TEXT,
+      ADD COLUMN IF NOT EXISTS subjects TEXT;
     ALTER TABLE educators
       ADD COLUMN IF NOT EXISTS full_name TEXT,
       ADD COLUMN IF NOT EXISTS phone TEXT,
@@ -212,12 +220,16 @@ export async function ensureAuthSchema() {
       ADD COLUMN IF NOT EXISTS last_name TEXT,
       ADD COLUMN IF NOT EXISTS address_line1 TEXT,
       ADD COLUMN IF NOT EXISTS address_line2 TEXT,
-      ADD COLUMN IF NOT EXISTS postal_code TEXT;
+      ADD COLUMN IF NOT EXISTS postal_code TEXT,
+      ADD COLUMN IF NOT EXISTS city TEXT,
+      ADD COLUMN IF NOT EXISTS state TEXT,
+      ADD COLUMN IF NOT EXISTS grade TEXT,
+      ADD COLUMN IF NOT EXISTS subjects TEXT;
   `);
   return true;
 }
 
-export async function registerAccount({ role, firstName, lastName, fullName, email, phone, password, dateOfBirth, gender, addressLine1, addressLine2, country, postalCode, qualification, specialization, status = "pending" }) {
+export async function registerAccount({ role, firstName, lastName, fullName, email, phone, password, dateOfBirth, gender, addressLine1, addressLine2, city, state, country, postalCode, grade, subjects, qualification, specialization, status = "pending" }) {
   if (!isAuthDbConfigured()) {
     const error = new Error("AUTH_DB_NOT_CONFIGURED");
     error.code = "AUTH_DB_NOT_CONFIGURED";
@@ -229,11 +241,11 @@ export async function registerAccount({ role, firstName, lastName, fullName, ema
   const normalizedStatus = String(status || "pending").trim().toLowerCase() === "approved" ? "approved" : "pending";
   const passwordHash = await bcrypt.hash(String(password), 12);
   const columns = normalizedRole === "teacher"
-    ? "full_name, first_name, last_name, email, phone, password, country_code, address_line1, address_line2, postal_code, qualification, specialization, status"
-    : "full_name, first_name, last_name, email, phone, password, country_code, dob, gender, address_line1, address_line2, postal_code, status";
+    ? "full_name, first_name, last_name, email, phone, password, country_code, address_line1, address_line2, city, state, postal_code, qualification, specialization, status"
+    : "full_name, first_name, last_name, email, phone, password, country_code, address_line1, address_line2, city, state, postal_code, dob, gender, grade, subjects, status";
   const values = normalizedRole === "teacher"
-    ? [fullName, firstName || null, lastName || null, normalizedEmail || null, phone || null, passwordHash, country || null, addressLine1 || null, addressLine2 || null, postalCode || null, qualification || null, specialization || null]
-    : [fullName, firstName || null, lastName || null, normalizedEmail || null, phone || null, passwordHash, country || null, dateOfBirth || null, gender || null, addressLine1 || null, addressLine2 || null, postalCode || null];
+    ? [fullName, firstName || null, lastName || null, normalizedEmail || null, phone || null, passwordHash, country || null, addressLine1 || null, addressLine2 || null, city || null, state || null, postalCode || null, qualification || null, specialization || null]
+    : [fullName, firstName || null, lastName || null, normalizedEmail || null, phone || null, passwordHash, country || null, addressLine1 || null, addressLine2 || null, city || null, state || null, postalCode || null, dateOfBirth || null, gender || null, grade || null, subjects || null];
   const placeholders = values.map((_, index) => `$${index + 1}`).join(",");
   const result = await getPool().query(`INSERT INTO ${table} (${columns}) VALUES (${placeholders}, $${values.length + 1}) RETURNING *`, [...values, normalizedStatus]);
   return mapAccount(result.rows[0], normalizedRole);
@@ -351,6 +363,16 @@ export async function updateRegisteredAccountProfile({
   fullName,
   phone = "",
   email = "",
+  dateOfBirth,
+  gender,
+  addressLine1,
+  addressLine2,
+  city,
+  state,
+  country,
+  postalCode,
+  grade,
+  subjects,
   qualification = "",
   specialization = ""
 } = {}) {
@@ -382,6 +404,19 @@ export async function updateRegisteredAccountProfile({
   setColumn("last_name", lastName);
   setColumn("phone", normalizedPhone || null);
   setColumn("email", normalizedEmail || null);
+  const optionalText = (value) => (value === undefined ? null : String(value || "").trim() || null);
+  if (addressLine1 !== undefined) setColumn("address_line1", optionalText(addressLine1));
+  if (addressLine2 !== undefined) setColumn("address_line2", optionalText(addressLine2));
+  if (city !== undefined) setColumn("city", optionalText(city));
+  if (state !== undefined) setColumn("state", optionalText(state));
+  if (country !== undefined) setColumn("country_code", optionalText(country));
+  if (postalCode !== undefined) setColumn("postal_code", optionalText(postalCode));
+  if (role === "student") {
+    if (grade !== undefined) setColumn("grade", optionalText(grade));
+    if (subjects !== undefined) setColumn("subjects", optionalText(subjects));
+    if (dateOfBirth !== undefined) setColumn("dob", optionalText(dateOfBirth));
+    if (gender !== undefined) setColumn("gender", optionalText(gender));
+  }
   if (role === "teacher") {
     setColumn("qualification", String(qualification || "").trim() || null);
     setColumn("specialization", String(specialization || "").trim() || null);

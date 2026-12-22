@@ -259,9 +259,44 @@ function sanitizeAdminUser(student, accountSource = "") {
     ...sanitizeStudent(student),
     qualification: String(student?.qualification || "").trim(),
     specialization: String(student?.specialization || "").trim(),
+    grade: String(student?.grade || "").trim(),
+    subjects: String(student?.subjects || "").trim(),
+    dob: normalizeAdminDateOnly(student?.dob),
+    gender: String(student?.gender || "").trim(),
+    address_line1: String(student?.address_line1 || "").trim(),
+    address_line2: String(student?.address_line2 || "").trim(),
+    city: String(student?.city || "").trim(),
+    state: String(student?.state || "").trim(),
+    country_code: String(student?.country_code || "").trim(),
+    postal_code: String(student?.postal_code || "").trim(),
     loginId: String(student?.login_id || ""),
     ...(accountSource ? { accountSource } : {})
   };
+}
+
+function normalizeAdminDateOnly(value) {
+  if (!value) {
+    return "";
+  }
+  if (value instanceof Date && !Number.isNaN(value.getTime())) {
+    const year = value.getFullYear();
+    const month = String(value.getMonth() + 1).padStart(2, "0");
+    const day = String(value.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  }
+  const text = String(value).trim();
+  const isoMatch = text.match(/^(\d{4}-\d{2}-\d{2})/);
+  if (isoMatch) {
+    return isoMatch[1];
+  }
+  const parsed = new Date(text);
+  if (!Number.isNaN(parsed.getTime())) {
+    const year = parsed.getFullYear();
+    const month = String(parsed.getMonth() + 1).padStart(2, "0");
+    const day = String(parsed.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  }
+  return "";
 }
 
 function adminUserIdentityKeys(user) {
@@ -1310,7 +1345,17 @@ app.post("/api/admin/users", async (req, res) => {
     role = "student",
     status = "approved",
     qualification = "",
-    specialization = ""
+    specialization = "",
+    dateOfBirth = "",
+    gender = "",
+    addressLine1 = "",
+    addressLine2 = "",
+    city = "",
+    state = "",
+    country = "",
+    postalCode = "",
+    grade = "",
+    subjects = ""
   } = req.body ?? {};
   const normalizedName = String(fullName || "").trim();
   const normalizedPhone = String(phone || "").trim();
@@ -1318,6 +1363,19 @@ app.post("/api/admin/users", async (req, res) => {
   const normalizedPassword = String(password || "");
   const normalizedRole = String(role || "student").trim().toLowerCase();
   const normalizedStatus = String(status || "approved").trim().toLowerCase() === "pending" ? "pending" : "approved";
+  const normalizedSubjects = [...new Set(String(subjects || "").split(/[,\n;]+/).map((item) => item.trim()).filter(Boolean))].join(", ");
+  const cleanedProfile = {
+    dateOfBirth: String(dateOfBirth || "").trim(),
+    gender: String(gender || "").trim().toLowerCase(),
+    addressLine1: String(addressLine1 || "").trim(),
+    addressLine2: String(addressLine2 || "").trim(),
+    city: String(city || "").trim(),
+    state: String(state || "").trim(),
+    country: String(country || "").trim().toUpperCase(),
+    postalCode: String(postalCode || "").trim(),
+    grade: String(grade || "").trim(),
+    subjects: normalizedSubjects
+  };
   const allowedRoles = ["student", "teacher", "admin", "supervisor", "engineer", "accounts"];
 
   if (!normalizedName || (!normalizedPhone && !normalizedEmail) || !normalizedPassword) {
@@ -1332,6 +1390,12 @@ app.post("/api/admin/users", async (req, res) => {
   if (normalizedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
     return res.status(400).json({ ok: false, message: "Enter a valid email address." });
   }
+  if (cleanedProfile.grade.length > 80 || cleanedProfile.subjects.length > 500) {
+    return res.status(400).json({ ok: false, message: "Grade must be 80 characters or fewer and subjects 500 characters or fewer." });
+  }
+  if ([cleanedProfile.addressLine1, cleanedProfile.addressLine2].some((value) => value.length > 200) || cleanedProfile.city.length > 100 || cleanedProfile.state.length > 100 || cleanedProfile.country.length > 60 || cleanedProfile.postalCode.length > 20) {
+    return res.status(400).json({ ok: false, message: "One of the address fields is too long." });
+  }
 
   try {
     let created = null;
@@ -1344,6 +1408,9 @@ app.post("/api/admin/users", async (req, res) => {
         password: normalizedPassword,
         qualification: normalizedRole === "teacher" ? String(qualification || "").trim() : "",
         specialization: normalizedRole === "teacher" ? String(specialization || "").trim() : "",
+        ...cleanedProfile,
+        grade: normalizedRole === "student" ? cleanedProfile.grade : "",
+        subjects: normalizedRole === "student" ? cleanedProfile.subjects : "",
         role: normalizedRole,
         status: normalizedStatus
       });
@@ -1357,6 +1424,16 @@ app.post("/api/admin/users", async (req, res) => {
         password: normalizedPassword,
         qualification: String(qualification || "").trim(),
         specialization: String(specialization || "").trim(),
+        dateOfBirth: cleanedProfile.dateOfBirth,
+        gender: normalizedRole === "student" ? cleanedProfile.gender : "",
+        addressLine1: cleanedProfile.addressLine1,
+        addressLine2: cleanedProfile.addressLine2,
+        city: cleanedProfile.city,
+        state: cleanedProfile.state,
+        country: cleanedProfile.country,
+        postalCode: cleanedProfile.postalCode,
+        grade: normalizedRole === "student" ? cleanedProfile.grade : "",
+        subjects: normalizedRole === "student" ? cleanedProfile.subjects : "",
         role: normalizedRole,
         status: normalizedStatus
       });
@@ -1407,6 +1484,16 @@ app.post("/api/admin/users/list", async (req, res) => {
         ...entry,
         phone: profile?.phone || "",
         email: profile?.email || "",
+        grade: profile?.grade || "",
+        subjects: profile?.subjects || "",
+        dob: profile?.dob || "",
+        gender: profile?.gender || "",
+        address_line1: profile?.address_line1 || "",
+        address_line2: profile?.address_line2 || "",
+        city: profile?.city || "",
+        state: profile?.state || "",
+        country_code: profile?.country_code || "",
+        postal_code: profile?.postal_code || "",
         qualification: "",
         specialization: "",
         hasDirectoryProfile: Boolean(profile)
@@ -1420,6 +1507,12 @@ app.post("/api/admin/users/list", async (req, res) => {
         email: profile?.email || "",
         qualification: profile?.qualification || "",
         specialization: profile?.specialization || "",
+        address_line1: profile?.address_line1 || "",
+        address_line2: profile?.address_line2 || "",
+        city: profile?.city || "",
+        state: profile?.state || "",
+        country_code: profile?.country_code || "",
+        postal_code: profile?.postal_code || "",
         hasDirectoryProfile: Boolean(profile)
       };
     });
@@ -1487,6 +1580,29 @@ app.post("/api/admin/users/update", async (req, res) => {
     return res.status(400).json({ ok: false, message: "Full name must be 160 characters or fewer." });
   }
 
+  const normalizedSubjects = [...new Set(String(body.subjects ?? "").split(/[,\n;]+/).map((item) => item.trim()).filter(Boolean))].join(", ");
+  const profileExtras = {
+    dateOfBirth: String(body.dateOfBirth ?? body.dob ?? "").trim(),
+    gender: String(body.gender ?? "").trim().toLowerCase(),
+    addressLine1: String(body.addressLine1 ?? body.address_line1 ?? "").trim(),
+    addressLine2: String(body.addressLine2 ?? body.address_line2 ?? "").trim(),
+    city: String(body.city ?? "").trim(),
+    state: String(body.state ?? "").trim(),
+    country: String(body.country ?? body.country_code ?? "").trim().toUpperCase(),
+    postalCode: String(body.postalCode ?? body.postal_code ?? "").trim(),
+    grade: targetRole === "student" ? String(body.grade ?? "").trim() : "",
+    subjects: targetRole === "student" ? normalizedSubjects : ""
+  };
+  if (profileExtras.grade.length > 80 || profileExtras.subjects.length > 500) {
+    return res.status(400).json({ ok: false, message: "Grade must be 80 characters or fewer and subjects 500 characters or fewer." });
+  }
+  if ([profileExtras.addressLine1, profileExtras.addressLine2].some((value) => value.length > 200) || profileExtras.city.length > 100 || profileExtras.state.length > 100 || profileExtras.country.length > 60 || profileExtras.postalCode.length > 20) {
+    return res.status(400).json({ ok: false, message: "One of the address fields is too long." });
+  }
+  if (profileExtras.dateOfBirth && !/^\d{4}-\d{2}-\d{2}$/.test(profileExtras.dateOfBirth)) {
+    return res.status(400).json({ ok: false, message: "Date of birth must use YYYY-MM-DD." });
+  }
+
   if (targetSource === "roster") {
     const targetIdentifier = String(body.targetIdentifier ?? body.identifier ?? "").trim();
     if (!targetIdentifier) {
@@ -1519,7 +1635,8 @@ app.post("/api/admin/users/update", async (req, res) => {
         phone: rosterPhone,
         email: rosterEmail,
         qualification: rosterQualification,
-        specialization: rosterSpecialization
+        specialization: rosterSpecialization,
+        ...profileExtras
       });
       return res.json({
         ok: true,
@@ -1567,7 +1684,7 @@ app.post("/api/admin/users/update", async (req, res) => {
     return res.status(400).json({ ok: false, message: "Qualification and specialization must be 160 characters or fewer." });
   }
 
-  const profile = { role: targetRole, fullName, phone, email, qualification, specialization };
+  const profile = { role: targetRole, fullName, phone, email, qualification, specialization, ...profileExtras };
   const newPassword = String(body.newPassword ?? "");
   const confirmPassword = String(body.confirmPassword ?? "");
   const passwordChangeRequested = Boolean(newPassword || confirmPassword);

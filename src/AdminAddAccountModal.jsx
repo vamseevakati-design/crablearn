@@ -10,7 +10,17 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
     password: "",
     confirmPassword: "",
     qualification: "",
-    specialization: ""
+    specialization: "",
+    grade: "",
+    subjects: "",
+    dateOfBirth: "",
+    gender: "",
+    addressLine1: "",
+    addressLine2: "",
+    city: "",
+    state: "",
+    country: "",
+    postalCode: ""
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -84,6 +94,16 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
         password,
         qualification: isEducator ? form.qualification.trim() : "",
         specialization: isEducator ? form.specialization.trim() : "",
+        grade: isEducator ? "" : form.grade.trim(),
+        subjects: isEducator ? "" : form.subjects.trim(),
+        dateOfBirth: isEducator ? "" : form.dateOfBirth,
+        gender: isEducator ? "" : form.gender,
+        addressLine1: form.addressLine1.trim(),
+        addressLine2: form.addressLine2.trim(),
+        city: form.city.trim(),
+        state: form.state.trim(),
+        country: form.country.trim(),
+        postalCode: form.postalCode.trim(),
         status: "approved"
       });
     } catch (saveError) {
@@ -180,6 +200,55 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
                 disabled={saving}
               />
             </label>
+            {!isEducator ? (
+              <>
+                <label className="admin-edit-field">
+                  <span>Grade / class</span>
+                  <input
+                    name="grade"
+                    type="text"
+                    list="adminAddGradeOptions"
+                    value={form.grade}
+                    onChange={updateField("grade")}
+                    maxLength={80}
+                    placeholder="e.g. Class 8"
+                    disabled={saving}
+                  />
+                </label>
+                <label className="admin-edit-field">
+                  <span>Date of birth</span>
+                  <input
+                    name="dateOfBirth"
+                    type="date"
+                    value={form.dateOfBirth}
+                    onChange={updateField("dateOfBirth")}
+                    disabled={saving}
+                  />
+                </label>
+                <label className="admin-edit-field">
+                  <span>Gender</span>
+                  <select name="gender" value={form.gender} onChange={updateField("gender")} disabled={saving}>
+                    <option value="">Select gender</option>
+                    <option value="male">Male</option>
+                    <option value="female">Female</option>
+                    <option value="other">Other</option>
+                  </select>
+                </label>
+                <label className="admin-edit-field admin-edit-field--wide">
+                  <span>Subjects</span>
+                  <input
+                    name="subjects"
+                    type="text"
+                    value={form.subjects}
+                    onChange={updateField("subjects")}
+                    maxLength={500}
+                    placeholder="e.g. Mathematics, Science, English"
+                    disabled={saving}
+                  />
+                  <small className="admin-edit-field-note">Separate multiple subjects with commas.</small>
+                </label>
+              </>
+            ) : null}
             {isEducator ? (
               <>
                 <label className="admin-edit-field">
@@ -206,7 +275,86 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
                 </label>
               </>
             ) : null}
+            <label className="admin-edit-field admin-edit-field--wide">
+              <span>Address line 1</span>
+              <input
+                name="addressLine1"
+                type="text"
+                value={form.addressLine1}
+                onChange={updateField("addressLine1")}
+                maxLength={200}
+                autoComplete="address-line1"
+                placeholder="Street address"
+                disabled={saving}
+              />
+            </label>
+            <label className="admin-edit-field admin-edit-field--wide">
+              <span>Address line 2</span>
+              <input
+                name="addressLine2"
+                type="text"
+                value={form.addressLine2}
+                onChange={updateField("addressLine2")}
+                maxLength={200}
+                autoComplete="address-line2"
+                placeholder="Area, landmark (optional)"
+                disabled={saving}
+              />
+            </label>
+            <label className="admin-edit-field">
+              <span>City</span>
+              <input
+                name="city"
+                type="text"
+                value={form.city}
+                onChange={updateField("city")}
+                maxLength={100}
+                autoComplete="address-level2"
+                disabled={saving}
+              />
+            </label>
+            <label className="admin-edit-field">
+              <span>State</span>
+              <input
+                name="state"
+                type="text"
+                value={form.state}
+                onChange={updateField("state")}
+                maxLength={100}
+                autoComplete="address-level1"
+                disabled={saving}
+              />
+            </label>
+            <label className="admin-edit-field">
+              <span>Country</span>
+              <select name="country" value={form.country} onChange={updateField("country")} disabled={saving}>
+                <option value="">Select country</option>
+                <option value="IN">India</option>
+                <option value="US">United States</option>
+                <option value="GB">United Kingdom</option>
+                <option value="CA">Canada</option>
+                <option value="AU">Australia</option>
+                <option value="OTHER">Other</option>
+              </select>
+            </label>
+            <label className="admin-edit-field">
+              <span>Postal / ZIP code</span>
+              <input
+                name="postalCode"
+                type="text"
+                value={form.postalCode}
+                onChange={updateField("postalCode")}
+                maxLength={20}
+                autoComplete="postal-code"
+                disabled={saving}
+              />
+            </label>
           </div>
+          <datalist id="adminAddGradeOptions">
+            {["LKG", "UKG", "Class 1", "Class 2", "Class 3", "Class 4", "Class 5", "Class 6", "Class 7", "Class 8", "Class 9", "Class 10", "Class 11", "Class 12"].map((option) => (
+              <option key={option} value={option} />
+            ))}
+          </datalist>
           <div className="admin-edit-password-block">
             <span className="admin-edit-section-title">Temporary sign-in password</span>
             <div className="admin-edit-grid">

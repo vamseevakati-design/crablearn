@@ -3,12 +3,25 @@ import { createPortal } from "react-dom";
 
 function initialForm(person) {
   const user = person?.loginUser || {};
+  const countryValue = String(user.country_code || person?.country || person?.country_code || "").trim().toUpperCase();
+  const countryLookup = { INDIA: "IN", "UNITED STATES": "US", "UNITED KINGDOM": "GB", CANADA: "CA", AUSTRALIA: "AU" };
+  const normalizedCountry = countryLookup[countryValue] || countryValue;
   return {
     fullName: user.full_name || person?.fullName || "",
     phone: user.phone || person?.phone || "",
     email: user.email || person?.email || "",
     qualification: user.qualification || person?.qualification || "",
     specialization: user.specialization || person?.specialization || "",
+    grade: user.grade || person?.grade || "",
+    subjects: user.subjects || person?.subjects || "",
+    dateOfBirth: String(user.dob || person?.dateOfBirth || person?.dob || "").slice(0, 10),
+    gender: user.gender || person?.gender || "",
+    addressLine1: user.address_line1 || person?.addressLine1 || person?.address_line1 || "",
+    addressLine2: user.address_line2 || person?.addressLine2 || person?.address_line2 || "",
+    city: user.city || person?.city || "",
+    state: user.state || person?.state || "",
+    country: ["IN", "US", "GB", "CA", "AU"].includes(normalizedCountry) ? normalizedCountry : normalizedCountry ? "OTHER" : "",
+    postalCode: user.postal_code || person?.postalCode || person?.postal_code || "",
     newPassword: "",
     confirmPassword: ""
   };
@@ -109,6 +122,25 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
     setSaving(true);
     setError("");
     try {
+      const profileExtras = {
+        addressLine1: form.addressLine1.trim(),
+        addressLine2: form.addressLine2.trim(),
+        city: form.city.trim(),
+        state: form.state.trim(),
+        country: form.country.trim(),
+        postalCode: form.postalCode.trim(),
+        ...(isEducator
+          ? {
+            qualification: form.qualification.trim(),
+            specialization: form.specialization.trim()
+          }
+          : {
+            grade: form.grade.trim(),
+            subjects: form.subjects.trim(),
+            dateOfBirth: form.dateOfBirth,
+            gender: form.gender
+          })
+      };
       await onSave({
         targetRole: person.role,
         fullName,
@@ -118,10 +150,7 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
             targetIdentifier: person.identifier,
             phone,
             email,
-            ...(isEducator ? {
-              qualification: form.qualification.trim(),
-              specialization: form.specialization.trim()
-            } : {})
+            ...profileExtras
           }
           : {
             targetId: Number(loginUser.id),
@@ -129,10 +158,7 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
             phone,
             email,
             ...(newPassword ? { newPassword, confirmPassword } : {}),
-            ...(isEducator ? {
-              qualification: form.qualification.trim(),
-              specialization: form.specialization.trim()
-            } : {})
+            ...profileExtras
           })
       });
     } catch (saveError) {
@@ -225,6 +251,55 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
                 disabled={saving}
               />
             </label>
+            {!isEducator ? (
+              <>
+                <label className="admin-edit-field">
+                  <span>Grade / class</span>
+                  <input
+                    name="grade"
+                    type="text"
+                    list="adminGradeOptions"
+                    value={form.grade}
+                    onChange={updateField("grade")}
+                    maxLength={80}
+                    placeholder="e.g. Class 8"
+                    disabled={saving}
+                  />
+                </label>
+                <label className="admin-edit-field">
+                  <span>Date of birth</span>
+                  <input
+                    name="dateOfBirth"
+                    type="date"
+                    value={form.dateOfBirth}
+                    onChange={updateField("dateOfBirth")}
+                    disabled={saving}
+                  />
+                </label>
+                <label className="admin-edit-field">
+                  <span>Gender</span>
+                  <select name="gender" value={form.gender} onChange={updateField("gender")} disabled={saving}>
+                    <option value="">Select gender</option>
+                    <option value="male">Male</option>
+                    <option value="female">Female</option>
+                    <option value="other">Other</option>
+                  </select>
+                </label>
+                <label className="admin-edit-field admin-edit-field--wide">
+                  <span>Subjects</span>
+                  <input
+                    name="subjects"
+                    type="text"
+                    value={form.subjects}
+                    onChange={updateField("subjects")}
+                    maxLength={500}
+                    placeholder="e.g. Mathematics, Science, English"
+                    disabled={saving}
+                  />
+                  <small className="admin-edit-field-note">Separate multiple subjects with commas.</small>
+                </label>
+              </>
+            ) : null}
             {isEducator ? (
               <>
                 <label className="admin-edit-field">
@@ -251,7 +326,86 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
                 </label>
               </>
             ) : null}
+            <label className="admin-edit-field admin-edit-field--wide">
+              <span>Address line 1</span>
+              <input
+                name="addressLine1"
+                type="text"
+                value={form.addressLine1}
+                onChange={updateField("addressLine1")}
+                maxLength={200}
+                autoComplete="address-line1"
+                placeholder="Street address"
+                disabled={saving}
+              />
+            </label>
+            <label className="admin-edit-field admin-edit-field--wide">
+              <span>Address line 2</span>
+              <input
+                name="addressLine2"
+                type="text"
+                value={form.addressLine2}
+                onChange={updateField("addressLine2")}
+                maxLength={200}
+                autoComplete="address-line2"
+                placeholder="Area, landmark (optional)"
+                disabled={saving}
+              />
+            </label>
+            <label className="admin-edit-field">
+              <span>City</span>
+              <input
+                name="city"
+                type="text"
+                value={form.city}
+                onChange={updateField("city")}
+                maxLength={100}
+                autoComplete="address-level2"
+                disabled={saving}
+              />
+            </label>
+            <label className="admin-edit-field">
+              <span>State</span>
+              <input
+                name="state"
+                type="text"
+                value={form.state}
+                onChange={updateField("state")}
+                maxLength={100}
+                autoComplete="address-level1"
+                disabled={saving}
+              />
+            </label>
+            <label className="admin-edit-field">
+              <span>Country</span>
+              <select name="country" value={form.country} onChange={updateField("country")} disabled={saving}>
+                <option value="">Select country</option>
+                <option value="IN">India</option>
+                <option value="US">United States</option>
+                <option value="GB">United Kingdom</option>
+                <option value="CA">Canada</option>
+                <option value="AU">Australia</option>
+                <option value="OTHER">Other</option>
+              </select>
+            </label>
+            <label className="admin-edit-field">
+              <span>Postal / ZIP code</span>
+              <input
+                name="postalCode"
+                type="text"
+                value={form.postalCode}
+                onChange={updateField("postalCode")}
+                maxLength={20}
+                autoComplete="postal-code"
+                disabled={saving}
+              />
+            </label>
           </div>
+          <datalist id="adminGradeOptions">
+            {["LKG", "UKG", "Class 1", "Class 2", "Class 3", "Class 4", "Class 5", "Class 6", "Class 7", "Class 8", "Class 9", "Class 10", "Class 11", "Class 12"].map((option) => (
+              <option key={option} value={option} />
+            ))}
+          </datalist>
           {hasLogin ? (
             <div className="admin-edit-password-block">
               <span className="admin-edit-section-title">Reset password (optional)</span>

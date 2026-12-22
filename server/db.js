@@ -456,6 +456,16 @@ export function updateLocalAccountProfile({
   fullName,
   phone = "",
   email = "",
+  dateOfBirth,
+  gender,
+  addressLine1,
+  addressLine2,
+  city,
+  state,
+  country,
+  postalCode,
+  grade,
+  subjects,
   qualification = "",
   specialization = ""
 } = {}) {
@@ -498,6 +508,19 @@ export function updateLocalAccountProfile({
   target.last_name = nameParts.slice(1).join(" ");
   target.phone = normalizedPhone || null;
   target.email = normalizedEmail || null;
+  const optionalText = (value) => (value === undefined ? undefined : String(value || "").trim() || null);
+  if (addressLine1 !== undefined) target.address_line1 = optionalText(addressLine1);
+  if (addressLine2 !== undefined) target.address_line2 = optionalText(addressLine2);
+  if (city !== undefined) target.city = optionalText(city);
+  if (state !== undefined) target.state = optionalText(state);
+  if (country !== undefined) target.country_code = optionalText(country) ? String(optionalText(country)).toUpperCase() : null;
+  if (postalCode !== undefined) target.postal_code = optionalText(postalCode);
+  if (normalizedRole === "student") {
+    if (grade !== undefined) target.grade = optionalText(grade);
+    if (subjects !== undefined) target.subjects = optionalText(subjects);
+    if (dateOfBirth !== undefined) target.dob = optionalText(dateOfBirth);
+    if (gender !== undefined) target.gender = optionalText(gender);
+  }
   if (normalizedRole === "teacher") {
     target.qualification = String(qualification || "").trim() || null;
     target.specialization = String(specialization || "").trim() || null;
@@ -1052,7 +1075,7 @@ export function deleteAssignment(id) {
   return hydrateAssignment(removed) || removed;
 }
 
-export function createStudent({ fullName, firstName, lastName, email, phone, dateOfBirth, gender, addressLine1, addressLine2, country, postalCode, qualification, specialization, password, status = "approved", role = "student", loginId = "" }) {
+export function createStudent({ fullName, firstName, lastName, email, phone, dateOfBirth, gender, addressLine1, addressLine2, city, state, country, postalCode, grade, subjects, qualification, specialization, password, status = "approved", role = "student", loginId = "" }) {
   const normalizedEmail = String(email || "").trim().toLowerCase();
   const normalizedPhone = String(phone || "").trim();
   const normalizedName = String(fullName || "").trim();
@@ -1084,9 +1107,13 @@ export function createStudent({ fullName, firstName, lastName, email, phone, dat
     gender: String(gender || "").trim() || null,
     address_line1: String(addressLine1 || "").trim() || null,
     address_line2: String(addressLine2 || "").trim() || null,
+    city: String(city || "").trim() || null,
+    state: String(state || "").trim() || null,
     country_code: String(country || "").trim().toUpperCase() || null,
     country: String(country || "").trim().toUpperCase() || null,
     postal_code: String(postalCode || "").trim() || null,
+    grade: String(grade || "").trim() || null,
+    subjects: String(subjects || "").trim() || null,
     qualification: String(qualification || "").trim() || null,
     specialization: String(specialization || "").trim() || null,
     password: normalizedPassword,

@@ -9,6 +9,13 @@ Open **Admin → User Management** and use the **+ Add student** or **+ Add educ
 3. Save. The account is approved immediately and the person can sign in with their phone/email and the temporary password.
 4. Open **Mappings** and link the new student to an educator (or the educator to their students) so classes can be scheduled.
 
+The same **Add** dialog and the **Edit profile** dialog also manage directory/profile fields:
+
+- **Students:** grade/class, subjects (comma-separated, e.g. `Mathematics, Science, English`), date of birth, gender, address line 1, address line 2, city, state, country, postal/ZIP code.
+- **Educators:** qualification, specialization, address line 1, address line 2, city, state, country, postal/ZIP code.
+
+These fields are stored on PostgreSQL login accounts (`students` / `educators`), mirrored to the local JSON accounts when a linked mirror exists, and stored in `roster_profiles` for roster-only people. They appear in the expanded person details after saving. The Accounts ledger's class/subject records are separate accounting data and are not changed by student profile edits.
+
 Passwords are stored hashed. New student/educator logins are written to the PostgreSQL auth tables when configured; the local data store is used only as a fallback. Admin/supervisor staff accounts still use the local Tools form.
 
 The three-step guide at the top of User Management summarises this workflow. Every editable row now has a visible **Edit** button.

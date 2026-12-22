@@ -880,6 +880,13 @@
   color: #66717c;
 }
 
+.admin-edit-field-note {
+  color: #7b8794;
+  font-size: 0.6rem;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
 /* Responsive */
 @media (max-width: 1100px) {
   .admin-shell {

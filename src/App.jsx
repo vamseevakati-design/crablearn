@@ -834,6 +834,16 @@ function buildAdminPeopleRows({ users, roster, classes, assignments }) {
         status: String(user.status || "approved").toLowerCase(),
         phone: user.phone || "",
         email: user.email || "",
+        grade: user.grade || rosterEntry?.grade || "",
+        subjects: user.subjects || rosterEntry?.subjects || "",
+        dateOfBirth: String(user.dob || rosterEntry?.dob || "").slice(0, 10),
+        gender: user.gender || rosterEntry?.gender || "",
+        addressLine1: user.address_line1 || rosterEntry?.address_line1 || "",
+        addressLine2: user.address_line2 || rosterEntry?.address_line2 || "",
+        city: user.city || rosterEntry?.city || "",
+        state: user.state || rosterEntry?.state || "",
+        country: user.country_code || rosterEntry?.country_code || "",
+        postalCode: user.postal_code || rosterEntry?.postal_code || "",
         identifier: rosterEntry?.student_id || "",
         loginUser: user,
         rosterEntry,
@@ -856,6 +866,14 @@ function buildAdminPeopleRows({ users, roster, classes, assignments }) {
         status: String(user.status || "approved").toLowerCase(),
         phone: user.phone || "",
         email: user.email || "",
+        qualification: user.qualification || rosterEntry?.qualification || "",
+        specialization: user.specialization || rosterEntry?.specialization || "",
+        addressLine1: user.address_line1 || rosterEntry?.address_line1 || "",
+        addressLine2: user.address_line2 || rosterEntry?.address_line2 || "",
+        city: user.city || rosterEntry?.city || "",
+        state: user.state || rosterEntry?.state || "",
+        country: user.country_code || rosterEntry?.country_code || "",
+        postalCode: user.postal_code || rosterEntry?.postal_code || "",
         identifier: rosterEntry?.clt_id || "",
         loginUser: user,
         rosterEntry,
@@ -898,6 +916,16 @@ function buildAdminPeopleRows({ users, roster, classes, assignments }) {
       email: entry?.email || "",
       qualification: "",
       specialization: "",
+      grade: entry?.grade || "",
+      subjects: entry?.subjects || "",
+      dateOfBirth: String(entry?.dob || "").slice(0, 10),
+      gender: entry?.gender || "",
+      addressLine1: entry?.address_line1 || "",
+      addressLine2: entry?.address_line2 || "",
+      city: entry?.city || "",
+      state: entry?.state || "",
+      country: entry?.country_code || "",
+      postalCode: entry?.postal_code || "",
       identifier: entry?.student_id || "",
       loginUser: null,
       rosterEntry: entry,
@@ -921,6 +949,12 @@ function buildAdminPeopleRows({ users, roster, classes, assignments }) {
       email: entry?.email || "",
       qualification: entry?.qualification || "",
       specialization: entry?.specialization || "",
+      addressLine1: entry?.address_line1 || "",
+      addressLine2: entry?.address_line2 || "",
+      city: entry?.city || "",
+      state: entry?.state || "",
+      country: entry?.country_code || "",
+      postalCode: entry?.postal_code || "",
       identifier: entry?.clt_id || "",
       loginUser: null,
       rosterEntry: entry,
@@ -5750,14 +5784,14 @@ function App() {
                                   <span className="admin-guide-step">1</span>
                                   <div>
                                     <strong>Add a student or educator</strong>
-                                    <p>Use <b>Add student</b> or <b>Add educator</b> above. This creates an approved login; a phone number or email is required.</p>
+                                    <p>Use <b>Add student</b> or <b>Add educator</b> above. This creates an approved login; a phone number or email is required. Student grade, subjects, date of birth, gender, and address can be set in the same form.</p>
                                   </div>
                                 </div>
                                 <div className="admin-people-guide-item">
                                   <span className="admin-guide-step">2</span>
                                   <div>
                                     <strong>Modify existing details</strong>
-                                    <p>Click <b>Edit</b> on the person&apos;s row to change name, phone, email, educator qualification, or password. Roster-only rows can be edited here too, but do not get a login.</p>
+                                    <p>Click <b>Edit</b> on the row to update name, contacts, password, and profile details. Students have <b>grade/class, subjects, DOB, gender, and address</b>; educators have qualification, specialization, and address. Roster-only rows can be edited here but do not get a login.</p>
                                   </div>
                                 </div>
                                 <div className="admin-people-guide-item">
@@ -5954,6 +5988,24 @@ function App() {
                                                           <div className="admin-detail-item">
                                                             <span>educator details</span>
                                                             <strong>{[person.loginUser?.qualification || person.qualification, person.loginUser?.specialization || person.specialization].filter(Boolean).join(" · ")}</strong>
+                                                          </div>
+                                                        ) : null}
+                                                        {person.role === "student" ? (
+                                                          <>
+                                                            <div className="admin-detail-item">
+                                                              <span>grade</span>
+                                                              <strong>{person.grade || "Not set"}</strong>
+                                                            </div>
+                                                            <div className="admin-detail-item">
+                                                              <span>subjects</span>
+                                                              <strong>{person.subjects || "Not set"}</strong>
+                                                            </div>
+                                                          </>
+                                                        ) : null}
+                                                        {[person.addressLine1, person.addressLine2, person.city, person.state, person.postalCode, person.country].some(Boolean) ? (
+                                                          <div className="admin-detail-item">
+                                                            <span>address</span>
+                                                            <strong>{[person.addressLine1, person.addressLine2, person.city, person.state, person.postalCode, person.country].filter(Boolean).join(", ")}</strong>
                                                           </div>
                                                         ) : null}
                                                         <div className="admin-detail-item">
