@@ -217,7 +217,7 @@ export async function ensureAuthSchema() {
   return true;
 }
 
-export async function registerAccount({ role, firstName, lastName, fullName, email, phone, password, dateOfBirth, gender, addressLine1, addressLine2, country, postalCode, qualification, specialization }) {
+export async function registerAccount({ role, firstName, lastName, fullName, email, phone, password, dateOfBirth, gender, addressLine1, addressLine2, country, postalCode, qualification, specialization, status = "pending" }) {
   if (!isAuthDbConfigured()) {
     const error = new Error("AUTH_DB_NOT_CONFIGURED");
     error.code = "AUTH_DB_NOT_CONFIGURED";
@@ -225,15 +225,17 @@ export async function registerAccount({ role, firstName, lastName, fullName, ema
   }
   const normalizedRole = role === "teacher" ? "teacher" : "student";
   const table = normalizedRole === "teacher" ? "educators" : "students";
+  const normalizedEmail = String(email || "").trim().toLowerCase();
+  const normalizedStatus = String(status || "pending").trim().toLowerCase() === "approved" ? "approved" : "pending";
   const passwordHash = await bcrypt.hash(String(password), 12);
   const columns = normalizedRole === "teacher"
     ? "full_name, first_name, last_name, email, phone, password, country_code, address_line1, address_line2, postal_code, qualification, specialization, status"
     : "full_name, first_name, last_name, email, phone, password, country_code, dob, gender, address_line1, address_line2, postal_code, status";
   const values = normalizedRole === "teacher"
-    ? [fullName, firstName || null, lastName || null, email.toLowerCase(), phone || null, passwordHash, country || null, addressLine1 || null, addressLine2 || null, postalCode || null, qualification || null, specialization || null]
-    : [fullName, firstName || null, lastName || null, email.toLowerCase(), phone || null, passwordHash, country || null, dateOfBirth || null, gender || null, addressLine1 || null, addressLine2 || null, postalCode || null];
+    ? [fullName, firstName || null, lastName || null, normalizedEmail || null, phone || null, passwordHash, country || null, addressLine1 || null, addressLine2 || null, postalCode || null, qualification || null, specialization || null]
+    : [fullName, firstName || null, lastName || null, normalizedEmail || null, phone || null, passwordHash, country || null, dateOfBirth || null, gender || null, addressLine1 || null, addressLine2 || null, postalCode || null];
   const placeholders = values.map((_, index) => `$${index + 1}`).join(",");
-  const result = await getPool().query(`INSERT INTO ${table} (${columns}) VALUES (${placeholders}, 'pending') RETURNING *`, values);
+  const result = await getPool().query(`INSERT INTO ${table} (${columns}) VALUES (${placeholders}, $${values.length + 1}) RETURNING *`, [...values, normalizedStatus]);
   return mapAccount(result.rows[0], normalizedRole);
 }
 

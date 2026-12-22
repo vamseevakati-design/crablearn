@@ -1296,33 +1296,88 @@ app.post("/api/auth/change-password/complete", async (req, res) => {
   }
 });
 
-app.post("/api/admin/users", (req, res) => {
+app.post("/api/admin/users", async (req, res) => {
   const actor = requirePrivilegedActor(req, res);
   if (!actor) {
     return;
   }
 
-  const { fullName, phone, password, role = "student", status = "approved" } = req.body ?? {};
+  const {
+    fullName,
+    phone = "",
+    email = "",
+    password,
+    role = "student",
+    status = "approved",
+    qualification = "",
+    specialization = ""
+  } = req.body ?? {};
+  const normalizedName = String(fullName || "").trim();
+  const normalizedPhone = String(phone || "").trim();
+  const normalizedEmail = String(email || "").trim().toLowerCase();
+  const normalizedPassword = String(password || "");
+  const normalizedRole = String(role || "student").trim().toLowerCase();
+  const normalizedStatus = String(status || "approved").trim().toLowerCase() === "pending" ? "pending" : "approved";
+  const allowedRoles = ["student", "teacher", "admin", "supervisor", "engineer", "accounts"];
 
-  if (!fullName || !phone || !password) {
-    return res.status(400).json({ ok: false, message: "Name, email, and password are required." });
+  if (!normalizedName || (!normalizedPhone && !normalizedEmail) || !normalizedPassword) {
+    return res.status(400).json({ ok: false, message: "Full name, at least one contact (phone or email), and a password are required." });
+  }
+  if (!allowedRoles.includes(normalizedRole)) {
+    return res.status(400).json({ ok: false, message: "Choose a valid role for the new account." });
+  }
+  if (normalizedPassword.length < 6) {
+    return res.status(400).json({ ok: false, message: "Password must be at least 6 characters." });
+  }
+  if (normalizedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+    return res.status(400).json({ ok: false, message: "Enter a valid email address." });
   }
 
   try {
-    const created = createStudent({ fullName, phone, password, role, status });
+    let created = null;
+    let accountSource = "local";
+    if (["student", "teacher"].includes(normalizedRole) && isAuthDbConfigured()) {
+      created = await registerAccount({
+        fullName: normalizedName,
+        email: normalizedEmail,
+        phone: normalizedPhone,
+        password: normalizedPassword,
+        qualification: normalizedRole === "teacher" ? String(qualification || "").trim() : "",
+        specialization: normalizedRole === "teacher" ? String(specialization || "").trim() : "",
+        role: normalizedRole,
+        status: normalizedStatus
+      });
+      accountSource = "postgres";
+    }
+    if (!created) {
+      created = createStudent({
+        fullName: normalizedName,
+        email: normalizedEmail,
+        phone: normalizedPhone,
+        password: normalizedPassword,
+        qualification: String(qualification || "").trim(),
+        specialization: String(specialization || "").trim(),
+        role: normalizedRole,
+        status: normalizedStatus
+      });
+    }
+    const roleLabel = normalizedRole === "teacher" ? "an educator" : normalizedRole === "student" ? "a student" : `a ${normalizedRole}`;
+    const loginHint = normalizedEmail || normalizedPhone;
     return res.status(201).json({
       ok: true,
-      message: `${created.full_name} has been created by ${actor.full_name}.`,
-      student: sanitizeStudent(created)
+      message: `${created.full_name} has been added as ${roleLabel}. They can sign in now with ${loginHint}.`,
+      student: sanitizeStudent(created),
+      accountSource
     });
   } catch (error) {
-    if (String(error.message).includes("UNIQUE constraint failed")) {
+    if (String(error?.message || "").includes("UNIQUE constraint failed") || error?.code === "23505") {
       return res.status(409).json({ ok: false, message: "A user with this phone or email already exists." });
     }
-    if (String(error.message) === "MISSING_REQUIRED_FIELDS") {
-      return res.status(400).json({ ok: false, message: "fullName, phone, and password are required." });
+    if (String(error?.message || "") === "MISSING_REQUIRED_FIELDS") {
+      return res.status(400).json({ ok: false, message: "Full name, at least one contact (phone or email), and a password are required." });
     }
-    return res.status(500).json({ ok: false, message: "Failed to create user." });
+    console.error("Admin create user failed:", error?.message || error);
+    return res.status(500).json({ ok: false, message: "Could not save the new account. Please try again." });
   }
 });
 

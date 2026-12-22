@@ -1,5 +1,18 @@
 # Admin student & educator editing
 
+## Adding a student or educator
+
+Open **Admin → User Management** and use the **+ Add student** or **+ Add educator** button at the top of the directory.
+
+1. Choose the account type (Student or Educator).
+2. Enter the full name, at least one contact (phone or email), and a temporary password (minimum 6 characters). Educators can also add qualification and specialization.
+3. Save. The account is approved immediately and the person can sign in with their phone/email and the temporary password.
+4. Open **Mappings** and link the new student to an educator (or the educator to their students) so classes can be scheduled.
+
+Passwords are stored hashed. New student/educator logins are written to the PostgreSQL auth tables when configured; the local data store is used only as a fallback. Admin/supervisor staff accounts still use the local Tools form.
+
+The three-step guide at the top of User Management summarises this workflow. Every editable row now has a visible **Edit** button.
+
 ## What can be edited
 
 The admin **People** directory has a pencil button in every student/educator row and an **Edit profile** button in the expanded details. Both open the edit modal.

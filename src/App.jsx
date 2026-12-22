@@ -7,6 +7,7 @@ import NotificationInbox from "./NotificationInbox";
 import PushNotificationControls from "./PushNotificationControls";
 import AdminPushCenter from "./AdminPushCenter";
 import AdminAccountEditModal from "./AdminAccountEditModal";
+import AdminAddAccountModal from "./AdminAddAccountModal";
 import { unregisterCurrentDeviceForLogout } from "./services/pushNotificationService";
 import {
   googleAuthErrorMessage,
@@ -1331,6 +1332,7 @@ function App() {
   const [adminPeoplePage, setAdminPeoplePage] = useState(1);
   const [adminPeopleSort, setAdminPeopleSort] = useState({ key: "role", direction: "asc" });
   const [editingAccount, setEditingAccount] = useState(null);
+  const [addAccountRole, setAddAccountRole] = useState(null);
   const [adminPeopleNotice, setAdminPeopleNotice] = useState("");
   const [adminClassFilter, setAdminClassFilter] = useState("all");
   const [adminClassSearch, setAdminClassSearch] = useState("");
@@ -2630,6 +2632,43 @@ function App() {
     setAdminActionMessage(result.message || "Account profile updated.");
     await handleAdminListUsers();
     setAdminPeopleNotice(result.message || "Account profile updated.");
+    return result;
+  }
+
+  async function handleAdminAddAccount(payload) {
+    if (!currentUser) {
+      throw new Error("Please sign in as admin or supervisor first.");
+    }
+    if (!adminPassword) {
+      throw new Error("Enter your admin/supervisor password to continue.");
+    }
+    let response;
+    try {
+      response = await fetch(`${apiBaseUrl}/api/admin/users`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          adminIdentifier: currentUser.full_name || currentUser.phone,
+          adminPassword,
+          ...payload
+        })
+      });
+    } catch (error) {
+      throw new Error("Admin service is unavailable. Please check API and try again.");
+    }
+    let result = null;
+    try {
+      result = await response.json();
+    } catch (error) {
+      result = null;
+    }
+    if (!response.ok || !result?.ok) {
+      throw new Error(result?.message || "Could not add the new account.");
+    }
+    setAddAccountRole(null);
+    setAdminActionMessage(result.message || "Account added.");
+    await handleAdminListUsers();
+    setAdminPeopleNotice(result.message || "Account added.");
     return result;
   }
 
@@ -5696,10 +5735,37 @@ function App() {
                         <>
                           {adminWorkspaceTab === "people" ? (
                             <section className="admin-panel">
-                              <div className="admin-panel-head">
+                              <div className="admin-panel-head admin-panel-head--split">
                                 <div>
                                   <h4>User directory</h4>
                                   <p>{adminFilteredPeople.length} matching record{adminFilteredPeople.length === 1 ? "" : "s"} from login accounts and the Accounts roster. Duplicate login records are merged; roster Account IDs distinguish people with the same name.</p>
+                                </div>
+                                <div className="admin-toolbar-actions admin-people-add-actions">
+                                  <button className="admin-btn admin-btn--primary" type="button" onClick={() => setAddAccountRole("student")}>+ Add student</button>
+                                  <button className="admin-btn admin-btn--ghost" type="button" onClick={() => setAddAccountRole("teacher")}>+ Add educator</button>
+                                </div>
+                              </div>
+                              <div className="admin-people-guide">
+                                <div className="admin-people-guide-item">
+                                  <span className="admin-guide-step">1</span>
+                                  <div>
+                                    <strong>Add a student or educator</strong>
+                                    <p>Use <b>Add student</b> or <b>Add educator</b> above. This creates an approved login; a phone number or email is required.</p>
+                                  </div>
+                                </div>
+                                <div className="admin-people-guide-item">
+                                  <span className="admin-guide-step">2</span>
+                                  <div>
+                                    <strong>Modify existing details</strong>
+                                    <p>Click <b>Edit</b> on the person&apos;s row to change name, phone, email, educator qualification, or password. Roster-only rows can be edited here too, but do not get a login.</p>
+                                  </div>
+                                </div>
+                                <div className="admin-people-guide-item">
+                                  <span className="admin-guide-step">3</span>
+                                  <div>
+                                    <strong>Connect student and educator</strong>
+                                    <p>After adding someone, open <b>Mappings</b> to link the pair so classes can be scheduled. Use <b>Import roster mappings</b> to bring in Accounts workbook people in bulk.</p>
+                                  </div>
                                 </div>
                               </div>
                               {adminPeopleNotice ? (
@@ -5836,12 +5902,18 @@ function App() {
                                                     </button>
                                                     <div className="admin-action-icon-row">
                                                       {canEditAdminPerson(person) ? (
-                                                        <AdminIconButton
-                                                          tone="blue"
-                                                          label={`Edit ${person.fullName}`}
-                                                          icon="edit"
-                                                          onClick={() => openEditAccount(person)}
-                                                        />
+                                                        <button
+                                                          className="admin-action-edit"
+                                                          type="button"
+                                                          title={`Edit ${person.fullName}`}
+                                                          aria-label={`Edit ${person.fullName}`}
+                                                          onClick={(event) => {
+                                                            event.stopPropagation();
+                                                            openEditAccount(person);
+                                                          }}
+                                                        >
+                                                          Edit
+                                                        </button>
                                                       ) : null}
                                                       <AdminIconButton
                                                         tone="yellow"
@@ -6854,6 +6926,14 @@ function App() {
           person={editingAccount}
           onClose={() => setEditingAccount(null)}
           onSave={handleAdminUpdateAccount}
+        />
+      ) : null}
+      {addAccountRole ? (
+        <AdminAddAccountModal
+          key={`add-${addAccountRole}`}
+          initialRole={addAccountRole}
+          onClose={() => setAddAccountRole(null)}
+          onSave={handleAdminAddAccount}
         />
       ) : null}
     </div>
