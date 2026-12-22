@@ -1300,12 +1300,89 @@
     height: 1.5rem;
   }
 
-  .admin-panel--people .admin-table-footer {
-    padding-top: 0.32rem;
-    font-size: 0.56rem !important;
-  }
+.admin-panel--people .admin-table-footer {
+  padding-top: 0.32rem;
+  font-size: 0.56rem !important;
+}
 
-  .admin-panel--people .admin-pagination .admin-page-btn {
+.admin-people-footer {
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.admin-people-footer-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.admin-rows-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  color: #64748b;
+  font-size: 0.56rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.admin-rows-control select {
+  height: 1.5rem;
+  min-height: 0;
+  padding: 0.1rem 0.32rem;
+  border: 1px solid #d7e1ec;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #28445f;
+  font: inherit;
+  font-size: 0.56rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.admin-scroll-note {
+  color: #7b8ca0;
+  font-size: 0.54rem;
+  font-weight: 600;
+}
+
+.admin-scroll-toggle.is-active {
+  border-color: #8fb8e6 !important;
+  background: #eaf4ff !important;
+  color: #155fae !important;
+}
+
+.admin-panel--people > .admin-table-wrap {
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: #a9bdce #eef3f8;
+}
+
+.admin-panel--people > .admin-table-wrap::-webkit-scrollbar {
+  width: 11px;
+  height: 11px;
+}
+
+.admin-panel--people > .admin-table-wrap::-webkit-scrollbar-track {
+  background: #f1f5f9;
+  border-radius: 8px;
+}
+
+.admin-panel--people > .admin-table-wrap::-webkit-scrollbar-thumb {
+  background: #b5c6d7;
+  border: 2px solid #f1f5f9;
+  border-radius: 8px;
+}
+
+.admin-panel--people > .admin-table-wrap::-webkit-scrollbar-thumb:hover {
+  background: #8fa6bc;
+}
+
+.admin-panel--people .admin-pagination .admin-page-btn {
     min-width: 1.5rem;
     height: 1.5rem;
     font-size: 0.55rem;

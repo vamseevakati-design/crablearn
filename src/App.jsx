@@ -1212,6 +1212,7 @@ function AdminIconButton({ tone = "green", label, icon, onClick }) {
 const MEET_PRODUCT = "Junnu";
 const ADMIN_TABLE_PAGE_SIZE = 20;
 const ADMIN_PEOPLE_PAGE_SIZE = 10;
+const ADMIN_PEOPLE_PAGE_SIZE_OPTIONS = [10, 20, 30, 50, 100];
 
 function SessionJoinControls({ session, onJoin, joinLabel = "Join", role = "", now = Date.now() }) {
   const state = classJoinState(session, now, role);
@@ -1369,6 +1370,18 @@ function App() {
   const [adminPeopleStatusFilter, setAdminPeopleStatusFilter] = useState("all");
   const [adminPeopleSearch, setAdminPeopleSearch] = useState("");
   const [adminPeoplePage, setAdminPeoplePage] = useState(1);
+  const [adminPeoplePageSize, setAdminPeoplePageSize] = useState(() => {
+    try {
+      const saved = window.localStorage.getItem("crablearn-admin-people-page-size");
+      if (saved === "all") {
+        return "all";
+      }
+      const numeric = Number(saved);
+      return ADMIN_PEOPLE_PAGE_SIZE_OPTIONS.includes(numeric) ? numeric : ADMIN_PEOPLE_PAGE_SIZE;
+    } catch (error) {
+      return ADMIN_PEOPLE_PAGE_SIZE;
+    }
+  });
   const [adminPeopleSort, setAdminPeopleSort] = useState({ key: "role", direction: "asc" });
   const [editingAccount, setEditingAccount] = useState(null);
   const [addAccountRole, setAddAccountRole] = useState(null);
@@ -1528,11 +1541,12 @@ function App() {
   const adminSortedPeople = adminFilteredPeople
     .slice()
     .sort((left, right) => compareAdminPeopleRows(left, right, adminPeopleSort));
-  const adminPeoplePageCount = Math.max(1, Math.ceil(adminSortedPeople.length / ADMIN_PEOPLE_PAGE_SIZE));
+  const adminPeoplePageSizeValue = adminPeoplePageSize === "all" ? Math.max(1, adminSortedPeople.length) : adminPeoplePageSize;
+  const adminPeoplePageCount = Math.max(1, Math.ceil(adminSortedPeople.length / adminPeoplePageSizeValue));
   const adminPeoplePageSafe = Math.min(Math.max(adminPeoplePage, 1), adminPeoplePageCount);
   const adminVisiblePeople = adminSortedPeople.slice(
-    (adminPeoplePageSafe - 1) * ADMIN_PEOPLE_PAGE_SIZE,
-    adminPeoplePageSafe * ADMIN_PEOPLE_PAGE_SIZE
+    (adminPeoplePageSafe - 1) * adminPeoplePageSizeValue,
+    adminPeoplePageSafe * adminPeoplePageSizeValue
   );
   const adminUpcomingClasses = adminClasses.filter((session) => (
     !["cancelled", "ended", "expired"].includes(classJoinState(session, nowTick, currentUserRole).key)
@@ -2905,6 +2919,20 @@ function App() {
     setAdminPeopleStatusFilter("all");
     setAdminPeopleSearch("");
     setAdminPeoplePage(1);
+  }
+
+  function applyAdminPeoplePageSize(nextValue) {
+    setAdminPeoplePageSize(nextValue);
+    setAdminPeoplePage(1);
+    try {
+      window.localStorage.setItem("crablearn-admin-people-page-size", String(nextValue));
+    } catch (error) {
+      // The preference simply falls back to the default if storage is unavailable.
+    }
+  }
+
+  function handleAdminPeoplePageSizeChange(event) {
+    applyAdminPeoplePageSize(event.target.value === "all" ? "all" : Number(event.target.value));
   }
 
   function sortAdminPeople(column) {
@@ -5913,6 +5941,14 @@ function App() {
                                   </select>
                                 </label>
                                 <button className="admin-btn admin-btn--ghost" type="button" onClick={clearAdminPeopleFilters}>Clear</button>
+                                <button
+                                  className={`admin-btn admin-btn--ghost admin-scroll-toggle${adminPeoplePageSize === "all" ? " is-active" : ""}`}
+                                  type="button"
+                                  aria-pressed={adminPeoplePageSize === "all"}
+                                  onClick={() => applyAdminPeoplePageSize(adminPeoplePageSize === "all" ? ADMIN_PEOPLE_PAGE_SIZE : "all")}
+                                >
+                                  {adminPeoplePageSize === "all" ? "Back to pages" : "Scroll all rows"}
+                                </button>
                               </div>
                               {adminVisiblePeople.length ? (
                                 <>
@@ -5948,7 +5984,7 @@ function App() {
                                                 className={`admin-data-row${isExpanded ? " is-expanded" : ""}`}
                                                 onClick={() => toggleAdminPersonDetails(person.key)}
                                               >
-                                                <td className="admin-table-index">{(adminPeoplePageSafe - 1) * ADMIN_PEOPLE_PAGE_SIZE + index + 1}</td>
+                                                <td className="admin-table-index">{(adminPeoplePageSafe - 1) * adminPeoplePageSizeValue + index + 1}</td>
                                                 <td>
                                                   <button
                                                     type="button"
@@ -6217,10 +6253,24 @@ function App() {
                                       </tbody>
                                     </table>
                                   </div>
-                                  <div className="admin-table-footer">
-                                    <span>
-                                    Showing {(adminPeoplePageSafe - 1) * ADMIN_PEOPLE_PAGE_SIZE + 1}–{Math.min(adminPeoplePageSafe * ADMIN_PEOPLE_PAGE_SIZE, adminFilteredPeople.length)} of {adminFilteredPeople.length} users
-                                    </span>
+                                  <div className="admin-table-footer admin-people-footer">
+                                    <div className="admin-people-footer-left">
+                                      <span>
+                                        Showing {(adminPeoplePageSafe - 1) * adminPeoplePageSizeValue + 1}–{Math.min(adminPeoplePageSafe * adminPeoplePageSizeValue, adminFilteredPeople.length)} of {adminFilteredPeople.length} users
+                                      </span>
+                                      <label className="admin-rows-control">
+                                        <span>Rows per page</span>
+                                        <select value={String(adminPeoplePageSize)} onChange={handleAdminPeoplePageSizeChange} aria-label="Rows per page">
+                                          {ADMIN_PEOPLE_PAGE_SIZE_OPTIONS.map((size) => (
+                                            <option key={size} value={String(size)}>{size}</option>
+                                          ))}
+                                          <option value="all">All (scroll)</option>
+                                        </select>
+                                      </label>
+                                      {adminPeoplePageSize === "all" ? (
+                                        <span className="admin-scroll-note">Scroll inside the table to view all rows</span>
+                                      ) : null}
+                                    </div>
                                     {adminPeoplePageCount > 1 ? (
                                       <div className="admin-pagination">
                                         <button className="admin-page-btn" type="button" onClick={() => setAdminPeoplePage(adminPeoplePageSafe - 1)} disabled={adminPeoplePageSafe <= 1}>
