@@ -3182,7 +3182,7 @@ function App() {
       currentUserRole === "student"
         ? [Number(meetingTeacherId)]
         : isGroup
-        ? (isAdmin ? meetingTeacherIds : [currentUser.id, ...meetingTeacherIds])
+        ? (isAdmin ? meetingTeacherIds : [currentUser.id])
         : [isAdmin ? Number(meetingTeacherId) : currentUser.id]
     )
       .map((id) => Number(id))
@@ -3193,6 +3193,10 @@ function App() {
     }
     if (!teacherIds.length) {
       setMeetingMessage(isAdmin ? "Select an educator for this class." : "Your educator account is required to schedule.");
+      return;
+    }
+    if (isGroup && (studentIds.length < 2 || teacherIds.length !== 1)) {
+      setMeetingMessage("o2m needs one educator and at least two students.");
       return;
     }
     try {
@@ -3634,22 +3638,22 @@ function App() {
     const teacherOptions = adminPairFilter && selectedStudentId
       ? baseTeacherOptions.filter((person) => mappedRoster.some((item) => Number(item.student_id) === selectedStudentId && Number(item.teacher_id) === Number(person.id)))
       : baseTeacherOptions;
-    const adminM2m = isAdmin && meetingKind === "o2m";
-    const selectedM2mTeacherIds = meetingTeacherIds.map(Number);
-    const m2mTeacherOptions = baseTeacherOptions;
-    const m2mStudentOptions = adminM2m && selectedM2mTeacherIds.length
-      ? baseStudentOptions.filter((person) => mappedRoster.some((item) => selectedM2mTeacherIds.includes(Number(item.teacher_id)) && Number(item.student_id) === Number(person.id)))
-      : studentOptions;
-    function toggleM2mTeacher(id) {
-      const numericId = Number(id);
-      const nextIds = meetingTeacherIds.includes(numericId)
-        ? meetingTeacherIds.filter((item) => Number(item) !== numericId)
-        : [...meetingTeacherIds, numericId];
-      setMeetingTeacherIds(nextIds);
-      if (!isAdmin || !nextIds.length) {
+    const adminO2m = isAdmin && meetingKind === "o2m";
+    const selectedO2mTeacherId = Number(meetingTeacherIds[0]) || 0;
+    const o2mEducatorOptions = baseTeacherOptions;
+    const o2mStudentOptions = currentUserRole === "teacher"
+      ? studentOptions
+      : adminO2m && selectedO2mTeacherId
+        ? baseStudentOptions.filter((person) => mappedRoster.some((item) => Number(item.teacher_id) === selectedO2mTeacherId && Number(item.student_id) === Number(person.id)))
+        : [];
+    function handleO2mTeacherChange(value) {
+      const numericId = Number(value) || 0;
+      setMeetingTeacherIds(numericId ? [numericId] : []);
+      if (!numericId) {
+        setMeetingStudentIds([]);
         return;
       }
-      const allowedStudentIds = new Set(baseStudentOptions.filter((person) => mappedRoster.some((item) => nextIds.map(Number).includes(Number(item.teacher_id)) && Number(item.student_id) === Number(person.id))).map((person) => Number(person.id)));
+      const allowedStudentIds = new Set(baseStudentOptions.filter((person) => mappedRoster.some((item) => Number(item.teacher_id) === numericId && Number(item.student_id) === Number(person.id))).map((person) => Number(person.id)));
       setMeetingStudentIds((current) => current.filter((studentId) => allowedStudentIds.has(Number(studentId))));
     }
     function handleScheduleStudentChange(value) {
@@ -3676,6 +3680,11 @@ function App() {
         setMeetingStudentId("");
       }
     }
+    const saveDisabled = currentUserRole === "student"
+      ? !teacherOptions.length
+      : meetingKind === "o2m"
+        ? (isAdmin ? (!selectedO2mTeacherId || meetingStudentIds.length < 2) : meetingStudentIds.length < 2)
+        : (isAdmin ? (!studentOptions.length || !teacherOptions.length) : !studentOptions.length);
     return (
       <form className="mobile-form schedule-form" onSubmit={handleScheduleMeeting}>
         <div className="schedule-form-grid">
@@ -3749,27 +3758,39 @@ function App() {
             </>
           ) : (
             <>
+              <p className="schedule-form-note">
+                {isAdmin
+                  ? "o2m classes are one educator with multiple students. Choose one educator, then select at least two students mapped to them."
+                  : "o2m classes are one educator with multiple students. Select at least two of your mapped students."}
+              </p>
               {isAdmin ? (
-                <fieldset className="meeting-pick">
-                  <legend>Educators</legend>
-                  {m2mTeacherOptions.length ? m2mTeacherOptions.map((user) => (
-                    <label key={user.id}>
-                      <input type="checkbox" checked={meetingTeacherIds.includes(Number(user.id))} onChange={() => toggleM2mTeacher(user.id)} />
-                      {user.full_name}
-                    </label>
-                  )) : <p>No mapped educators available to pick.</p>}
-                </fieldset>
+                <div className="schedule-field">
+                  <label htmlFor="scheduleMeetingO2mTeacher">Educator</label>
+                  <select id="scheduleMeetingO2mTeacher" value={selectedO2mTeacherId ? String(selectedO2mTeacherId) : ""} onChange={(event) => handleO2mTeacherChange(event.target.value)}>
+                    <option value="">{o2mEducatorOptions.length ? "Select educator" : "No mapped educators available"}</option>
+                    {o2mEducatorOptions.map((user) => (
+                      <option key={user.id} value={user.id}>{user.full_name}</option>
+                    ))}
+                  </select>
+                </div>
               ) : null}
               <fieldset className="meeting-pick">
-                <legend>Students{adminM2m && selectedM2mTeacherIds.length ? " (mapped to selected educators)" : ""}</legend>
-                {m2mStudentOptions.length ? m2mStudentOptions.map((user) => (
+                <legend>Students (select at least two)</legend>
+                {adminO2m && !selectedO2mTeacherId ? (
+                  <p>Select an educator first to see their mapped students.</p>
+                ) : o2mStudentOptions.length ? o2mStudentOptions.map((user) => (
                   <label key={user.id}>
                     <input type="checkbox" checked={meetingStudentIds.includes(Number(user.id))} onChange={() => toggleMeetingPerson(meetingStudentIds, setMeetingStudentIds, user.id)} />
                     {user.full_name}
                   </label>
-                )) : <p>No students available to pick for the selected educator(s).</p>}
+                )) : <p>{isAdmin ? "No mapped students are available for this educator yet." : "No mapped students are available yet."}</p>}
               </fieldset>
-              {adminM2m && !selectedM2mTeacherIds.length ? <p className="schedule-empty">Select one or more educators first to filter the student list to their mapped students.</p> : null}
+              {((isAdmin && selectedO2mTeacherId) || currentUserRole === "teacher") && o2mStudentOptions.length < 2 ? (
+                <p className="schedule-empty">At least two mapped students are required for an o2m class. {isAdmin ? "Choose an educator with two or more mapped students." : "Ask the admin to map another student to your account."}</p>
+              ) : null}
+              {(isAdmin ? selectedO2mTeacherId > 0 : currentUserRole === "teacher") && o2mStudentOptions.length >= 2 ? (
+                <p className="schedule-form-note schedule-form-note--selection">{meetingStudentIds.length} selected — choose at least two students for o2m.</p>
+              ) : null}
             </>
           )}
           {currentUserRole === "student" && !teacherOptions.length ? (
@@ -3778,7 +3799,7 @@ function App() {
             <p className="schedule-empty">{isAdmin ? "No mapped students are available yet. Import roster mappings or add a mapping first." : "Map a student with this educator first, then return here to set the class time."}</p>
           ) : null}
         </div>
-        <button className="button portal-button blue" type="submit" disabled={currentUserRole === "student" ? !teacherOptions.length : (isAdmin ? (!studentOptions.length || !teacherOptions.length) : !studentOptions.length)}>Save class</button>
+        <button className="button portal-button blue" type="submit" disabled={saveDisabled}>Save class</button>
       </form>
     );
   }

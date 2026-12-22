@@ -1971,14 +1971,15 @@ app.post("/api/meetings", async (req, res) => {
     const assignments = getAssignmentsForUser(actor);
     const assignedStudentIds = assignments.map((item) => Number(item.student_id));
     const assignedTeacherIds = assignments.map((item) => Number(item.teacher_id));
+    const normalizedKind = normalizeMeetingKind(kind);
     const nextStudentIds = Array.isArray(studentIds) ? studentIds : [studentIds];
     const nextTeacherIds = role === "student"
       ? [actor.id]
       : role === "teacher"
-      ? [actor.id, ...(Array.isArray(teacherIds) ? teacherIds : [])]
+      ? (normalizedKind === "o2m" ? [actor.id] : [actor.id, ...(Array.isArray(teacherIds) ? teacherIds : [])])
       : (Array.isArray(teacherIds) ? teacherIds : [teacherIds]);
     if (role === "student") {
-      if (normalizeMeetingKind(kind) !== "o2o") {
+      if (normalizedKind !== "o2o") {
         return res.status(400).json({ ok: false, message: "Students can schedule o2o Junnu calls only." });
       }
       const requestedTeacherIds = Array.isArray(teacherIds) ? teacherIds : [teacherIds];
@@ -2048,7 +2049,7 @@ app.post("/api/meetings", async (req, res) => {
       return res.status(400).json({ ok: false, message: "o2o needs one student and one educator." });
     }
     if (String(error.message) === "M2M_REQUIRES_GROUP") {
-      return res.status(400).json({ ok: false, message: "o2m needs at least three people." });
+      return res.status(400).json({ ok: false, message: "o2m needs one educator and at least two students." });
     }
     if (String(error.message) === "START_REQUIRED") {
       return res.status(400).json({ ok: false, message: "Choose a start time." });

@@ -901,7 +901,7 @@ export function createMeeting({
     if (students.length !== 1 || teachers.length !== 1) {
       throw new Error("O2O_REQUIRES_PAIR");
     }
-  } else if (students.length + teachers.length < 3) {
+  } else if (teachers.length !== 1 || students.length < 2) {
     throw new Error("M2M_REQUIRES_GROUP");
   }
   const meeting = {

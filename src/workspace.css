@@ -988,6 +988,21 @@
   min-width: 0;
 }
 
+.schedule-form-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: #526a80;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.45;
+}
+
+.schedule-form-note--selection {
+  color: #1c5f9e;
+  font-weight: 600;
+}
+
 .schedule-form-grid > .meeting-pick,
 .schedule-form-grid > .schedule-empty {
   grid-column: 1 / -1;
