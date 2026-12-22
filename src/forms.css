@@ -1170,3 +1170,196 @@ textarea.form-control {
     padding-right: 0.3rem;
   }
 }
+
+/* ---------- Registration forms (student, educator, portal signup) ---------- */
+.edu-registration-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  margin-top: 0.35rem;
+}
+
+.edu-registration-form .form-section {
+  overflow: visible;
+  border-color: rgba(18, 52, 78, 0.13);
+  box-shadow: 0 16px 32px -28px rgba(15, 23, 42, 0.4);
+}
+
+.edu-registration-form .student-login-btn {
+  width: 100%;
+  min-height: 48px;
+  border-radius: 999px;
+  font-family: var(--font-body);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.portal-registration-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.portal-registration-fields .form-grid {
+  gap: 0.65rem 0.7rem;
+}
+
+.portal-registration-fields > .button {
+  width: 100%;
+  min-height: 46px;
+  border-radius: 999px;
+}
+
+/* ---------- Parent callback / contact forms ---------- */
+.page-fit--home .home-deck .callback-form.callback-form--modern {
+  gap: 0.55rem;
+  padding: clamp(1.25rem, 3vw, 2rem);
+}
+
+.page-fit--home .home-deck .callback-form.callback-form--modern label {
+  margin-top: 0;
+  color: #33423e;
+  font-family: var(--font-label);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1.35;
+}
+
+.page-fit--home .home-deck .callback-form.callback-form--modern .form-field {
+  gap: 0.3rem;
+}
+
+.page-fit--home .home-deck .callback-form.callback-form--modern .form-control,
+.page-fit--home .home-deck .callback-form.callback-form--modern textarea.form-control {
+  width: 100%;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #d4e1dc;
+  border-radius: 8px;
+  background: #fbfdfc;
+  color: #17211f;
+  font-family: var(--font-body);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.4;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+}
+
+.page-fit--home .home-deck .callback-form.callback-form--modern textarea.form-control {
+  height: auto;
+  min-height: 112px;
+  padding: 12px;
+  resize: vertical;
+}
+
+.page-fit--home .home-deck .callback-form.callback-form--modern .form-control:focus {
+  outline: none;
+  border-color: #f97316;
+  background: #ffffff;
+  box-shadow: 0 0 0 4px rgba(249, 115, 22, 0.12);
+}
+
+.page-fit--home .home-deck .callback-form.callback-form--modern .form-phone {
+  height: 44px;
+  border-color: #d4e1dc;
+  background: #fbfdfc;
+  border-radius: 8px;
+}
+
+.page-fit--home .home-deck .callback-form.callback-form--modern .form-phone:focus-within {
+  border-color: #f97316;
+  box-shadow: 0 0 0 4px rgba(249, 115, 22, 0.12);
+}
+
+.page-fit--home .home-deck .callback-form.callback-form--modern .form-phone-country {
+  background: #f3f8f6;
+  border-right-color: #e1ece7;
+}
+
+.page-fit--home .home-deck .callback-form.callback-form--modern .form-select-input {
+  background: #fbfdfc;
+  cursor: text;
+}
+
+.page-fit--home .home-deck .callback-form.callback-form--modern .form-select-input:focus {
+  border-color: #f97316;
+  background: #ffffff;
+  box-shadow: 0 0 0 4px rgba(249, 115, 22, 0.12);
+}
+
+.page-fit--home .home-deck .callback-form.callback-form--modern .form-select-menu .form-select-input {
+  background: transparent;
+  box-shadow: none;
+}
+
+.page-fit--home .home-deck .callback-form.callback-form--modern .form-optional {
+  background: #f3f6f5;
+  border-color: #e0e8e5;
+  color: #71827c;
+}
+
+.page-fit--home .home-deck .callback-form.callback-form--modern > .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  margin-top: 0.5rem;
+}
+
+/* ---------- Admin Tools & Accounts forms inherit the same field system ---------- */
+.admin-tool-form label {
+  gap: 0.3rem;
+  color: #3a4a5c;
+  font-family: var(--font-label);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.admin-tool-form input,
+.admin-tool-form select {
+  height: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #d5dfe9;
+  border-radius: 8px !important;
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.admin-tool-form input:focus,
+.admin-tool-form select:focus {
+  outline: none;
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+
+.admin-tool-form .admin-btn {
+  min-height: 42px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.admin-tool-form--grid {
+  gap: 0.65rem 0.75rem;
+}
+
+.schedule-form input:not([type="checkbox"]):not([type="radio"]),
+.schedule-form select,
+.schedule-form textarea {
+  min-height: 44px;
+  border-radius: 8px;
+}
+
+@media (max-width: 640px) {
+  .page-fit--home .home-deck .callback-form.callback-form--modern {
+    padding: 1rem;
+  }
+
+  .page-fit--home .home-deck .callback-form.callback-form--modern .form-phone-menu {
+    width: min(19rem, 84vw);
+  }
+}

@@ -10,8 +10,9 @@ import AdminAccountEditModal from "./AdminAccountEditModal";
 import AdminAddAccountModal from "./AdminAddAccountModal";
 import AdminOffboardModal from "./AdminOffboardModal";
 import { addCountryCode, countryCodes } from "./countryCodes";
-import { EDUCATOR_QUALIFICATION_OPTIONS, EDUCATOR_SPECIALIZATION_OPTIONS } from "./educatorOptions";
-import { PhoneInput, isValidPhoneValue } from "./formControls";
+import { isValidPhoneValue } from "./formControls";
+import RegistrationFields from "./RegistrationFields";
+import CallbackForm from "./CallbackForm";
 import { unregisterCurrentDeviceForLogout } from "./services/pushNotificationService";
 import {
   googleAuthErrorMessage,
@@ -4639,28 +4640,7 @@ function App() {
             <p className="callback-message">{callbackMessage}</p>
           </div>
 
-          <form className="callback-form" onSubmit={handleCallbackSubmit}>
-            <label htmlFor="parentName">Parent name</label>
-            <input id="parentName" name="parentName" type="text" placeholder="Priya Sharma" required />
-            <label htmlFor="parentPhone">Phone number</label>
-            <input id="parentPhone" name="parentPhone" type="tel" placeholder="Enter phone number" required />
-            <label htmlFor="program">Program</label>
-            <select id="program" name="program" defaultValue="Home Tuition 1-on-1">
-              <option>Home Tuition 1-on-1</option>
-              <option>Live online 1-on-1</option>
-              <option>Classes LKG–3</option>
-              <option>Classes 4–12</option>
-              <option>IIT-JEE</option>
-              <option>NEET</option>
-              <option>Government exams</option>
-              <option>UPSC</option>
-              <option>Defence exams</option>
-              <option>Become educator</option>
-            </select>
-            <label htmlFor="message">Message</label>
-            <textarea id="message" name="message" rows="4" placeholder="Tell us about your child, grade level, and goals." />
-            <button className="button solid" type="submit">Book a callback</button>
-          </form>
+          <CallbackForm includeEducatorProgram onSubmit={handleCallbackSubmit} />
         </section>
           <footer className="site-footer">
             <div>
@@ -4846,69 +4826,7 @@ function App() {
                       <p className="edu-or">or</p>
                     </>
                   ) : null}
-                  <form className="edu-underline-form" onSubmit={handleRegisterSubmit}>
-                    <div className="student-registration-name-grid">
-                      <div>
-                        <label htmlFor="educatorFirstName">First name<span>*</span></label>
-                        <input id="educatorFirstName" name="first_name" type="text" placeholder="First name" required />
-                      </div>
-                      <div>
-                        <label htmlFor="educatorLastName">Last name<span>*</span></label>
-                        <input id="educatorLastName" name="last_name" type="text" placeholder="Last name" required />
-                      </div>
-                    </div>
-                    <label htmlFor="educatorEmail">Email<span>*</span></label>
-                    <input id="educatorEmail" name="email" type="email" placeholder="you@example.com" required />
-                    <label htmlFor="educatorAuthRegId">Phone number</label>
-                    <PhoneInput id="educatorAuthRegId" name="phone" defaultCountry="IN" placeholder="Phone number" />
-                    <label htmlFor="educatorQualification">Qualification<span>*</span></label>
-                    <input id="educatorQualification" name="qualification" type="text" list="educatorQualificationOptions" placeholder="Choose a qualification or type your own" autoComplete="off" required />
-                    <datalist id="educatorQualificationOptions">
-                      {EDUCATOR_QUALIFICATION_OPTIONS.map((option) => <option key={option} value={option} />)}
-                    </datalist>
-                    <label htmlFor="educatorSpecialization">Subject specialization<span>*</span></label>
-                    <input id="educatorSpecialization" name="specialization" type="text" list="educatorSpecializationOptions" placeholder="Choose a subject or type your own" autoComplete="off" required />
-                    <datalist id="educatorSpecializationOptions">
-                      {EDUCATOR_SPECIALIZATION_OPTIONS.map((option) => <option key={option} value={option} />)}
-                    </datalist>
-                    <label htmlFor="educatorAddressLine1">Address line 1<span>*</span></label>
-                    <input id="educatorAddressLine1" name="address_line1" type="text" placeholder="Street address" required />
-                    <label htmlFor="educatorAddressLine2">Address line 2</label>
-                    <input id="educatorAddressLine2" name="address_line2" type="text" placeholder="Apartment, area, landmark" />
-                    <div className="student-registration-name-grid">
-                      <div>
-                        <label htmlFor="educatorCountry">Country<span>*</span></label>
-                        <select id="educatorCountry" name="country" defaultValue="" required>
-                          <option value="">Select country</option>
-                          <option value="IN">India</option>
-                          <option value="US">United States</option>
-                          <option value="GB">United Kingdom</option>
-                          <option value="CA">Canada</option>
-                          <option value="AU">Australia</option>
-                        </select>
-                      </div>
-                      <div>
-                        <label htmlFor="educatorPostalCode">Postal / ZIP code<span>*</span></label>
-                        <input id="educatorPostalCode" name="postal_code" type="text" placeholder="Postal code" required />
-                      </div>
-                    </div>
-                    <label htmlFor="educatorAuthRegPassword">Password<span>*</span></label>
-                    <div className="edu-password-row">
-                      <input
-                        id="educatorAuthRegPassword"
-                        name="password"
-                        type={showAuthPassword ? "text" : "password"}
-                        placeholder="Create a password"
-                        required
-                      />
-                      <button className="edu-eye" type="button" onClick={() => setShowAuthPassword((open) => !open)} aria-label="Show password">
-                        {showAuthPassword ? "Hide" : "Show"}
-                      </button>
-                    </div>
-                    <label htmlFor="educatorConfirmPassword">Confirm password<span>*</span></label>
-                    <input id="educatorConfirmPassword" name="confirm_password" type={showAuthPassword ? "text" : "password"} placeholder="Confirm your password" required />
-                    <button className="button coral student-login-btn" type="submit">Sign up</button>
-                  </form>
+                  <RegistrationFields prefix="educator" variant="full" role="teacher" onSubmit={handleRegisterSubmit} />
                   <p className="edu-legal">By clicking Continue or Sign up, you agree to Crab Learn Terms of Use and Privacy Policy.</p>
                   <p className="student-switch">Already have an account? <button type="button" onClick={() => setAuthMode("login")}>Log in</button></p>
                 </>
@@ -4981,27 +4899,7 @@ function App() {
               <p className="section-text">Expert guidance tailored to your learning needs — verified educators, 1-on-1 sessions, and a money-back guarantee after the first tutorial.</p>
               <p className="callback-message">{callbackMessage}</p>
             </div>
-            <form className="callback-form" onSubmit={handleCallbackSubmit}>
-              <label htmlFor="bookParentName">Parent name</label>
-              <input id="bookParentName" name="parentName" type="text" placeholder="Priya Sharma" required />
-              <label htmlFor="bookParentPhone">Phone number</label>
-              <input id="bookParentPhone" name="parentPhone" type="tel" placeholder="Enter phone number" required />
-              <label htmlFor="bookProgram">Program</label>
-              <select id="bookProgram" name="program" defaultValue="Home Tuition 1-on-1">
-                <option>Home Tuition 1-on-1</option>
-                <option>Live online 1-on-1</option>
-                <option>Classes LKG–3</option>
-                <option>Classes 4–12</option>
-                <option>IIT-JEE</option>
-                <option>NEET</option>
-                <option>Government exams</option>
-                <option>UPSC</option>
-                <option>Defence exams</option>
-              </select>
-              <label htmlFor="bookMessage">Message</label>
-              <textarea id="bookMessage" name="message" rows="4" placeholder="Tell us about your child, grade level, and goals." />
-              <button className="button solid" type="submit">Book a callback</button>
-            </form>
+            <CallbackForm idPrefix="book" onSubmit={handleCallbackSubmit} />
           </section>
         </div>
       ) : null}
@@ -5096,74 +4994,7 @@ function App() {
                       <p className="edu-or">or</p>
                     </>
                   ) : null}
-                  <form className="edu-underline-form" onSubmit={handleRegisterSubmit}>
-                    <div className="student-registration-name-grid">
-                      <div>
-                        <label htmlFor="studentFirstName">First name<span>*</span></label>
-                        <input id="studentFirstName" name="first_name" type="text" placeholder="First name" required />
-                      </div>
-                      <div>
-                        <label htmlFor="studentLastName">Last name<span>*</span></label>
-                        <input id="studentLastName" name="last_name" type="text" placeholder="Last name" required />
-                      </div>
-                    </div>
-                    <label htmlFor="studentEmail">Email<span>*</span></label>
-                    <input id="studentEmail" name="email" type="email" placeholder="you@example.com" required />
-                    <label htmlFor="studentAuthRegId">Phone number</label>
-                    <PhoneInput id="studentAuthRegId" name="phone" defaultCountry="IN" placeholder="Phone number" />
-                    <div className="student-registration-name-grid">
-                      <div>
-                        <label htmlFor="studentDob">Date of birth</label>
-                        <input id="studentDob" name="dob" type="date" />
-                      </div>
-                      <div>
-                        <label htmlFor="studentGender">Gender</label>
-                        <select id="studentGender" name="gender" defaultValue="">
-                          <option value="">Select gender</option>
-                          <option value="male">Male</option>
-                          <option value="female">Female</option>
-                          <option value="other">Other</option>
-                        </select>
-                      </div>
-                    </div>
-                    <label htmlFor="studentAddressLine1">Address line 1<span>*</span></label>
-                    <input id="studentAddressLine1" name="address_line1" type="text" placeholder="Street address" required />
-                    <label htmlFor="studentAddressLine2">Address line 2</label>
-                    <input id="studentAddressLine2" name="address_line2" type="text" placeholder="Apartment, area, landmark" />
-                    <div className="student-registration-name-grid">
-                      <div>
-                        <label htmlFor="studentCountry">Country<span>*</span></label>
-                        <select id="studentCountry" name="country" defaultValue="" required>
-                          <option value="">Select country</option>
-                          <option value="IN">India</option>
-                          <option value="US">United States</option>
-                          <option value="GB">United Kingdom</option>
-                          <option value="CA">Canada</option>
-                          <option value="AU">Australia</option>
-                        </select>
-                      </div>
-                      <div>
-                        <label htmlFor="studentPostalCode">Postal / ZIP code<span>*</span></label>
-                        <input id="studentPostalCode" name="postal_code" type="text" placeholder="Postal code" required />
-                      </div>
-                    </div>
-                    <label htmlFor="studentAuthRegPassword">Password<span>*</span></label>
-                    <div className="edu-password-row">
-                      <input
-                        id="studentAuthRegPassword"
-                        name="password"
-                        type={showAuthPassword ? "text" : "password"}
-                        placeholder="Create a password"
-                        required
-                      />
-                      <button className="edu-eye" type="button" onClick={() => setShowAuthPassword((open) => !open)} aria-label="Show password">
-                        {showAuthPassword ? "Hide" : "Show"}
-                      </button>
-                    </div>
-                    <label htmlFor="studentConfirmPassword">Confirm password<span>*</span></label>
-                    <input id="studentConfirmPassword" name="confirm_password" type={showAuthPassword ? "text" : "password"} placeholder="Confirm your password" required />
-                    <button className="button coral student-login-btn" type="submit">Sign up</button>
-                  </form>
+                  <RegistrationFields prefix="student" variant="full" role="student" onSubmit={handleRegisterSubmit} />
                   <p className="edu-legal">By clicking Continue or Sign up, you agree to Crab Learn Terms of Use and Privacy Policy.</p>
                   <p className="student-switch">Already have an account? <button type="button" onClick={() => setAuthMode("login")}>Log in</button></p>
                 </>
@@ -5451,35 +5282,16 @@ function App() {
                         ) : null}
                       </form>
                     ) : (
-                      <form key="portal-register-form" className="mobile-form" onSubmit={handleRegisterSubmit}>
-                        <label htmlFor="registerFullName">Full name</label>
-                        <input id="registerFullName" name="fullName" type="text" placeholder="Enter your full name" autoComplete="name" required />
-                        <label htmlFor="registerEmail">Email</label>
-                        <input id="registerEmail" name="email" type="email" placeholder="name@example.com" autoComplete="email" required />
-                        <label htmlFor="registerPhone">Phone number</label>
-                        <PhoneInput id="registerPhone" name="phone" defaultCountry="IN" placeholder="Phone number" required />
-                        {registrationRole === "teacher" ? (
-                          <>
-                            <label htmlFor="registerQualification">Qualification</label>
-                            <input id="registerQualification" name="qualification" type="text" list="registerQualificationOptions" placeholder="Choose a qualification or type your own" autoComplete="off" required />
-                            <datalist id="registerQualificationOptions">
-                              {EDUCATOR_QUALIFICATION_OPTIONS.map((option) => <option key={option} value={option} />)}
-                            </datalist>
-                            <label htmlFor="registerSpecialization">Specialization / subject</label>
-                            <input id="registerSpecialization" name="specialization" type="text" list="registerSpecializationOptions" placeholder="Choose a subject or type your own" autoComplete="off" required />
-                            <datalist id="registerSpecializationOptions">
-                              {EDUCATOR_SPECIALIZATION_OPTIONS.map((option) => <option key={option} value={option} />)}
-                            </datalist>
-                          </>
-                        ) : null}
-                        <label htmlFor="registerPassword">Password</label>
-                        <input id="registerPassword" name="password" type="password" minLength="6" placeholder="At least 6 characters" autoComplete="new-password" required />
-                        <label htmlFor="registerConfirmPassword">Confirm Password</label>
-                        <input id="registerConfirmPassword" name="confirm_password" type="password" minLength="6" placeholder="Re-enter your password" autoComplete="new-password" required />
-                        <p className="auth-form-note">New student and educator accounts are reviewed by an admin or supervisor before first sign-in.</p>
-                        <button className="button portal-button blue" type="submit">Register</button>
-                        <button className="button ghost" type="button" onClick={() => { setAuthMode("login"); setLoginMessage("Use your username, email, or registered phone number with password to continue."); }}>Back to login</button>
-                      </form>
+                      <RegistrationFields
+                        prefix="register"
+                        variant="portal"
+                        role={registrationRole}
+                        onSubmit={handleRegisterSubmit}
+                        onBack={() => {
+                          setAuthMode("login");
+                          setLoginMessage("Use your username, email, or registered phone number with password to continue.");
+                        }}
+                      />
                     )}
                   </div>
                 </section>

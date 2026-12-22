@@ -101,7 +101,9 @@ export function FormSection({ title, description, icon = null, collapsible = fal
 export function SearchableSelect({
   id,
   value,
+  defaultValue = "",
   onChange,
+  name,
   options = [],
   placeholder = "Select an option",
   allowCustom = false,
@@ -119,12 +121,22 @@ export function SearchableSelect({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
+  const controlled = value !== undefined;
+  const [innerValue, setInnerValue] = useState(defaultValue || "");
+  const currentValue = controlled ? value : innerValue;
+
+  function commit(next) {
+    if (!controlled) {
+      setInnerValue(next);
+    }
+    onChange?.(next);
+  }
 
   const normalized = useMemo(() => options.map((option) => (
     typeof option === "string" ? { value: option, label: option } : option
   )), [options]);
-  const selectedOption = normalized.find((option) => String(option.value) === String(value));
-  const displayValue = selectedOption?.label ?? (value === undefined || value === null || value === "" ? "" : String(value));
+  const selectedOption = normalized.find((option) => String(option.value) === String(currentValue));
+  const displayValue = selectedOption?.label ?? (currentValue === undefined || currentValue === null || currentValue === "" ? "" : String(currentValue));
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -146,7 +158,7 @@ export function SearchableSelect({
 
   useOutsideClose(rootRef, () => {
     if (open && allowCustom && query.trim()) {
-      onChange?.(query.trim());
+      commit(query.trim());
     }
     setOpen(false);
     setQuery("");
@@ -168,7 +180,7 @@ export function SearchableSelect({
   }
 
   function choose(optionValue) {
-    onChange?.(optionValue);
+    commit(optionValue);
     closeMenu();
   }
 
@@ -183,7 +195,7 @@ export function SearchableSelect({
     }
     if (allowCustom && query.trim()) {
       const exact = normalized.find((option) => String(option.label).toLowerCase() === query.trim().toLowerCase() || String(option.value).toLowerCase() === query.trim().toLowerCase());
-      onChange?.(exact ? exact.value : query.trim());
+      commit(exact ? exact.value : query.trim());
     }
     setOpen(false);
     setQuery("");
@@ -265,7 +277,7 @@ export function SearchableSelect({
         autoComplete="off"
         disabled={disabled}
       />
-      {value && !disabled ? (
+      {currentValue && !disabled ? (
         <button
           type="button"
           className="form-select-clear"
@@ -273,7 +285,7 @@ export function SearchableSelect({
           title="Clear selection"
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => {
-            onChange?.("");
+            commit("");
             closeMenu();
             inputRef.current?.focus();
           }}
@@ -296,7 +308,7 @@ export function SearchableSelect({
       {open ? (
         <ul className="form-select-menu" id={listId} role="listbox" aria-label={rest["aria-label"] || placeholder}>
           {filtered.map((option, index) => {
-            const active = String(option.value) === String(value);
+            const active = String(option.value) === String(currentValue);
             return (
               <li
                 key={`${option.value}-${index}`}
@@ -338,6 +350,7 @@ export function SearchableSelect({
           ) : null}
         </ul>
       ) : null}
+      {name ? <input type="hidden" name={name} value={currentValue ?? ""} /> : null}
     </div>
   );
 }
@@ -593,10 +606,21 @@ export function isValidPhoneValue(value) {
   }
 }
 
-export function DateInput({ id, value, onChange, disabled = false, className = "", ...rest }) {
+export function DateInput({ id, value, defaultValue = "", onChange, disabled = false, className = "", ...rest }) {
   const autoId = useId();
   const inputId = id || `date-${autoId}`;
   const today = new Date().toISOString().slice(0, 10);
+  const controlled = value !== undefined;
+  const [innerValue, setInnerValue] = useState(defaultValue || "");
+  const currentValue = controlled ? String(value || "").slice(0, 10) : String(innerValue || "").slice(0, 10);
+
+  function commit(next) {
+    if (!controlled) {
+      setInnerValue(next);
+    }
+    onChange?.(next);
+  }
+
   return (
     <div className={`form-date${className ? ` ${className}` : ""}`}>
       <CalendarDays size={16} aria-hidden="true" className="form-date-icon" />
@@ -606,20 +630,20 @@ export function DateInput({ id, value, onChange, disabled = false, className = "
         type="date"
         lang="en-IN"
         className="form-control form-date-input"
-        value={String(value || "").slice(0, 10)}
+        value={currentValue}
         min={rest.min || "1900-01-01"}
         max={rest.max || today}
         title="Date format: DD-MM-YYYY"
         onChange={(event) => {
           const next = event.target.value;
           if (!next) {
-            onChange?.("");
+            commit("");
             return;
           }
           if (next > today) {
             return;
           }
-          onChange?.(next);
+          commit(next);
         }}
         disabled={disabled}
       />
@@ -627,10 +651,21 @@ export function DateInput({ id, value, onChange, disabled = false, className = "
   );
 }
 
-export function PasswordInput({ id, value, onChange, placeholder = "Password", autoComplete = "new-password", disabled = false, className = "", ...rest }) {
+export function PasswordInput({ id, value, defaultValue = "", onChange, placeholder = "Password", autoComplete = "new-password", disabled = false, className = "", ...rest }) {
   const autoId = useId();
   const inputId = id || `password-${autoId}`;
   const [visible, setVisible] = useState(false);
+  const controlled = value !== undefined;
+  const [innerValue, setInnerValue] = useState(defaultValue || "");
+  const currentValue = controlled ? value : innerValue;
+
+  function handleChange(event) {
+    if (!controlled) {
+      setInnerValue(event.target.value);
+    }
+    onChange?.(event);
+  }
+
   return (
     <div className={`form-password${className ? ` ${className}` : ""}`}>
       <input
@@ -638,8 +673,8 @@ export function PasswordInput({ id, value, onChange, placeholder = "Password", a
         id={inputId}
         type={visible ? "text" : "password"}
         className="form-control form-password-input"
-        value={value}
-        onChange={onChange}
+        value={currentValue}
+        onChange={handleChange}
         placeholder={placeholder}
         autoComplete={autoComplete}
         disabled={disabled}
