@@ -20,7 +20,7 @@
   overflow: hidden;
   background: var(--ws2-bg);
   color: var(--ws2-ink);
-  font-family: "Outfit", "Segoe UI", sans-serif;
+  font-family: var(--font-body);
   box-shadow: 0 34px 80px -46px rgba(7, 30, 54, 0.55);
 }
 

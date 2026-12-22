@@ -45,7 +45,7 @@ html {
 
 body {
   margin: 0;
-  font-family: "Outfit", "Segoe UI", sans-serif;
+  font-family: var(--font-body);
   color: var(--ink);
   background: #f7f8fa;
 }
@@ -373,7 +373,7 @@ textarea {
   border: 0;
   border-radius: 0.5rem;
   padding: 0.62rem 0.9rem;
-  font-family: "Outfit", sans-serif;
+  font-family: var(--font-body);
   font-weight: 700;
   color: #fff;
   background: #ea580c;
@@ -501,7 +501,7 @@ textarea {
 }
 
 .brand-word {
-  font-family: "Outfit", sans-serif;
+  font-family: var(--font-body);
   font-size: 1.35rem;
   font-weight: 800;
   color: #1c1917;
@@ -517,13 +517,13 @@ textarea {
 h1,
 h2,
 h3 {
-  font-family: "Outfit", sans-serif;
+  font-family: var(--font-body);
   color: #1c1917;
 }
 
 .nav-link,
 .nav-button {
-  font-family: "Outfit", sans-serif;
+  font-family: var(--font-body);
   font-weight: 700;
   color: #111;
   font-size: 1.02rem;
@@ -558,7 +558,7 @@ h3 {
   padding: 0.62rem 1.1rem;
   background: #ea580c;
   color: #fff;
-  font-family: "Outfit", sans-serif;
+  font-family: var(--font-body);
   font-weight: 700;
   font-size: 0.92rem;
   letter-spacing: 0;
@@ -585,7 +585,7 @@ h3 {
   place-items: center;
   border-radius: 0.85rem;
   color: #4a1c14;
-  font-family: "Cormorant Garamond", serif;
+  font-family: var(--font-heading);
   font-size: 1.7rem;
   font-weight: 700;
   background: linear-gradient(135deg, #fff8ee 0%, #ffe08a 40%, #ff9f1c 70%, #c1121f 100%);
@@ -598,7 +598,7 @@ h1,
 h2,
 h3,
 .button {
-  font-family: "Outfit", sans-serif;
+  font-family: var(--font-body);
 }
 
 .brand-title {
@@ -629,7 +629,7 @@ h3,
 .nav-button {
   border: 0;
   background: transparent;
-  font-family: "Outfit", "Segoe UI", sans-serif;
+  font-family: var(--font-body);
   font-weight: 800;
   font-size: 1.12rem;
   color: #000;
@@ -869,7 +869,7 @@ h3,
   cursor: pointer;
   color: #111;
   background: transparent;
-  font-family: "Outfit", sans-serif;
+  font-family: var(--font-body);
   font-weight: 600;
   text-transform: capitalize;
 }
@@ -1165,7 +1165,7 @@ h1 {
   padding: 0.42rem 0.75rem;
   margin-bottom: 0.55rem;
   cursor: pointer;
-  font-family: "Cormorant Garamond", serif;
+  font-family: var(--font-heading);
   font-weight: 700;
   color: #fff;
   background: linear-gradient(130deg, var(--brand-pink), var(--brand-orange));
@@ -1214,7 +1214,7 @@ h1 {
   color: #c2410c;
   font-size: 0.78rem;
   font-weight: 700;
-  font-family: "Cormorant Garamond", serif;
+  font-family: var(--font-heading);
 }
 
 .section {
@@ -1767,7 +1767,7 @@ h1 {
 .student-portal-section .section-heading-row h2 {
   max-width: 11ch;
   color: #fff;
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--font-heading);
   font-size: clamp(2rem, 4vw, 4rem);
   line-height: 0.98;
 }
@@ -1831,7 +1831,7 @@ h1 {
 
 .student-portal-section .portal-title {
   color: #fff;
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--font-heading);
   font-size: 1.6rem;
 }
 
@@ -1845,7 +1845,7 @@ h1 {
 
 .student-portal-section .login-summary-card h3 {
   color: #fff;
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--font-heading);
   font-size: 1.7rem;
 }
 
@@ -2081,7 +2081,7 @@ h1 {
 .accounts-login-section .section-heading-row h2 {
   margin: 0.15rem auto 0;
   color: #19324a;
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--font-heading);
   font-size: clamp(2rem, 4vw, 3.4rem);
   line-height: 1;
 }
@@ -2127,7 +2127,7 @@ h1 {
 }
 
 .accounts-login-section .portal-title {
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--font-heading);
   font-size: 1.55rem;
 }
 
@@ -2141,7 +2141,7 @@ h1 {
 
 .accounts-login-section .login-summary-card h3 {
   margin-top: 0.55rem;
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--font-heading);
   font-size: 1.45rem;
 }
 
@@ -3412,7 +3412,7 @@ h1 {
 .educator-portal-section .section-heading-row h2 {
   max-width: 11ch;
   color: #fffdf7;
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--font-heading);
   font-size: clamp(2rem, 4vw, 4rem);
   line-height: 0.98;
 }
@@ -3476,7 +3476,7 @@ h1 {
 
 .educator-portal-section .portal-title {
   color: #fffdf7;
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--font-heading);
   font-size: 1.6rem;
 }
 
@@ -3490,7 +3490,7 @@ h1 {
 
 .educator-portal-section .login-summary-card h3 {
   color: #fffdf7;
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--font-heading);
   font-size: 1.7rem;
 }
 
@@ -3569,7 +3569,7 @@ h1 {
 
 .educator-portal-section .copy-card h3 {
   color: #fffdf7;
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--font-heading);
   font-size: 1.35rem;
 }
 
@@ -3599,7 +3599,7 @@ h1 {
 
 .meet-room--overlay .meet-room-bar h3 {
   color: #164946;
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--font-heading);
 }
 
 .meet-focus {
@@ -3622,7 +3622,7 @@ h1 {
 
 .junnu-call-header strong {
   color: #164946;
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--font-heading);
   font-size: 1.12rem;
 }
 
@@ -3686,7 +3686,7 @@ h1 {
 
 .junnu-chat-header strong {
   color: #164946;
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--font-heading);
 }
 
 .junnu-chat-compose input {
@@ -3770,7 +3770,9 @@ h1 {
   border: 0;
   background: transparent;
   color: #164946;
-  font: 800 1.08rem Georgia, "Times New Roman", serif;
+  font-family: var(--font-heading);
+  font-size: 1.08rem;
+  font-weight: 800;
   cursor: pointer;
 }
 
@@ -3881,7 +3883,7 @@ h1 {
   max-width: 38rem;
   margin: 0.2rem 0 0;
   color: #fffdf7;
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--font-heading);
   font-size: clamp(1.25rem, 2vw, 1.7rem);
 }
 
@@ -4063,7 +4065,7 @@ h1 {
 
 .student-workspace-section:not(.educator-workspace-section) .section-heading-row h2 {
   color: #28564b;
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--font-heading);
 }
 
 .student-workspace-section:not(.educator-workspace-section) .portal-tabs {
@@ -4124,7 +4126,7 @@ h1 {
   max-width: 38rem;
   margin: 0.2rem 0 0;
   color: #fffaf0;
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--font-heading);
   font-size: clamp(1.25rem, 2vw, 1.7rem);
 }
 
@@ -5704,7 +5706,7 @@ input.enroll-input {
 
 .how-n {
   display: inline-block;
-  font-family: "Cormorant Garamond", serif;
+  font-family: var(--font-heading);
   font-size: 1.4rem;
   color: var(--gold);
 }
@@ -5818,7 +5820,7 @@ input.enroll-input {
 }
 
 .site-footer strong {
-  font-family: "Cormorant Garamond", serif;
+  font-family: var(--font-heading);
   font-size: 1.5rem;
 }
 
@@ -6262,7 +6264,7 @@ input.enroll-input {
   left: 28%;
   top: 38%;
   color: #ea580c;
-  font-family: "Segoe Script", "Comic Sans MS", cursive;
+  font-family: var(--font-heading);
   font-size: clamp(1.8rem, 4vw, 2.8rem);
   transform: rotate(-8deg);
 }
@@ -6570,7 +6572,7 @@ input.enroll-input {
 .student-page .edu-auth-form h2 {
   margin-bottom: 1.35rem;
   color: #19324a;
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--font-heading);
   font-size: clamp(1.5rem, 4vw, 1.85rem);
 }
 

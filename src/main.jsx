@@ -14,6 +14,7 @@ import "./workspace.css";
 import "./classroom.css";
 import "./meeting.css";
 import "./admin-clean.css";
+import "./typography.css";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>

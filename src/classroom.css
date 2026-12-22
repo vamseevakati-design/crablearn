@@ -7,7 +7,7 @@
   border-radius: 20px;
   background: #081421;
   color: #e8f2fc;
-  font-family: "Outfit", "Segoe UI", sans-serif;
+  font-family: var(--font-body);
   box-shadow: 0 34px 80px -46px rgba(0, 18, 40, 0.85);
 }
 
@@ -32,7 +32,7 @@
 
 .junnu-stage--teams .junnu-call-header strong {
   color: #ffffff;
-  font-family: "Outfit", "Segoe UI", sans-serif;
+  font-family: var(--font-body);
   font-size: 1.02rem;
   font-weight: 800;
   letter-spacing: -0.015em;
@@ -461,7 +461,7 @@
 
 .junnu-stage--teams .junnu-chat-header strong {
   color: #ffffff;
-  font-family: "Outfit", "Segoe UI", sans-serif;
+  font-family: var(--font-body);
   font-size: 0.84rem;
   font-weight: 800;
 }

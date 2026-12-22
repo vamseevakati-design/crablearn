@@ -1,0 +1,693 @@
+/* ==========================================================================
+   CrabLearn global typography system
+   Headings: Plus Jakarta Sans · Body, navigation, buttons, forms: Inter
+   Loaded last so every surface (public site, auth, dashboards, admin,
+   classroom) shares the same hierarchy without changing layout structure.
+   ========================================================================== */
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  font-family: var(--font-body);
+  font-size: var(--text-body);
+  font-weight: var(--weight-body);
+  line-height: var(--leading-body);
+  letter-spacing: 0;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--font-heading) !important;
+  font-weight: var(--weight-card);
+  letter-spacing: var(--tracking-heading);
+  line-height: 1.22;
+  text-wrap: balance;
+}
+
+h1 {
+  font-weight: var(--weight-hero);
+  letter-spacing: var(--tracking-hero);
+  line-height: 1.1;
+}
+
+h2 {
+  font-weight: var(--weight-section);
+  letter-spacing: var(--tracking-section);
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: var(--font-body);
+}
+
+label {
+  font-family: var(--font-label);
+}
+
+/* --------------------------------------------------------------------------
+   1. Public website + course pages
+   -------------------------------------------------------------------------- */
+
+.page-fit--home {
+  font-family: var(--font-body);
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+}
+
+.page-fit--home h1 {
+  font-size: var(--text-hero) !important;
+  font-weight: var(--weight-hero) !important;
+  letter-spacing: var(--tracking-hero) !important;
+  line-height: 1.1 !important;
+}
+
+.page-fit--home h2 {
+  font-size: var(--text-section) !important;
+  font-weight: var(--weight-section) !important;
+  letter-spacing: var(--tracking-section) !important;
+  line-height: 1.22 !important;
+}
+
+.page-fit--home h3 {
+  font-size: var(--text-card) !important;
+  font-weight: var(--weight-card) !important;
+  letter-spacing: -0.015em !important;
+  line-height: 1.32 !important;
+}
+
+.page-fit--home h4 {
+  font-size: 18px !important;
+  font-weight: var(--weight-card) !important;
+  letter-spacing: -0.012em !important;
+  line-height: 1.35 !important;
+}
+
+.page-fit--home .site-header .brand-word,
+.page-fit--home .site-footer strong,
+.page-fit--home .brand-word {
+  font-family: var(--font-heading) !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.03em !important;
+}
+
+.page-fit--home .site-header .nav-link,
+.page-fit--home .site-header .nav-button,
+.page-fit--home .nav-link,
+.page-fit--home .nav-button {
+  font-family: var(--font-nav) !important;
+  font-size: var(--text-nav) !important;
+  font-weight: var(--weight-nav) !important;
+}
+
+.page-fit--home .button,
+.page-fit--home .login-register-btn,
+.page-fit--home .signin-option,
+.page-fit--home .promo-page .button,
+.page-fit--home .promo-link {
+  font-family: var(--font-button) !important;
+  font-weight: var(--weight-button) !important;
+}
+
+.page-fit--home .button,
+.page-fit--home .login-register-btn,
+.page-fit--home .signin-option,
+.page-fit--home .promo-page .button {
+  font-size: var(--text-button) !important;
+}
+
+.page-fit--home .promo-copy p,
+.page-fit--home .hero p,
+.page-fit--home .home-deck > .home-intro,
+.page-fit--home .home-deck .section-text,
+.page-fit--home .home-deck .section > p,
+.page-fit--home .join-band p,
+.page-fit--home .story-copy p,
+.page-fit--home .book-hero p,
+.page-fit--home .edu-auth-info p {
+  font-size: var(--text-body) !important;
+  line-height: var(--leading-body) !important;
+}
+
+.page-fit--home label,
+.page-fit--home .home-deck label,
+.page-fit--home .callback-form label {
+  font-family: var(--font-label) !important;
+  font-size: var(--text-label) !important;
+  font-weight: var(--weight-label) !important;
+}
+
+.page-fit--home input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+.page-fit--home select,
+.page-fit--home textarea {
+  font-family: var(--font-body) !important;
+  font-size: 16px !important;
+  font-weight: 400;
+}
+
+.page-fit--home .site-footer p,
+.page-fit--home .site-footer a,
+.page-fit--home .site-footer span {
+  font-family: var(--font-body);
+}
+
+/* --------------------------------------------------------------------------
+   2. Sign-in / registration / auth screens
+   -------------------------------------------------------------------------- */
+
+.portal-login-section {
+  font-family: var(--font-body);
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+}
+
+.portal-login-section h2 {
+  font-size: var(--text-hero) !important;
+  font-weight: var(--weight-hero) !important;
+  letter-spacing: var(--tracking-hero) !important;
+  line-height: 1.1 !important;
+}
+
+.portal-login-section h3 {
+  font-size: var(--text-section) !important;
+  font-weight: var(--weight-section) !important;
+  letter-spacing: var(--tracking-section) !important;
+  line-height: 1.22 !important;
+}
+
+.portal-login-section h4 {
+  font-size: var(--text-card) !important;
+  font-weight: var(--weight-card) !important;
+  letter-spacing: -0.015em !important;
+  line-height: 1.3 !important;
+}
+
+.portal-login-section p,
+.portal-login-section li {
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+}
+
+.portal-login-section label {
+  font-family: var(--font-label) !important;
+  font-size: var(--text-label) !important;
+  font-weight: var(--weight-label) !important;
+}
+
+.portal-login-section input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+.portal-login-section select,
+.portal-login-section textarea {
+  font-family: var(--font-body) !important;
+  font-size: 16px !important;
+  font-weight: 400;
+}
+
+.portal-login-section button,
+.portal-login-section .button {
+  font-family: var(--font-button) !important;
+  font-size: var(--text-button) !important;
+  font-weight: var(--weight-button) !important;
+}
+
+.portal-login-section .nav-link,
+.portal-login-section .back-link {
+  font-family: var(--font-nav) !important;
+  font-size: var(--text-nav) !important;
+  font-weight: var(--weight-nav) !important;
+}
+
+.portal-login-section small,
+.portal-login-section .auth-form-note,
+.portal-login-section .login-summary-card small {
+  font-family: var(--font-body);
+  line-height: 1.55;
+}
+
+/* --------------------------------------------------------------------------
+   3. Student / educator workspace dashboards
+   -------------------------------------------------------------------------- */
+
+.ws2-shell {
+  font-family: var(--font-body);
+  line-height: 1.5;
+}
+
+.ws2-topbar h1,
+.ws2-page-head h2 {
+  font-size: var(--text-section) !important;
+  font-weight: var(--weight-section) !important;
+  letter-spacing: var(--tracking-section) !important;
+  line-height: 1.2 !important;
+}
+
+.ws2-hero h2 {
+  font-size: var(--text-hero) !important;
+  font-weight: var(--weight-hero) !important;
+  letter-spacing: var(--tracking-hero) !important;
+  line-height: 1.1 !important;
+}
+
+.ws2-hero p {
+  font-size: var(--text-body) !important;
+  line-height: 1.55 !important;
+}
+
+.ws2-hero-kicker,
+.ws2-eyebrow,
+.ws2-card-head p {
+  font-family: var(--font-body);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+.ws2-card-head h3 {
+  font-size: var(--text-card) !important;
+  font-weight: var(--weight-card) !important;
+  letter-spacing: -0.015em !important;
+  line-height: 1.3 !important;
+}
+
+.ws2-nav-item {
+  font-family: var(--font-nav) !important;
+  font-size: var(--text-nav) !important;
+  font-weight: var(--weight-nav) !important;
+}
+
+.ws2-nav-label,
+.ws2-brand small {
+  font-family: var(--font-body);
+  letter-spacing: 0.14em;
+  font-weight: 700;
+}
+
+.ws2-brand strong {
+  font-family: var(--font-heading) !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.025em;
+}
+
+.ws2-btn {
+  font-family: var(--font-button) !important;
+  font-size: var(--text-button) !important;
+  font-weight: var(--weight-button) !important;
+}
+
+.ws2-back-link,
+.ws2-signout {
+  font-family: var(--font-nav) !important;
+  font-size: var(--text-nav) !important;
+  font-weight: var(--weight-nav) !important;
+}
+
+.ws2-stat strong {
+  font-family: var(--font-body) !important;
+  font-weight: 700 !important;
+  line-height: 1.15;
+}
+
+.ws2-stat small {
+  font-family: var(--font-body);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.ws2-action-list strong {
+  font-family: var(--font-body);
+  font-weight: 600;
+}
+
+.ws2-action-list small {
+  font-family: var(--font-body);
+  line-height: 1.45;
+}
+
+.ws2-empty h4 {
+  font-family: var(--font-heading) !important;
+  font-weight: var(--weight-card) !important;
+  letter-spacing: -0.012em;
+}
+
+.ws2-empty p {
+  font-family: var(--font-body);
+  line-height: 1.55;
+}
+
+.ws2-feature strong {
+  font-family: var(--font-body);
+  font-weight: 600;
+}
+
+.ws2-feature small {
+  font-family: var(--font-body);
+  line-height: 1.45;
+}
+
+.ws2-page-head span,
+.ws2-card-head span,
+.ws2-user-card span,
+.ws2-user-card small {
+  font-family: var(--font-body);
+}
+
+.ws2-shell .schedule-form label,
+.ws2-shell .mobile-form label {
+  font-family: var(--font-label);
+  font-size: var(--text-label);
+  font-weight: var(--weight-label);
+}
+
+.ws2-shell .schedule-form input,
+.ws2-shell .schedule-form select,
+.ws2-shell .mobile-form input,
+.ws2-shell .mobile-form select {
+  font-family: var(--font-body);
+  font-size: 15px;
+  font-weight: 400;
+}
+
+.ws2-shell .schedule-form .button,
+.ws2-shell .mobile-form .button {
+  font-family: var(--font-button);
+  font-size: var(--text-button);
+  font-weight: var(--weight-button);
+}
+
+/* --------------------------------------------------------------------------
+   4. Admin workspace
+   -------------------------------------------------------------------------- */
+
+.admin-shell {
+  font-family: var(--font-body);
+  line-height: 1.5;
+}
+
+.admin-topline h3 {
+  font-size: var(--text-section) !important;
+  font-weight: var(--weight-section) !important;
+  letter-spacing: var(--tracking-section) !important;
+  line-height: 1.2 !important;
+}
+
+.admin-panel-head h4 {
+  font-size: var(--text-card) !important;
+  font-weight: var(--weight-card) !important;
+  letter-spacing: -0.015em !important;
+  line-height: 1.3 !important;
+}
+
+.admin-topline-eyebrow {
+  font-family: var(--font-body);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.admin-topline p {
+  font-family: var(--font-body);
+  line-height: 1.5;
+}
+
+.admin-kpi-card strong {
+  font-family: var(--font-body) !important;
+  font-weight: 700 !important;
+  line-height: 1.12;
+}
+
+.admin-kpi-label,
+.admin-kpi-card small {
+  font-family: var(--font-body);
+}
+
+.admin-sidebar-item {
+  font-family: var(--font-nav) !important;
+  font-size: var(--text-nav) !important;
+  font-weight: var(--weight-nav) !important;
+}
+
+.admin-sidebar-brand strong {
+  font-family: var(--font-heading) !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.02em;
+}
+
+.admin-sidebar-brand small,
+.admin-sidebar-label,
+.admin-sidebar-account span,
+.admin-sidebar-account small,
+.admin-sidebar-count {
+  font-family: var(--font-body);
+}
+
+.admin-sidebar-account strong {
+  font-family: var(--font-body);
+  font-weight: 600;
+}
+
+.admin-btn {
+  font-family: var(--font-button) !important;
+  font-size: var(--text-button) !important;
+  font-weight: var(--weight-button) !important;
+}
+
+.admin-btn--small {
+  font-size: 13px !important;
+}
+
+.admin-icon-btn,
+.admin-action-icon-row {
+  font-family: var(--font-body);
+}
+
+.admin-panel-head p {
+  font-family: var(--font-body);
+  line-height: 1.5;
+}
+
+.admin-people-guide-details > summary {
+  font-family: var(--font-body);
+  font-weight: 600;
+}
+
+.admin-guide-toggle {
+  font-family: var(--font-body);
+  font-weight: 700;
+}
+
+.admin-people-guide-item strong {
+  font-family: var(--font-body);
+  font-weight: 700;
+}
+
+.admin-people-guide-item p {
+  font-family: var(--font-body);
+  line-height: 1.55;
+}
+
+.admin-filter-field > span,
+.admin-filter-field > label,
+.admin-block-head h5 {
+  font-family: var(--font-body);
+}
+
+.admin-filter-field input,
+.admin-filter-field select {
+  font-family: var(--font-body);
+  font-weight: 500;
+}
+
+.admin-shell .admin-table {
+  font-family: var(--font-body);
+}
+
+.admin-shell .admin-table thead th {
+  font-family: var(--font-body);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.admin-shell .admin-table tbody td,
+.admin-shell .admin-table tbody td small,
+.admin-shell .admin-table tbody td strong {
+  font-family: var(--font-body);
+}
+
+.admin-action-classes,
+.admin-action-edit {
+  font-family: var(--font-button) !important;
+  font-weight: var(--weight-button) !important;
+}
+
+.admin-table-footer,
+.admin-pagination .admin-page-btn {
+  font-family: var(--font-body);
+}
+
+.admin-rows-control,
+.admin-rows-control select,
+.admin-scroll-note {
+  font-family: var(--font-body);
+}
+
+.admin-edit-field,
+.admin-edit-field > span {
+  font-family: var(--font-label);
+  font-weight: var(--weight-label);
+}
+
+.admin-edit-field input,
+.admin-edit-field select,
+.admin-edit-field textarea {
+  font-family: var(--font-body);
+}
+
+.admin-edit-head h3 {
+  font-size: 24px !important;
+  font-weight: var(--weight-section) !important;
+  letter-spacing: -0.02em !important;
+  line-height: 1.2 !important;
+}
+
+.admin-edit-head p,
+.admin-edit-hint,
+.admin-edit-error,
+.admin-edit-field-note {
+  font-family: var(--font-body);
+  line-height: 1.55;
+}
+
+.admin-edit-eyebrow,
+.admin-edit-section-title {
+  font-family: var(--font-body);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+.admin-offboard-lead,
+.admin-offboard-list,
+.admin-offboard-note {
+  font-family: var(--font-body);
+  line-height: 1.6;
+}
+
+/* --------------------------------------------------------------------------
+   5. Live classroom and shared controls
+   -------------------------------------------------------------------------- */
+
+.junnu-stage--teams,
+.junnu-room,
+.bbb-room,
+.junnu-stage {
+  font-family: var(--font-body);
+}
+
+.junnu-call-header strong,
+.junnu-chat-header strong,
+.meet-room-bar h3 {
+  font-family: var(--font-heading) !important;
+  letter-spacing: -0.015em;
+}
+
+.junnu-stage button,
+.bbb-room button,
+.meet-room button {
+  font-family: var(--font-button);
+}
+
+.junnu-stage input,
+.junnu-stage select,
+.bbb-room input,
+.bbb-room select,
+.meet-room input,
+.meet-room select {
+  font-family: var(--font-body);
+}
+
+.junnu-system-note,
+.junnu-chat-empty,
+.bbb-muted {
+  font-family: var(--font-body);
+}
+
+/* --------------------------------------------------------------------------
+   6. Responsive typography
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 820px) {
+  .page-fit--home h1 {
+    font-size: var(--text-hero-mobile) !important;
+    line-height: 1.14 !important;
+  }
+
+  .page-fit--home h2 {
+    font-size: var(--text-section-mobile) !important;
+    line-height: 1.25 !important;
+  }
+
+  .page-fit--home h3 {
+    font-size: 18px !important;
+    line-height: 1.35 !important;
+  }
+
+  .portal-login-section h2 {
+    font-size: var(--text-hero-mobile) !important;
+  }
+
+  .portal-login-section h3 {
+    font-size: var(--text-section-mobile) !important;
+  }
+
+  .portal-login-section h4 {
+    font-size: 18px !important;
+  }
+}
+
+@media (max-width: 860px) {
+  .ws2-topbar h1,
+  .ws2-page-head h2 {
+    font-size: var(--text-section-mobile) !important;
+  }
+
+  .ws2-hero h2 {
+    font-size: var(--text-hero-mobile) !important;
+    line-height: 1.14 !important;
+  }
+
+  .ws2-hero p {
+    font-size: 15px !important;
+  }
+
+  .ws2-card-head h3 {
+    font-size: 18px !important;
+  }
+
+  .ws2-nav-item {
+    font-size: var(--text-nav) !important;
+  }
+
+  .admin-topline h3 {
+    font-size: var(--text-section-mobile) !important;
+  }
+
+  .admin-panel-head h4 {
+    font-size: 18px !important;
+  }
+
+  .admin-sidebar-item {
+    font-size: var(--text-nav) !important;
+  }
+
+  .admin-edit-field,
+  .admin-edit-field > span {
+    font-size: var(--text-label);
+  }
+}

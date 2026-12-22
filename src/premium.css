@@ -23,8 +23,37 @@
   --premium-amber: #f59e0b;
   --premium-cream: #fff9f3;
   --premium-cream-2: #fff1e4;
-  --premium-serif: "Fraunces", Georgia, "Times New Roman", serif;
-  --premium-sans: "Outfit", "Segoe UI", sans-serif;
+
+  /* Typography system — headings Plus Jakarta Sans, everything else Inter */
+  --font-heading: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-nav: var(--font-body);
+  --font-button: var(--font-body);
+  --font-label: var(--font-body);
+  --text-hero: 44px;
+  --text-hero-mobile: 30px;
+  --text-section: 28px;
+  --text-section-mobile: 24px;
+  --text-card: 20px;
+  --text-body: 16px;
+  --text-nav: 14px;
+  --text-button: 15px;
+  --text-label: 14px;
+  --leading-body: 1.6;
+  --weight-hero: 800;
+  --weight-section: 700;
+  --weight-card: 600;
+  --weight-body: 400;
+  --weight-nav: 600;
+  --weight-button: 600;
+  --weight-label: 500;
+  --tracking-hero: -0.035em;
+  --tracking-section: -0.025em;
+  --tracking-heading: -0.02em;
+
+  /* Legacy token compatibility */
+  --premium-serif: var(--font-heading);
+  --premium-sans: var(--font-body);
 }
 
 html {
@@ -32,7 +61,10 @@ html {
 }
 
 body {
-  font-family: var(--premium-sans);
+  font-family: var(--font-body);
+  font-size: var(--text-body);
+  font-weight: var(--weight-body);
+  line-height: var(--leading-body);
   color: var(--ink);
   background: var(--bg-1);
   -webkit-font-smoothing: antialiased;
