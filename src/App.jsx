@@ -1193,6 +1193,7 @@ function AdminIconButton({ tone = "green", label, icon, onClick }) {
 
 const MEET_PRODUCT = "Junnu";
 const ADMIN_TABLE_PAGE_SIZE = 20;
+const ADMIN_PEOPLE_PAGE_SIZE = 10;
 
 function SessionJoinControls({ session, onJoin, joinLabel = "Join", role = "", now = Date.now() }) {
   const state = classJoinState(session, now, role);
@@ -1506,11 +1507,11 @@ function App() {
   const adminSortedPeople = adminFilteredPeople
     .slice()
     .sort((left, right) => compareAdminPeopleRows(left, right, adminPeopleSort));
-  const adminPeoplePageCount = Math.max(1, Math.ceil(adminSortedPeople.length / ADMIN_TABLE_PAGE_SIZE));
+  const adminPeoplePageCount = Math.max(1, Math.ceil(adminSortedPeople.length / ADMIN_PEOPLE_PAGE_SIZE));
   const adminPeoplePageSafe = Math.min(Math.max(adminPeoplePage, 1), adminPeoplePageCount);
   const adminVisiblePeople = adminSortedPeople.slice(
-    (adminPeoplePageSafe - 1) * ADMIN_TABLE_PAGE_SIZE,
-    adminPeoplePageSafe * ADMIN_TABLE_PAGE_SIZE
+    (adminPeoplePageSafe - 1) * ADMIN_PEOPLE_PAGE_SIZE,
+    adminPeoplePageSafe * ADMIN_PEOPLE_PAGE_SIZE
   );
   const adminUpcomingClasses = adminClasses.filter((session) => (
     !["cancelled", "ended", "expired"].includes(classJoinState(session, nowTick, currentUserRole).key)
@@ -5754,7 +5755,7 @@ function App() {
                       ) : (
                         <>
                           {adminWorkspaceTab === "people" ? (
-                            <section className="admin-panel">
+                            <section className="admin-panel admin-panel--people">
                               <div className="admin-panel-head admin-panel-head--split">
                                 <div>
                                   <h4>User directory</h4>
@@ -5765,7 +5766,13 @@ function App() {
                                   <button className="admin-btn admin-btn--ghost" type="button" onClick={() => setAddAccountRole("teacher")}>+ Add educator</button>
                                 </div>
                               </div>
-                              <div className="admin-people-guide">
+                              <details className="admin-people-guide-details">
+                                <summary>
+                                  <span className="admin-guide-step">?</span>
+                                  <strong>How to add, edit, or map students &amp; educators</strong>
+                                  <span className="admin-guide-toggle">Show guide</span>
+                                </summary>
+                                <div className="admin-people-guide">
                                 <div className="admin-people-guide-item">
                                   <span className="admin-guide-step">1</span>
                                   <div>
@@ -5787,7 +5794,8 @@ function App() {
                                     <p>After adding someone, open <b>Mappings</b> to link the pair so classes can be scheduled. Use <b>Import roster mappings</b> to bring in Accounts workbook people in bulk.</p>
                                   </div>
                                 </div>
-                              </div>
+                                </div>
+                              </details>
                               {adminPeopleNotice ? (
                                 <div className="admin-people-notice" role="status">{adminPeopleNotice}</div>
                               ) : null}
@@ -5857,7 +5865,7 @@ function App() {
                                                 className={`admin-data-row${isExpanded ? " is-expanded" : ""}`}
                                                 onClick={() => toggleAdminPersonDetails(person.key)}
                                               >
-                                                <td className="admin-table-index">{(adminPeoplePageSafe - 1) * ADMIN_TABLE_PAGE_SIZE + index + 1}</td>
+                                                <td className="admin-table-index">{(adminPeoplePageSafe - 1) * ADMIN_PEOPLE_PAGE_SIZE + index + 1}</td>
                                                 <td>
                                                   <button
                                                     type="button"
@@ -6084,7 +6092,7 @@ function App() {
                                   </div>
                                   <div className="admin-table-footer">
                                     <span>
-                                    Showing {(adminPeoplePageSafe - 1) * ADMIN_TABLE_PAGE_SIZE + 1}–{Math.min(adminPeoplePageSafe * ADMIN_TABLE_PAGE_SIZE, adminFilteredPeople.length)} of {adminFilteredPeople.length} users
+                                    Showing {(adminPeoplePageSafe - 1) * ADMIN_PEOPLE_PAGE_SIZE + 1}–{Math.min(adminPeoplePageSafe * ADMIN_PEOPLE_PAGE_SIZE, adminFilteredPeople.length)} of {adminFilteredPeople.length} users
                                     </span>
                                     {adminPeoplePageCount > 1 ? (
                                       <div className="admin-pagination">
