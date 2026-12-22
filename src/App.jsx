@@ -5941,14 +5941,6 @@ function App() {
                                   </select>
                                 </label>
                                 <button className="admin-btn admin-btn--ghost" type="button" onClick={clearAdminPeopleFilters}>Clear</button>
-                                <button
-                                  className={`admin-btn admin-btn--ghost admin-scroll-toggle${adminPeoplePageSize === "all" ? " is-active" : ""}`}
-                                  type="button"
-                                  aria-pressed={adminPeoplePageSize === "all"}
-                                  onClick={() => applyAdminPeoplePageSize(adminPeoplePageSize === "all" ? ADMIN_PEOPLE_PAGE_SIZE : "all")}
-                                >
-                                  {adminPeoplePageSize === "all" ? "Back to pages" : "Scroll all rows"}
-                                </button>
                               </div>
                               {adminVisiblePeople.length ? (
                                 <>
@@ -6267,6 +6259,14 @@ function App() {
                                           <option value="all">All (scroll)</option>
                                         </select>
                                       </label>
+                                      <button
+                                        className={`admin-btn admin-btn--ghost admin-btn--small admin-scroll-toggle${adminPeoplePageSize === "all" ? " is-active" : ""}`}
+                                        type="button"
+                                        aria-pressed={adminPeoplePageSize === "all"}
+                                        onClick={() => applyAdminPeoplePageSize(adminPeoplePageSize === "all" ? ADMIN_PEOPLE_PAGE_SIZE : "all")}
+                                      >
+                                        {adminPeoplePageSize === "all" ? "Back to pages" : "Scroll all rows"}
+                                      </button>
                                       {adminPeoplePageSize === "all" ? (
                                         <span className="admin-scroll-note">Scroll inside the table to view all rows</span>
                                       ) : null}

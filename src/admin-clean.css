@@ -1349,6 +1349,13 @@
   font-weight: 600;
 }
 
+.admin-people-footer .admin-scroll-toggle {
+  min-height: 1.5rem;
+  padding: 0.1rem 0.42rem;
+  border-radius: 6px;
+  font-size: 0.54rem;
+}
+
 .admin-scroll-toggle.is-active {
   border-color: #8fb8e6 !important;
   background: #eaf4ff !important;
