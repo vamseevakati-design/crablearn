@@ -1373,15 +1373,17 @@ function App() {
   const [adminPeoplePageSize, setAdminPeoplePageSize] = useState(() => {
     try {
       const saved = window.localStorage.getItem("crablearn-admin-people-page-size");
-      if (saved === "all") {
-        return "all";
+      if (saved === "all" || saved === "auto") {
+        return saved;
       }
       const numeric = Number(saved);
-      return ADMIN_PEOPLE_PAGE_SIZE_OPTIONS.includes(numeric) ? numeric : ADMIN_PEOPLE_PAGE_SIZE;
+      return ADMIN_PEOPLE_PAGE_SIZE_OPTIONS.includes(numeric) ? numeric : "auto";
     } catch (error) {
-      return ADMIN_PEOPLE_PAGE_SIZE;
+      return "auto";
     }
   });
+  const [adminAutoPeopleRows, setAdminAutoPeopleRows] = useState(ADMIN_PEOPLE_PAGE_SIZE);
+  const adminPeopleTableWrapRef = useRef(null);
   const [adminPeopleSort, setAdminPeopleSort] = useState({ key: "role", direction: "asc" });
   const [editingAccount, setEditingAccount] = useState(null);
   const [addAccountRole, setAddAccountRole] = useState(null);
@@ -1541,7 +1543,11 @@ function App() {
   const adminSortedPeople = adminFilteredPeople
     .slice()
     .sort((left, right) => compareAdminPeopleRows(left, right, adminPeopleSort));
-  const adminPeoplePageSizeValue = adminPeoplePageSize === "all" ? Math.max(1, adminSortedPeople.length) : adminPeoplePageSize;
+  const adminPeoplePageSizeValue = adminPeoplePageSize === "auto"
+    ? Math.max(1, adminAutoPeopleRows)
+    : adminPeoplePageSize === "all"
+      ? Math.max(1, adminSortedPeople.length)
+      : adminPeoplePageSize;
   const adminPeoplePageCount = Math.max(1, Math.ceil(adminSortedPeople.length / adminPeoplePageSizeValue));
   const adminPeoplePageSafe = Math.min(Math.max(adminPeoplePage, 1), adminPeoplePageCount);
   const adminVisiblePeople = adminSortedPeople.slice(
@@ -2880,6 +2886,47 @@ function App() {
   }, [adminPeopleFilter, adminPeopleStatusFilter, adminPeopleSearch, adminPeopleSort]);
 
   useEffect(() => {
+    if (portalScreen !== "admin-dashboard" || adminWorkspaceTab !== "people" || adminPeoplePageSize !== "auto") {
+      return undefined;
+    }
+    const wrap = adminPeopleTableWrapRef.current;
+    if (!wrap) {
+      return undefined;
+    }
+    let frame = 0;
+    const measure = () => {
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(() => {
+        const head = wrap.querySelector("thead");
+        const row = wrap.querySelector("tbody tr.admin-data-row");
+        if (!row) {
+          return;
+        }
+        const headHeight = head ? head.getBoundingClientRect().height : 0;
+        const rowHeight = row.getBoundingClientRect().height;
+        if (!rowHeight) {
+          return;
+        }
+        const fit = Math.max(3, Math.floor((wrap.clientHeight - headHeight - 2) / rowHeight));
+        setAdminAutoPeopleRows((current) => (current === fit ? current : fit));
+      });
+    };
+    measure();
+    const observer = typeof ResizeObserver === "function" ? new ResizeObserver(measure) : null;
+    observer?.observe(wrap);
+    const table = wrap.querySelector("table");
+    if (table) {
+      observer?.observe(table);
+    }
+    window.addEventListener("resize", measure);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", measure);
+      window.cancelAnimationFrame(frame);
+    };
+  }, [portalScreen, adminWorkspaceTab, adminPeoplePageSize, adminFilteredPeople.length]);
+
+  useEffect(() => {
     setAdminClassPage(1);
   }, [adminClassFilter, adminClassSearch, adminClassSort]);
 
@@ -2932,7 +2979,8 @@ function App() {
   }
 
   function handleAdminPeoplePageSizeChange(event) {
-    applyAdminPeoplePageSize(event.target.value === "all" ? "all" : Number(event.target.value));
+    const value = event.target.value;
+    applyAdminPeoplePageSize(value === "all" || value === "auto" ? value : Number(value));
   }
 
   function sortAdminPeople(column) {
@@ -5944,7 +5992,7 @@ function App() {
                               </div>
                               {adminVisiblePeople.length ? (
                                 <>
-                                  <div className="admin-table-wrap">
+                                  <div className="admin-table-wrap" ref={adminPeopleTableWrapRef}>
                                     <table className="admin-table admin-table--people">
                                       <thead>
                                         <tr>
@@ -6253,6 +6301,7 @@ function App() {
                                       <label className="admin-rows-control">
                                         <span>Rows per page</span>
                                         <select value={String(adminPeoplePageSize)} onChange={handleAdminPeoplePageSizeChange} aria-label="Rows per page">
+                                          <option value="auto">Auto — fill screen ({adminAutoPeopleRows})</option>
                                           {ADMIN_PEOPLE_PAGE_SIZE_OPTIONS.map((size) => (
                                             <option key={size} value={String(size)}>{size}</option>
                                           ))}
@@ -6263,13 +6312,13 @@ function App() {
                                         className={`admin-btn admin-btn--ghost admin-btn--small admin-scroll-toggle${adminPeoplePageSize === "all" ? " is-active" : ""}`}
                                         type="button"
                                         aria-pressed={adminPeoplePageSize === "all"}
-                                        onClick={() => applyAdminPeoplePageSize(adminPeoplePageSize === "all" ? ADMIN_PEOPLE_PAGE_SIZE : "all")}
+                                        onClick={() => applyAdminPeoplePageSize(adminPeoplePageSize === "all" ? "auto" : "all")}
                                       >
                                         {adminPeoplePageSize === "all" ? "Back to pages" : "Scroll all rows"}
                                       </button>
                                       {adminPeoplePageSize === "all" ? (
                                         <span className="admin-scroll-note">Scroll inside the table to view all rows</span>
-                                      ) : adminPeoplePageSizeValue > 10 && adminFilteredPeople.length > adminPeoplePageSizeValue ? (
+                                      ) : adminPeoplePageSize !== "auto" && adminPeoplePageSizeValue > 10 && adminFilteredPeople.length > adminPeoplePageSizeValue ? (
                                         <span className="admin-scroll-note">Scroll inside the table for more rows</span>
                                       ) : null}
                                     </div>
