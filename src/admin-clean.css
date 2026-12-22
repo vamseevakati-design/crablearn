@@ -861,6 +861,50 @@
   color: #455468;
 }
 
+.admin-enroll-role-field > span b {
+  color: #dc2626;
+}
+
+.admin-enroll-role-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.admin-enroll-role-option {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid #d4dfeb;
+  border-radius: 9px;
+  background: #ffffff;
+  color: #3a4f65;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.admin-enroll-role-option input {
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  accent-color: #2563eb;
+  cursor: pointer;
+}
+
+.admin-enroll-role-option:hover {
+  border-color: #9fc1e7;
+}
+
+.admin-enroll-role-option.is-selected {
+  border-color: #69a6e6;
+  background: #f0f7ff;
+  color: #154d88;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.1);
+}
+
 /* Offboarding dialog */
 .admin-offboard-modal {
   width: min(100%, 34rem);

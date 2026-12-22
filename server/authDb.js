@@ -185,6 +185,8 @@ export async function ensureAuthSchema() {
       country_code TEXT,
       specialization TEXT,
       qualification TEXT,
+      dob DATE,
+      gender TEXT,
       status TEXT NOT NULL DEFAULT 'approved',
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -224,7 +226,9 @@ export async function ensureAuthSchema() {
       ADD COLUMN IF NOT EXISTS city TEXT,
       ADD COLUMN IF NOT EXISTS state TEXT,
       ADD COLUMN IF NOT EXISTS grade TEXT,
-      ADD COLUMN IF NOT EXISTS subjects TEXT;
+      ADD COLUMN IF NOT EXISTS subjects TEXT,
+      ADD COLUMN IF NOT EXISTS dob DATE,
+      ADD COLUMN IF NOT EXISTS gender TEXT;
   `);
   return true;
 }
@@ -241,10 +245,10 @@ export async function registerAccount({ role, firstName, lastName, fullName, ema
   const normalizedStatus = String(status || "pending").trim().toLowerCase() === "approved" ? "approved" : "pending";
   const passwordHash = await bcrypt.hash(String(password), 12);
   const columns = normalizedRole === "teacher"
-    ? "full_name, first_name, last_name, email, phone, password, country_code, address_line1, address_line2, city, state, postal_code, qualification, specialization, status"
+    ? "full_name, first_name, last_name, email, phone, password, country_code, address_line1, address_line2, city, state, postal_code, qualification, specialization, dob, gender, status"
     : "full_name, first_name, last_name, email, phone, password, country_code, address_line1, address_line2, city, state, postal_code, dob, gender, grade, subjects, status";
   const values = normalizedRole === "teacher"
-    ? [fullName, firstName || null, lastName || null, normalizedEmail || null, phone || null, passwordHash, country || null, addressLine1 || null, addressLine2 || null, city || null, state || null, postalCode || null, qualification || null, specialization || null]
+    ? [fullName, firstName || null, lastName || null, normalizedEmail || null, phone || null, passwordHash, country || null, addressLine1 || null, addressLine2 || null, city || null, state || null, postalCode || null, qualification || null, specialization || null, dateOfBirth || null, gender || null]
     : [fullName, firstName || null, lastName || null, normalizedEmail || null, phone || null, passwordHash, country || null, addressLine1 || null, addressLine2 || null, city || null, state || null, postalCode || null, dateOfBirth || null, gender || null, grade || null, subjects || null];
   const placeholders = values.map((_, index) => `$${index + 1}`).join(",");
   const result = await getPool().query(`INSERT INTO ${table} (${columns}) VALUES (${placeholders}, $${values.length + 1}) RETURNING *`, [...values, normalizedStatus]);
@@ -414,9 +418,9 @@ export async function updateRegisteredAccountProfile({
   if (role === "student") {
     if (grade !== undefined) setColumn("grade", optionalText(grade));
     if (subjects !== undefined) setColumn("subjects", optionalText(subjects));
-    if (dateOfBirth !== undefined) setColumn("dob", optionalText(dateOfBirth));
-    if (gender !== undefined) setColumn("gender", optionalText(gender));
   }
+  if (dateOfBirth !== undefined) setColumn("dob", optionalText(dateOfBirth));
+  if (gender !== undefined) setColumn("gender", optionalText(gender));
   if (role === "teacher") {
     setColumn("qualification", String(qualification || "").trim() || null);
     setColumn("specialization", String(specialization || "").trim() || null);

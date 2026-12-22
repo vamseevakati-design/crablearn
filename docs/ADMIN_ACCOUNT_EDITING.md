@@ -2,24 +2,24 @@
 
 ## Adding a student or educator
 
-Open **Admin → User Management** and use the **+ Add student** or **+ Add educator** button at the top of the directory.
+Open **Admin → User Management** and click the single **+ Enroll student / educator** button at the top of the directory.
 
-1. Choose the account type (Student or Educator).
-2. Enter the full name, at least one contact (phone or email), and a temporary password (minimum 6 characters). Educators can also add qualification and specialization.
+1. As the first option in the dialog, choose **Student** or **Educator**. The rest of the form adapts to that role.
+2. Enter the full name, date of birth, gender, at least one contact (phone or email), and a temporary password (minimum 6 characters). Students can also add grade/class and subjects; educators can add qualification and specialization (preloaded suggestions, or type a custom value).
 3. Save. The account is approved immediately and the person can sign in with their phone/email and the temporary password.
 4. Open **Mappings** and link the new student to an educator (or the educator to their students) so classes can be scheduled.
 
 The same **Add** dialog and the **Edit profile** dialog also manage directory/profile fields:
 
 - **Students:** grade/class, subjects (comma-separated, e.g. `Mathematics, Science, English`), date of birth, gender, address line 1, address line 2, city, state, country, postal/ZIP code.
-- **Educators:** qualification, specialization, address line 1, address line 2, city, state, country, postal/ZIP code.
+- **Educators:** date of birth, gender, qualification, specialization, address line 1, address line 2, city, state, country, postal/ZIP code.
 - **Phone country code (students and educators):** the phone field is split into a country-code selector (19 codes, default `IN +91`) and the local number. Numbers are saved in international format (for example `+447700900123` or `+971501234567`); existing Indian numbers such as `9871587344` open as `IN +91` + `9871587344`. Registration uses the same selector.
 
 These fields are stored on PostgreSQL login accounts (`students` / `educators`), mirrored to the local JSON accounts when a linked mirror exists, and stored in `roster_profiles` for roster-only people. They appear in the expanded person details after saving. The Accounts ledger's class/subject records are separate accounting data and are not changed by student profile edits.
 
 Passwords are stored hashed. New student/educator logins are written to the PostgreSQL auth tables when configured; the local data store is used only as a fallback. Admin/supervisor staff accounts still use the local Tools form.
 
-The three-step guide at the top of User Management summarises this workflow. Every editable row now has a visible **Edit** button.
+The collapsible guide at the top of User Management summarises this workflow. Every editable row has a visible **Edit** button.
 
 ## What can be edited
 

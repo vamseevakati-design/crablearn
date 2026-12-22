@@ -138,6 +138,8 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
         state: form.state.trim(),
         country: form.country.trim(),
         postalCode: form.postalCode.trim(),
+        dateOfBirth: form.dateOfBirth,
+        gender: form.gender,
         ...(isEducator
           ? {
             qualification: form.qualification.trim(),
@@ -145,9 +147,7 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
           }
           : {
             grade: form.grade.trim(),
-            subjects: form.subjects.trim(),
-            dateOfBirth: form.dateOfBirth,
-            gender: form.gender
+            subjects: form.subjects.trim()
           })
       };
       await onSave({
@@ -274,6 +274,25 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
                 disabled={saving}
               />
             </label>
+            <label className="admin-edit-field">
+              <span>Date of birth</span>
+              <input
+                name="dateOfBirth"
+                type="date"
+                value={form.dateOfBirth}
+                onChange={updateField("dateOfBirth")}
+                disabled={saving}
+              />
+            </label>
+            <label className="admin-edit-field">
+              <span>Gender</span>
+              <select name="gender" value={form.gender} onChange={updateField("gender")} disabled={saving}>
+                <option value="">Select gender</option>
+                <option value="male">Male</option>
+                <option value="female">Female</option>
+                <option value="other">Other</option>
+              </select>
+            </label>
             {!isEducator ? (
               <>
                 <label className="admin-edit-field">
@@ -288,25 +307,6 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
                     placeholder="e.g. Class 8"
                     disabled={saving}
                   />
-                </label>
-                <label className="admin-edit-field">
-                  <span>Date of birth</span>
-                  <input
-                    name="dateOfBirth"
-                    type="date"
-                    value={form.dateOfBirth}
-                    onChange={updateField("dateOfBirth")}
-                    disabled={saving}
-                  />
-                </label>
-                <label className="admin-edit-field">
-                  <span>Gender</span>
-                  <select name="gender" value={form.gender} onChange={updateField("gender")} disabled={saving}>
-                    <option value="">Select gender</option>
-                    <option value="male">Male</option>
-                    <option value="female">Female</option>
-                    <option value="other">Other</option>
-                  </select>
                 </label>
                 <label className="admin-edit-field admin-edit-field--wide">
                   <span>Subjects</span>

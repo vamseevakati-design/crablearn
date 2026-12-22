@@ -518,9 +518,9 @@ export function updateLocalAccountProfile({
   if (normalizedRole === "student") {
     if (grade !== undefined) target.grade = optionalText(grade);
     if (subjects !== undefined) target.subjects = optionalText(subjects);
-    if (dateOfBirth !== undefined) target.dob = optionalText(dateOfBirth);
-    if (gender !== undefined) target.gender = optionalText(gender);
   }
+  if (dateOfBirth !== undefined) target.dob = optionalText(dateOfBirth);
+  if (gender !== undefined) target.gender = optionalText(gender);
   if (normalizedRole === "teacher") {
     target.qualification = String(qualification || "").trim() || null;
     target.specialization = String(specialization || "").trim() || null;

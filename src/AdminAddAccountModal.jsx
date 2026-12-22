@@ -4,7 +4,7 @@ import { combinePhoneNumber, countryCodes } from "./countryCodes";
 import { EDUCATOR_QUALIFICATION_OPTIONS, EDUCATOR_SPECIALIZATION_OPTIONS } from "./educatorOptions";
 
 export default function AdminAddAccountModal({ initialRole = "student", onClose, onSave }) {
-  const role = initialRole === "teacher" ? "teacher" : "student";
+  const [role, setRole] = useState(initialRole === "teacher" ? "teacher" : "student");
   const [phoneCountryCode, setPhoneCountryCode] = useState("+91");
   const [form, setForm] = useState({
     fullName: "",
@@ -104,8 +104,8 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
         specialization: isEducator ? form.specialization.trim() : "",
         grade: isEducator ? "" : form.grade.trim(),
         subjects: isEducator ? "" : form.subjects.trim(),
-        dateOfBirth: isEducator ? "" : form.dateOfBirth,
-        gender: isEducator ? "" : form.gender,
+        dateOfBirth: form.dateOfBirth,
+        gender: form.gender,
         addressLine1: form.addressLine1.trim(),
         addressLine2: form.addressLine2.trim(),
         city: form.city.trim(),
@@ -145,14 +145,14 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
       >
         <header className="admin-edit-head">
           <div>
-            <span className="admin-edit-eyebrow">Add a new account</span>
-            <h3 id="adminAddAccountTitle">Add {roleLabel}</h3>
-            <p>Creates an approved Crablearn login. Add a mapping next so classes can be scheduled.</p>
+            <span className="admin-edit-eyebrow">Enroll</span>
+            <h3 id="adminAddAccountTitle">Enroll student or educator</h3>
+            <p>First choose Student or Educator, then fill in the details. Creates an approved Crablearn login.</p>
           </div>
           <button
             className="admin-edit-close"
             type="button"
-            aria-label="Close add account"
+            aria-label="Close enroll form"
             title="Close"
             onClick={handleClose}
             disabled={saving}
@@ -162,6 +162,39 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
         </header>
         <form className="admin-edit-form" onSubmit={handleSubmit} noValidate>
           <div className="admin-edit-grid">
+            <div className="admin-edit-field admin-edit-field--wide admin-enroll-role-field">
+              <span>1. Enroll as <b>*</b></span>
+              <div className="admin-enroll-role-options" role="radiogroup" aria-label="Enroll as">
+                <label className={`admin-enroll-role-option${role === "student" ? " is-selected" : ""}`}>
+                  <input
+                    type="radio"
+                    name="role"
+                    value="student"
+                    checked={role === "student"}
+                    onChange={() => {
+                      setRole("student");
+                      if (error) setError("");
+                    }}
+                    disabled={saving}
+                  />
+                  <span>Student</span>
+                </label>
+                <label className={`admin-enroll-role-option${role === "teacher" ? " is-selected" : ""}`}>
+                  <input
+                    type="radio"
+                    name="role"
+                    value="teacher"
+                    checked={role === "teacher"}
+                    onChange={() => {
+                      setRole("teacher");
+                      if (error) setError("");
+                    }}
+                    disabled={saving}
+                  />
+                  <span>Educator</span>
+                </label>
+              </div>
+            </div>
             <label className="admin-edit-field admin-edit-field--wide">
               <span>Full name</span>
               <input
@@ -215,6 +248,25 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
                 disabled={saving}
               />
             </label>
+            <label className="admin-edit-field">
+              <span>Date of birth</span>
+              <input
+                name="dateOfBirth"
+                type="date"
+                value={form.dateOfBirth}
+                onChange={updateField("dateOfBirth")}
+                disabled={saving}
+              />
+            </label>
+            <label className="admin-edit-field">
+              <span>Gender</span>
+              <select name="gender" value={form.gender} onChange={updateField("gender")} disabled={saving}>
+                <option value="">Select gender</option>
+                <option value="male">Male</option>
+                <option value="female">Female</option>
+                <option value="other">Other</option>
+              </select>
+            </label>
             {!isEducator ? (
               <>
                 <label className="admin-edit-field">
@@ -229,25 +281,6 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
                     placeholder="e.g. Class 8"
                     disabled={saving}
                   />
-                </label>
-                <label className="admin-edit-field">
-                  <span>Date of birth</span>
-                  <input
-                    name="dateOfBirth"
-                    type="date"
-                    value={form.dateOfBirth}
-                    onChange={updateField("dateOfBirth")}
-                    disabled={saving}
-                  />
-                </label>
-                <label className="admin-edit-field">
-                  <span>Gender</span>
-                  <select name="gender" value={form.gender} onChange={updateField("gender")} disabled={saving}>
-                    <option value="">Select gender</option>
-                    <option value="male">Male</option>
-                    <option value="female">Female</option>
-                    <option value="other">Other</option>
-                  </select>
                 </label>
                 <label className="admin-edit-field admin-edit-field--wide">
                   <span>Subjects</span>
@@ -433,7 +466,7 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
               Cancel
             </button>
             <button className="admin-btn admin-btn--primary" type="submit" disabled={saving}>
-              {saving ? "Adding..." : `Add ${roleLabel}`}
+              {saving ? "Enrolling..." : `Enroll ${roleLabel}`}
             </button>
           </footer>
         </form>

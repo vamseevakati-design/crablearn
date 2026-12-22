@@ -856,6 +856,8 @@ function buildAdminPeopleRows({ users, roster, classes, assignments }) {
         email: user.email || "",
         qualification: user.qualification || rosterEntry?.qualification || "",
         specialization: user.specialization || rosterEntry?.specialization || "",
+        dateOfBirth: String(user.dob || rosterEntry?.dob || "").slice(0, 10),
+        gender: user.gender || rosterEntry?.gender || "",
         addressLine1: user.address_line1 || rosterEntry?.address_line1 || "",
         addressLine2: user.address_line2 || rosterEntry?.address_line2 || "",
         city: user.city || rosterEntry?.city || "",
@@ -937,6 +939,8 @@ function buildAdminPeopleRows({ users, roster, classes, assignments }) {
       email: entry?.email || "",
       qualification: entry?.qualification || "",
       specialization: entry?.specialization || "",
+      dateOfBirth: String(entry?.dob || "").slice(0, 10),
+      gender: entry?.gender || "",
       addressLine1: entry?.address_line1 || "",
       addressLine2: entry?.address_line2 || "",
       city: entry?.city || "",
@@ -5926,8 +5930,7 @@ function App() {
                                   <p>{adminFilteredPeople.length} matching record{adminFilteredPeople.length === 1 ? "" : "s"} from login accounts and the Accounts roster. Duplicate login records are merged; roster Account IDs distinguish people with the same name.</p>
                                 </div>
                                 <div className="admin-toolbar-actions admin-people-add-actions">
-                                  <button className="admin-btn admin-btn--primary" type="button" onClick={() => setAddAccountRole("student")}>+ Add student</button>
-                                  <button className="admin-btn admin-btn--ghost" type="button" onClick={() => setAddAccountRole("teacher")}>+ Add educator</button>
+                                  <button className="admin-btn admin-btn--primary" type="button" onClick={() => setAddAccountRole("student")}>+ Enroll student / educator</button>
                                 </div>
                               </div>
                               <details className="admin-people-guide-details">
@@ -5940,15 +5943,15 @@ function App() {
                                 <div className="admin-people-guide-item">
                                   <span className="admin-guide-step">1</span>
                                   <div>
-                                    <strong>Add a student or educator</strong>
-                                    <p>Use <b>Add student</b> or <b>Add educator</b> above. This creates an approved login; a phone number or email is required. Student grade, subjects, date of birth, gender, and address can be set in the same form.</p>
+                                    <strong>Enroll a student or educator</strong>
+                                    <p>Click <b>+ Enroll student / educator</b> above, then choose <b>Student</b> or <b>Educator</b> as the first option. This creates an approved login; a phone number or email is required. Both roles can include date of birth, gender, and address; students also get grade/class and subjects.</p>
                                   </div>
                                 </div>
                                 <div className="admin-people-guide-item">
                                   <span className="admin-guide-step">2</span>
                                   <div>
                                     <strong>Modify existing details</strong>
-                                    <p>Click <b>Edit</b> on the row to update name, contacts, password, and profile details. Students have <b>grade/class, subjects, DOB, gender, and address</b>; educators have qualification, specialization, and address. Roster-only rows can be edited here but do not get a login.</p>
+                                    <p>Click <b>Edit</b> on the row to update name, contacts, password, date of birth, gender, and address. Students also have <b>grade/class and subjects</b>; educators have <b>qualification and specialization</b> (choose a suggestion or type your own). Roster-only rows can be edited here but do not get a login.</p>
                                   </div>
                                 </div>
                                 <div className="admin-people-guide-item">
