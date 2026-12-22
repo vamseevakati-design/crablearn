@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { combinePhoneNumber, countryCodes } from "./countryCodes";
 
 export default function AdminAddAccountModal({ initialRole = "student", onClose, onSave }) {
   const [role, setRole] = useState(initialRole === "teacher" ? "teacher" : "student");
+  const [phoneCountryCode, setPhoneCountryCode] = useState("+91");
   const [form, setForm] = useState({
     fullName: "",
     phone: "",
@@ -55,7 +57,8 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
       return;
     }
     const fullName = form.fullName.trim();
-    const phone = form.phone.trim();
+    const phoneInput = form.phone.trim();
+    const phone = combinePhoneNumber(phoneCountryCode, phoneInput);
     const email = form.email.trim().toLowerCase();
     const password = form.password;
     const confirmPassword = form.confirmPassword;
@@ -65,6 +68,10 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
     }
     if (!phone && !email) {
       setError("Enter a phone number, an email address, or both.");
+      return;
+    }
+    if (phoneInput && !phone) {
+      setError("Enter a valid phone number.");
       return;
     }
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -174,19 +181,33 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
                 disabled={saving}
               />
             </label>
-            <label className="admin-edit-field">
+            <div className="admin-edit-field">
               <span>Phone</span>
-              <input
-                name="phone"
-                type="tel"
-                value={form.phone}
-                onChange={updateField("phone")}
-                maxLength={40}
-                autoComplete="off"
-                placeholder="Phone number"
-                disabled={saving}
-              />
-            </label>
+              <div className="admin-edit-phone-row">
+                <select
+                  name="phoneCountryCode"
+                  aria-label="Phone country code"
+                  value={phoneCountryCode}
+                  onChange={(event) => setPhoneCountryCode(event.target.value)}
+                  disabled={saving}
+                >
+                  {countryCodes.map((country) => (
+                    <option key={country.value} value={country.value}>{country.label}</option>
+                  ))}
+                </select>
+                <input
+                  name="phone"
+                  type="tel"
+                  aria-label="Phone number"
+                  value={form.phone}
+                  onChange={updateField("phone")}
+                  maxLength={25}
+                  autoComplete="off"
+                  placeholder="Phone number"
+                  disabled={saving}
+                />
+              </div>
+            </div>
             <label className="admin-edit-field">
               <span>Email</span>
               <input

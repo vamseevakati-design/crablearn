@@ -887,6 +887,26 @@
   line-height: 1.35;
 }
 
+.admin-edit-phone-row {
+  display: flex;
+  align-items: stretch;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.admin-edit-phone-row select {
+  flex: 0 0 8.3rem;
+  width: 8.3rem;
+  min-width: 0;
+  padding-left: 0.5rem;
+  padding-right: 0.35rem;
+}
+
+.admin-edit-phone-row input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 /* Responsive */
 @media (max-width: 1100px) {
   .admin-shell {

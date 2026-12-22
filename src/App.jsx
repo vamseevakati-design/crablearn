@@ -8,6 +8,7 @@ import PushNotificationControls from "./PushNotificationControls";
 import AdminPushCenter from "./AdminPushCenter";
 import AdminAccountEditModal from "./AdminAccountEditModal";
 import AdminAddAccountModal from "./AdminAddAccountModal";
+import { addCountryCode, countryCodes } from "./countryCodes";
 import { unregisterCurrentDeviceForLogout } from "./services/pushNotificationService";
 import {
   googleAuthErrorMessage,
@@ -426,21 +427,6 @@ const signInProfiles = {
 const teacherPhoneRoleOverrides = {
   "9787001217": "teacher"
 };
-
-const countryCodes = [
-  { value: "+91", label: "IN +91" },
-  { value: "+1", label: "US +1" },
-  { value: "+44", label: "UK +44" },
-  { value: "+61", label: "AU +61" },
-  { value: "+971", label: "AE +971" }
-];
-
-function addCountryCode(identifier, countryCode) {
-  const value = String(identifier || "").trim();
-  if (!value || value.includes("@") || /[a-z]/i.test(value)) return value;
-  const digits = value.replace(/\D/g, "");
-  return digits ? `${countryCode || "+91"}${digits}` : value;
-}
 
 function CountryPhoneField({ id, label, name, value, defaultValue, onChange, placeholder }) {
 

@@ -1,14 +1,17 @@
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { combinePhoneNumber, countryCodes, splitPhoneNumber } from "./countryCodes";
 
 function initialForm(person) {
   const user = person?.loginUser || {};
   const countryValue = String(user.country_code || person?.country || person?.country_code || "").trim().toUpperCase();
   const countryLookup = { INDIA: "IN", "UNITED STATES": "US", "UNITED KINGDOM": "GB", CANADA: "CA", AUSTRALIA: "AU" };
   const normalizedCountry = countryLookup[countryValue] || countryValue;
+  const phoneParts = splitPhoneNumber(user.phone || person?.phone || "");
   return {
     fullName: user.full_name || person?.fullName || "",
-    phone: user.phone || person?.phone || "",
+    phone: phoneParts.localNumber,
+    phoneCountryCode: phoneParts.countryCode,
     email: user.email || person?.email || "",
     qualification: user.qualification || person?.qualification || "",
     specialization: user.specialization || person?.specialization || "",
@@ -89,7 +92,8 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
       return;
     }
     const fullName = form.fullName.trim();
-    const phone = form.phone.trim();
+    const phoneInput = form.phone.trim();
+    const phone = combinePhoneNumber(form.phoneCountryCode, phoneInput);
     const email = form.email.trim().toLowerCase();
     const newPassword = form.newPassword;
     const confirmPassword = form.confirmPassword;
@@ -99,6 +103,10 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
     }
     if (hasLogin && !phone && !email) {
       setError("Provide at least one phone number or email address.");
+      return;
+    }
+    if (phoneInput && !phone) {
+      setError("Enter a valid phone number.");
       return;
     }
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -225,19 +233,33 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
                 disabled={saving}
               />
             </label>
-            <label className="admin-edit-field">
+            <div className="admin-edit-field">
               <span>Phone{isRosterOnly ? " (optional)" : ""}</span>
-              <input
-                name="phone"
-                type="tel"
-                value={form.phone}
-                onChange={updateField("phone")}
-                maxLength={40}
-                autoComplete="off"
-                placeholder="Phone number"
-                disabled={saving}
-              />
-            </label>
+              <div className="admin-edit-phone-row">
+                <select
+                  name="phoneCountryCode"
+                  aria-label="Phone country code"
+                  value={form.phoneCountryCode}
+                  onChange={updateField("phoneCountryCode")}
+                  disabled={saving}
+                >
+                  {countryCodes.map((country) => (
+                    <option key={country.value} value={country.value}>{country.label}</option>
+                  ))}
+                </select>
+                <input
+                  name="phone"
+                  type="tel"
+                  aria-label="Phone number"
+                  value={form.phone}
+                  onChange={updateField("phone")}
+                  maxLength={25}
+                  autoComplete="off"
+                  placeholder="Phone number"
+                  disabled={saving}
+                />
+              </div>
+            </div>
             <label className="admin-edit-field">
               <span>Email{isRosterOnly ? " (optional)" : ""}</span>
               <input

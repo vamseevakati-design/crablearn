@@ -13,6 +13,7 @@ The same **Add** dialog and the **Edit profile** dialog also manage directory/pr
 
 - **Students:** grade/class, subjects (comma-separated, e.g. `Mathematics, Science, English`), date of birth, gender, address line 1, address line 2, city, state, country, postal/ZIP code.
 - **Educators:** qualification, specialization, address line 1, address line 2, city, state, country, postal/ZIP code.
+- **Phone country code (students and educators):** the phone field is split into a country-code selector (19 codes, default `IN +91`) and the local number. Numbers are saved in international format (for example `+447700900123` or `+971501234567`); existing Indian numbers such as `9871587344` open as `IN +91` + `9871587344`. Registration uses the same selector.
 
 These fields are stored on PostgreSQL login accounts (`students` / `educators`), mirrored to the local JSON accounts when a linked mirror exists, and stored in `roster_profiles` for roster-only people. They appear in the expanded person details after saving. The Accounts ledger's class/subject records are separate accounting data and are not changed by student profile edits.
 
