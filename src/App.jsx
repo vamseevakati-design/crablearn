@@ -1509,7 +1509,7 @@ function App() {
         assignment,
         counterpart: isPrivilegedHost
           ? {
-            full_name: `${assignment.student.full_name || "Student"} ↔ ${assignment.teacher.full_name || "Educator"}`,
+            full_name: `${assignment.teacher.full_name || "Educator"} ↔ ${assignment.student.full_name || "Student"}`,
             phone: "",
             role: "pair"
           }
@@ -1517,7 +1517,7 @@ function App() {
       }));
   }, [currentUser, mappedRoster]);
   const isPrivilegedInstantHost = ["admin", "supervisor"].includes(currentUserRole);
-  const instantCounterpartLabel = currentUserRole === "student" ? "educator" : isPrivilegedInstantHost ? "student–educator pair" : "student";
+  const instantCounterpartLabel = currentUserRole === "student" ? "educator" : isPrivilegedInstantHost ? "student pair" : "student";
   const adminPeopleRows = useMemo(() => buildAdminPeopleRows({
     users: adminUsers,
     roster: adminRoster,
@@ -2105,7 +2105,7 @@ function App() {
     if (!instantClassOptions.length) {
       setInstantClassMessage(
         isPrivilegedInstantHost
-          ? "No mapped student–educator pairs are available yet. Add a mapping in Admin → Mappings first."
+          ? "No mapped student pairs are available yet. Add a mapping in Admin → Mappings first."
           : `No ${instantCounterpartLabel} is mapped to your account yet. Ask the admin to map you first.`
       );
       return;
@@ -4041,7 +4041,7 @@ function App() {
             {portalScreen === "live" ? (
               <>
                 <div className="ws2-page-head">
-                  <div><p>Classroom</p><h2>{isPrivilegedViewer ? "Start a class now, or join a scheduled one." : isTeacher ? "Teach live. Keep it simple." : "Join live. Stay focused."}</h2><span>{isPrivilegedViewer ? "Start an instant room for any mapped student–educator pair, or open a scheduled session below." : isTeacher ? "Start an instant room or join a scheduled session." : "Your scheduled and instant classrooms live here."}</span></div>
+                  <div><p>Classroom</p><h2>{isPrivilegedViewer ? "Start a class now, or join a scheduled one." : isTeacher ? "Teach live. Keep it simple." : "Join live. Stay focused."}</h2><span>{isPrivilegedViewer ? "Start an instant room for any mapped student pair, or open a scheduled session below." : isTeacher ? "Start an instant room or join a scheduled session." : "Your scheduled and instant classrooms live here."}</span></div>
                   <button className="ws2-btn ws2-btn--ghost" type="button" onClick={() => setPortalScreen("dashboard")}>Back to classes</button>
                 </div>
                 <div className="ws2-grid-2">
@@ -4053,7 +4053,7 @@ function App() {
                   </section>
                   <section className="ws2-card">
                     <div className="ws2-card-head"><div><p>Instant room</p><h3>Start a live class now</h3></div><span className="ws2-live-pill"><span className="ws2-live-dot" /> Instant</span></div>
-                    <p className="ws2-muted">{isPrivilegedViewer ? "Open a classroom immediately for any mapped student–educator pair. You can share the room link on WhatsApp or email while you wait." : `Open a classroom immediately and wait for your ${instantCounterpartLabel}. You can share the room link on WhatsApp or email while you wait.`}</p>
+                    <p className="ws2-muted">{isPrivilegedViewer ? "Open a classroom immediately for any mapped student pair. You can share the room link on WhatsApp or email while you wait." : `Open a classroom immediately and wait for your ${instantCounterpartLabel}. You can share the room link on WhatsApp or email while you wait.`}</p>
                     {instantClassOptions.length ? (
                       <>
                         {instantClassOptions.length > 1 ? (
@@ -4072,7 +4072,7 @@ function App() {
                         <button className="ws2-btn ws2-btn--primary ws2-btn--wide" type="button" onClick={handleStartInstantClass}><PlayCircle size={18} /> Start instant live class</button>
                       </>
                     ) : (
-                      <div className="ws2-empty ws2-empty--compact"><span className="ws2-empty-icon"><Users size={23} /></span><h4>No {instantCounterpartLabel} mapped yet</h4><p>{isPrivilegedViewer ? "Add a mapped student–educator pair in Admin → Mappings first." : "Ask the admin to map your account, then come back to start an instant class."}</p></div>
+                      <div className="ws2-empty ws2-empty--compact"><span className="ws2-empty-icon"><Users size={23} /></span><h4>No {instantCounterpartLabel} mapped yet</h4><p>{isPrivilegedViewer ? "Add a mapped student pair in Admin → Mappings first." : "Ask the admin to map your account, then come back to start an instant class."}</p></div>
                     )}
                     {isPrivilegedViewer ? (
                       <button className="ws2-btn ws2-btn--ghost ws2-btn--wide ws2-instant-schedule" type="button" onClick={() => setPortalScreen("schedule")}><CalendarPlus size={18} /> Schedule a class instead</button>
@@ -6274,7 +6274,7 @@ function App() {
                                       <article className="admin-live-room" key={room.room_id}>
                                         <div className="admin-live-room-info">
                                           <span className="admin-live-badge"><span /> Live</span>
-                                          <strong>{room.student?.full_name || "Student"} ↔ {room.teacher?.full_name || "Educator"}</strong>
+                                          <strong>{room.teacher?.full_name || "Educator"} ↔ {room.student?.full_name || "Student"}</strong>
                                           <small>Instant o2o · {room.active_peer_count || 1} participant{(room.active_peer_count || 1) === 1 ? "" : "s"} online</small>
                                         </div>
                                         <button
