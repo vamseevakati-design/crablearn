@@ -5,15 +5,16 @@
 Open **Admin → User Management** and click the single **+ Enroll student / educator** button at the top of the directory.
 
 1. As the first option in the dialog, choose **Student** or **Educator**. The rest of the form adapts to that role.
-2. Enter the full name, date of birth, gender, at least one contact (phone or email), and a temporary password (minimum 6 characters). Students can also add grade/class and subjects; educators can add qualification and specialization (preloaded suggestions, or type a custom value).
+2. Enter the full name, date of birth, gender, at least one contact (phone or email), and a temporary password (minimum 6 characters). Students can also search and select multiple subjects from a preloaded list (or add a custom subject); educators can add qualification and specialization (preloaded suggestions, or type a custom value). Country, state, city, gender, and grade are searchable dropdowns; state and city suggestions follow the selected country.
 3. Save. The account is approved immediately and the person can sign in with their phone/email and the temporary password.
 4. Open **Mappings** and link the new student to an educator (or the educator to their students) so classes can be scheduled.
 
 The same **Add** dialog and the **Edit profile** dialog also manage directory/profile fields:
 
-- **Students:** grade/class, subjects (preloaded multi-select chips plus custom subjects, stored comma-separated), date of birth, gender, address line 1, address line 2, city, state, country, postal/ZIP code.
+- **Students:** grade/class, subjects (searchable multi-select dropdown with removable chips plus custom subjects, stored comma-separated), date of birth, gender, address line 1, address line 2, city, state, country, postal/ZIP code.
 - **Educators:** date of birth, gender, qualification, specialization, address line 1, address line 2, city, state, country, postal/ZIP code.
-- **Phone country code (students and educators):** the phone field is split into a country-code selector (19 codes, default `IN +91`) and the local number. Numbers are saved in international format (for example `+447700900123` or `+971501234567`); existing Indian numbers such as `9871587344` open as `IN +91` + `9871587344`. Registration uses the same selector.
+- **Phone (students and educators):** one unified phone input shows the country flag, ISO code, dialing code, and number. The country picker is searchable across all supported countries and defaults to India (`+91`) for new users. Numbers are validated for the selected country with `libphonenumber-js` and saved in E.164 format (for example `+447700900123` or `+971501234567`); an existing local Indian number such as `9871587344` opens as `IN +91` + `9871587344` and is saved as `+919871587344`. Existing E.164 numbers open with their saved country; unknown legacy values are preserved. Registration uses the same phone input.
+- **Validation & layout:** required fields are marked, optional fields are labelled, and errors appear below the relevant input. The desktop form uses a two-column responsive grid (single column on mobile) with 44px inputs, 8px radii, and visible focus rings. The modal has a scrolling body with a fixed action bar.
 
 These fields are stored on PostgreSQL login accounts (`students` / `educators`), mirrored to the local JSON accounts when a linked mirror exists, and stored in `roster_profiles` for roster-only people. They appear in the expanded person details after saving. The Accounts ledger's class/subject records are separate accounting data and are not changed by student profile edits.
 
@@ -33,9 +34,9 @@ Editable fields:
 - Phone
 - Email
 - Qualification and specialization (educators only)
-- **New password + Confirm password (optional)** — leave both blank to keep the current password; if filled they must match and be at least 6 characters
+- **New password + Confirm password (optional)** — inside a collapsible "Reset password" section with show/hide controls. Leave the section closed (or both fields blank) to keep the current password; if filled they must match and be at least 6 characters. Collapsing the section clears any unsubmitted password entries.
 
-Changes to phone/email take effect at the next sign-in; existing sessions are not revoked. A new password takes effect immediately for future sign-ins. Password reset happens in the same modal as the profile update, so there is no separate "reset" step.
+Changes to phone/email take effect at the next sign-in; existing sessions are not revoked. A new password takes effect immediately for future sign-ins. Password reset stays optional in a collapsible section of the same modal, so blank password fields never overwrite the stored password. Closing a changed form warns about unsaved changes, and the save button is disabled while a request is in flight.
 
 ### Roster-only Accounts records
 

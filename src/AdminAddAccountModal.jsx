@@ -1,40 +1,70 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { combinePhoneNumber, countryCodes } from "./countryCodes";
-import { EDUCATOR_QUALIFICATION_OPTIONS, EDUCATOR_SPECIALIZATION_OPTIONS } from "./educatorOptions";
-import SubjectPicker from "./SubjectPicker";
+import { AlertCircle, GraduationCap, LockKeyhole, MapPin, UserRound } from "lucide-react";
+import {
+  DateInput,
+  FormField,
+  FormSection,
+  MultiSelect,
+  PasswordInput,
+  PhoneInput,
+  SearchableSelect,
+  isValidPhoneValue,
+  normalizePhoneForStorage
+} from "./formControls";
+import {
+  ADDRESS_COUNTRY_OPTIONS,
+  GENDER_OPTIONS,
+  GRADE_OPTIONS,
+  QUALIFICATION_OPTIONS,
+  SPECIALIZATION_OPTIONS,
+  SUBJECT_OPTION_VALUES,
+  cityOptionsFor,
+  stateOptionsFor
+} from "./formOptions";
+
+function todayIso() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
+const blankForm = {
+  fullName: "",
+  phone: "",
+  email: "",
+  qualification: "",
+  specialization: "",
+  grade: "",
+  subjects: "",
+  dateOfBirth: "",
+  gender: "",
+  addressLine1: "",
+  addressLine2: "",
+  city: "",
+  state: "",
+  country: "",
+  postalCode: "",
+  password: "",
+  confirmPassword: ""
+};
 
 export default function AdminAddAccountModal({ initialRole = "student", onClose, onSave }) {
   const [role, setRole] = useState(initialRole === "teacher" ? "teacher" : "student");
-  const [phoneCountryCode, setPhoneCountryCode] = useState("+91");
-  const [form, setForm] = useState({
-    fullName: "",
-    phone: "",
-    email: "",
-    password: "",
-    confirmPassword: "",
-    qualification: "",
-    specialization: "",
-    grade: "",
-    subjects: "",
-    dateOfBirth: "",
-    gender: "",
-    addressLine1: "",
-    addressLine2: "",
-    city: "",
-    state: "",
-    country: "",
-    postalCode: ""
-  });
+  const [form, setForm] = useState(blankForm);
+  const [errors, setErrors] = useState({});
+  const [serverError, setServerError] = useState("");
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
+  const baselineRef = useRef(JSON.stringify(blankForm));
+  const scrollRef = useRef(null);
+  const dirty = JSON.stringify(form) !== baselineRef.current;
   const isEducator = role === "teacher";
+  const roleLabel = isEducator ? "educator" : "student";
 
   useEffect(() => {
     function handleKeyDown(event) {
-      if (event.key === "Escape" && !saving) {
+      if (event.key === "Escape" && !event.defaultPrevented && !saving) {
         event.preventDefault();
-        onClose?.();
+        handleClose();
       }
     }
     document.addEventListener("keydown", handleKeyDown);
@@ -44,63 +74,123 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
       document.removeEventListener("keydown", handleKeyDown);
       document.body.style.overflow = previousOverflow;
     };
-  }, [onClose, saving]);
+  }, [onClose, saving, dirty]);
 
-  const updateField = (field) => (event) => {
-    setForm((current) => ({ ...current, [field]: event.target.value }));
-    if (error) {
-      setError("");
+  function setField(field, value) {
+    setForm((current) => ({ ...current, [field]: value }));
+    setErrors((current) => {
+      const keys = field === "phone" || field === "email" ? ["phone", "email", field] : [field];
+      if (!keys.some((key) => current[key])) {
+        return current;
+      }
+      const next = { ...current };
+      keys.forEach((key) => delete next[key]);
+      return next;
+    });
+    if (serverError) {
+      setServerError("");
     }
-  };
+  }
+
+  function handleCountryChange(nextCountry) {
+    setForm((current) => {
+      const nextStates = stateOptionsFor(nextCountry).map((option) => option.value);
+      const stateValid = !current.state || !nextStates.length || nextStates.includes(current.state);
+      const nextState = stateValid ? current.state : "";
+      const nextCities = cityOptionsFor(nextCountry, nextState).map((option) => option.value);
+      const cityValid = !current.city || !nextCities.length || nextCities.includes(current.city);
+      return { ...current, country: nextCountry, state: nextState, city: cityValid ? current.city : "" };
+    });
+    if (serverError) {
+      setServerError("");
+    }
+  }
+
+  function handleStateChange(nextState) {
+    setForm((current) => {
+      const nextCities = cityOptionsFor(current.country, nextState).map((option) => option.value);
+      const cityValid = !current.city || !nextCities.length || nextCities.includes(current.city);
+      return { ...current, state: nextState, city: cityValid ? current.city : "" };
+    });
+    if (serverError) {
+      setServerError("");
+    }
+  }
+
+  function handleRoleChange(nextRole) {
+    if (saving || nextRole === role) {
+      return;
+    }
+    setRole(nextRole);
+    setErrors({});
+    setServerError("");
+  }
+
+  function validate() {
+    const next = {};
+    const fullName = form.fullName.trim();
+    const phone = form.phone.trim();
+    const email = form.email.trim().toLowerCase();
+    if (!fullName) {
+      next.fullName = "Full name is required.";
+    }
+    if (!phone && !email) {
+      next.phone = "Enter a phone number or email address.";
+      next.email = "Enter an email address or phone number.";
+    }
+    if (phone && !isValidPhoneValue(phone)) {
+      next.phone = "Enter a valid phone number for the selected country.";
+    }
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      next.email = "Enter a valid email address.";
+    }
+    if (form.dateOfBirth && (!/^\d{4}-\d{2}-\d{2}$/.test(form.dateOfBirth) || form.dateOfBirth > todayIso())) {
+      next.dateOfBirth = "Date of birth cannot be in the future.";
+    }
+    if (!form.password) {
+      next.password = "Set a temporary password for the new account.";
+    } else if (form.password.length < 6) {
+      next.password = "Password must be at least 6 characters.";
+    }
+    if (!form.confirmPassword) {
+      next.confirmPassword = "Re-enter the temporary password.";
+    } else if (form.password !== form.confirmPassword) {
+      next.confirmPassword = "Passwords do not match.";
+    }
+    return next;
+  }
 
   async function handleSubmit(event) {
     event.preventDefault();
     if (saving) {
       return;
     }
-    const fullName = form.fullName.trim();
-    const phoneInput = form.phone.trim();
-    const phone = combinePhoneNumber(phoneCountryCode, phoneInput);
-    const email = form.email.trim().toLowerCase();
-    const password = form.password;
-    const confirmPassword = form.confirmPassword;
-    if (!fullName) {
-      setError("Full name is required.");
-      return;
-    }
-    if (!phone && !email) {
-      setError("Enter a phone number, an email address, or both.");
-      return;
-    }
-    if (phoneInput && !phone) {
-      setError("Enter a valid phone number.");
-      return;
-    }
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setError("Enter a valid email address.");
-      return;
-    }
-    if (!password) {
-      setError("Set a temporary password for the new account.");
-      return;
-    }
-    if (password !== confirmPassword) {
-      setError("Password and Confirm password do not match.");
-      return;
-    }
-    if (password.length < 6) {
-      setError("Password must be at least 6 characters.");
+    const nextErrors = validate();
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length) {
+      setServerError("");
+      const focusIds = {
+        fullName: "addFullName",
+        phone: "addPhone",
+        email: "addEmail",
+        dateOfBirth: "addDob",
+        password: "addPassword",
+        confirmPassword: "addConfirm"
+      };
+      const firstKey = Object.keys(nextErrors)[0];
+      window.requestAnimationFrame(() => document.getElementById(focusIds[firstKey] || "")?.focus());
       return;
     }
     setSaving(true);
-    setError("");
+    setServerError("");
     try {
       await onSave({
         role,
-        fullName,
-        phone,
-        email,
-        password,
+        fullName: form.fullName.trim(),
+        phone: normalizePhoneForStorage(form.phone.trim(), "IN"),
+        email: form.email.trim().toLowerCase(),
+        password: form.password,
+        confirmPassword: form.confirmPassword,
         qualification: isEducator ? form.qualification.trim() : "",
         specialization: isEducator ? form.specialization.trim() : "",
         grade: isEducator ? "" : form.grade.trim(),
@@ -116,18 +206,23 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
         status: "approved"
       });
     } catch (saveError) {
-      setError(saveError?.message || "Could not add the new account.");
+      setServerError(saveError?.message || "Could not add the new account.");
       setSaving(false);
     }
   }
 
   function handleClose() {
-    if (!saving) {
-      onClose?.();
+    if (saving) {
+      return;
     }
+    if (dirty && !window.confirm("You have unsaved changes. Discard them?")) {
+      return;
+    }
+    onClose?.();
   }
 
-  const roleLabel = isEducator ? "educator" : "student";
+  const stateOptions = stateOptionsFor(form.country);
+  const cityOptions = cityOptionsFor(form.country, form.state);
   const modal = (
     <div
       className="admin-edit-backdrop"
@@ -138,17 +233,12 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
         }
       }}
     >
-      <section
-        className="admin-edit-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="adminAddAccountTitle"
-      >
+      <section className="admin-edit-modal admin-edit-modal--modern" role="dialog" aria-modal="true" aria-labelledby="adminAddAccountTitle">
         <header className="admin-edit-head">
           <div>
             <span className="admin-edit-eyebrow">Enroll</span>
             <h3 id="adminAddAccountTitle">Enroll student or educator</h3>
-            <p>First choose Student or Educator, then fill in the details. Creates an approved Crablearn login.</p>
+            <p>Choose Student or Educator first, then fill in the details. Creates an approved Crablearn login.</p>
           </div>
           <button
             className="admin-edit-close"
@@ -162,309 +252,277 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
           </button>
         </header>
         <form className="admin-edit-form" onSubmit={handleSubmit} noValidate>
-          <div className="admin-edit-grid">
-            <div className="admin-edit-field admin-edit-field--wide admin-enroll-role-field">
-              <span>1. Enroll as <b>*</b></span>
-              <div className="admin-enroll-role-options" role="radiogroup" aria-label="Enroll as">
-                <label className={`admin-enroll-role-option${role === "student" ? " is-selected" : ""}`}>
-                  <input
-                    type="radio"
-                    name="role"
-                    value="student"
-                    checked={role === "student"}
-                    onChange={() => {
-                      setRole("student");
-                      if (error) setError("");
-                    }}
-                    disabled={saving}
-                  />
-                  <span>Student</span>
+          <div className="admin-edit-scroll" ref={scrollRef}>
+            {serverError ? (
+              <div className="form-alert form-alert--error" role="alert">
+                <AlertCircle size={16} aria-hidden="true" />
+                <span>{serverError}</span>
+              </div>
+            ) : null}
+
+            <FormSection title="Enroll as" description="Choose Student or Educator first — the form adapts to your choice." icon={<UserRound size={15} />}>
+              <div className="form-role-picker" role="radiogroup" aria-label="Enroll as">
+                <label className={`form-role-option${role === "student" ? " is-selected" : ""}`}>
+                  <input type="radio" name="role" value="student" checked={role === "student"} onChange={() => handleRoleChange("student")} disabled={saving} />
+                  <span className="form-role-option-text">
+                    <strong>Student</strong>
+                    <small>Grade, subjects, and learning profile</small>
+                  </span>
                 </label>
-                <label className={`admin-enroll-role-option${role === "teacher" ? " is-selected" : ""}`}>
-                  <input
-                    type="radio"
-                    name="role"
-                    value="teacher"
-                    checked={role === "teacher"}
-                    onChange={() => {
-                      setRole("teacher");
-                      if (error) setError("");
-                    }}
-                    disabled={saving}
-                  />
-                  <span>Educator</span>
+                <label className={`form-role-option${role === "teacher" ? " is-selected" : ""}`}>
+                  <input type="radio" name="role" value="teacher" checked={role === "teacher"} onChange={() => handleRoleChange("teacher")} disabled={saving} />
+                  <span className="form-role-option-text">
+                    <strong>Educator</strong>
+                    <small>Qualification, specialization, and teaching profile</small>
+                  </span>
                 </label>
               </div>
-            </div>
-            <label className="admin-edit-field admin-edit-field--wide">
-              <span>Full name</span>
-              <input
-                name="fullName"
-                type="text"
-                value={form.fullName}
-                onChange={updateField("fullName")}
-                maxLength={160}
-                autoFocus
-                required
-                disabled={saving}
-              />
-            </label>
-            <div className="admin-edit-field">
-              <span>Phone</span>
-              <div className="admin-edit-phone-row">
-                <select
-                  name="phoneCountryCode"
-                  aria-label="Phone country code"
-                  value={phoneCountryCode}
-                  onChange={(event) => setPhoneCountryCode(event.target.value)}
-                  disabled={saving}
-                >
-                  {countryCodes.map((country) => (
-                    <option key={country.value} value={country.value}>{country.label}</option>
-                  ))}
-                </select>
-                <input
-                  name="phone"
-                  type="tel"
-                  aria-label="Phone number"
-                  value={form.phone}
-                  onChange={updateField("phone")}
-                  maxLength={25}
-                  autoComplete="off"
-                  placeholder="Phone number"
-                  disabled={saving}
-                />
+            </FormSection>
+
+            <FormSection title="Personal details" description="Fields marked * are required. Provide at least one phone number or email." icon={<UserRound size={15} />}>
+              <div className="form-grid">
+                <FormField label="Full name" htmlFor="addFullName" required error={errors.fullName} className="form-field--full">
+                  <input
+                    id="addFullName"
+                    name="fullName"
+                    type="text"
+                    className="form-control"
+                    value={form.fullName}
+                    onChange={(event) => setField("fullName", event.target.value)}
+                    maxLength={160}
+                    autoFocus
+                    autoComplete="name"
+                    required
+                    disabled={saving}
+                  />
+                </FormField>
+                <FormField label="Phone" htmlFor="addPhone" optional error={errors.phone}>
+                  <PhoneInput
+                    id="addPhone"
+                    value={form.phone}
+                    onChange={(value) => setField("phone", value)}
+                    defaultCountry="IN"
+                    placeholder="Phone number"
+                    disabled={saving}
+                  />
+                </FormField>
+                <FormField label="Email" htmlFor="addEmail" optional error={errors.email}>
+                  <input
+                    id="addEmail"
+                    name="email"
+                    type="email"
+                    className="form-control"
+                    value={form.email}
+                    onChange={(event) => setField("email", event.target.value)}
+                    maxLength={200}
+                    autoComplete="email"
+                    placeholder="name@example.com"
+                    disabled={saving}
+                  />
+                </FormField>
+                <FormField label="Date of birth" htmlFor="addDob" optional hint="DD-MM-YYYY" error={errors.dateOfBirth}>
+                  <DateInput
+                    id="addDob"
+                    name="dateOfBirth"
+                    value={form.dateOfBirth}
+                    onChange={(value) => setField("dateOfBirth", value)}
+                    disabled={saving}
+                  />
+                </FormField>
+                <FormField label="Gender" htmlFor="addGender" optional error={errors.gender}>
+                  <SearchableSelect
+                    id="addGender"
+                    value={form.gender}
+                    onChange={(value) => setField("gender", value)}
+                    options={GENDER_OPTIONS}
+                    placeholder="Select gender"
+                    disabled={saving}
+                  />
+                </FormField>
               </div>
-            </div>
-            <label className="admin-edit-field">
-              <span>Email</span>
-              <input
-                name="email"
-                type="email"
-                value={form.email}
-                onChange={updateField("email")}
-                maxLength={200}
-                autoComplete="off"
-                placeholder="name@example.com"
-                disabled={saving}
-              />
-            </label>
-            <label className="admin-edit-field">
-              <span>Date of birth</span>
-              <input
-                name="dateOfBirth"
-                type="date"
-                value={form.dateOfBirth}
-                onChange={updateField("dateOfBirth")}
-                disabled={saving}
-              />
-            </label>
-            <label className="admin-edit-field">
-              <span>Gender</span>
-              <select name="gender" value={form.gender} onChange={updateField("gender")} disabled={saving}>
-                <option value="">Select gender</option>
-                <option value="male">Male</option>
-                <option value="female">Female</option>
-                <option value="other">Other</option>
-              </select>
-            </label>
-            {!isEducator ? (
-              <>
-                <label className="admin-edit-field">
-                  <span>Grade / class</span>
+            </FormSection>
+
+            <FormSection
+              title={isEducator ? "Teaching profile" : "Academic details"}
+              description={isEducator ? "Optional — qualification, specialization, and what they teach." : "Optional — current grade and the subjects the student is learning."}
+              icon={<GraduationCap size={15} />}
+            >
+              <div className="form-grid">
+                {isEducator ? (
+                  <>
+                    <FormField label="Qualification" htmlFor="addQualification" optional error={errors.qualification}>
+                      <SearchableSelect
+                        id="addQualification"
+                        value={form.qualification}
+                        onChange={(value) => setField("qualification", value)}
+                        options={QUALIFICATION_OPTIONS}
+                        placeholder="Select or type qualification"
+                        allowCustom
+                        customLabel="Use qualification"
+                        disabled={saving}
+                      />
+                    </FormField>
+                    <FormField label="Specialization" htmlFor="addSpecialization" optional error={errors.specialization}>
+                      <SearchableSelect
+                        id="addSpecialization"
+                        value={form.specialization}
+                        onChange={(value) => setField("specialization", value)}
+                        options={SPECIALIZATION_OPTIONS}
+                        placeholder="Select or type subject"
+                        allowCustom
+                        customLabel="Use subject"
+                        disabled={saving}
+                      />
+                    </FormField>
+                  </>
+                ) : (
+                  <>
+                    <FormField label="Grade / class" htmlFor="addGrade" optional error={errors.grade}>
+                      <SearchableSelect
+                        id="addGrade"
+                        value={form.grade}
+                        onChange={(value) => setField("grade", value)}
+                        options={GRADE_OPTIONS}
+                        placeholder="Select or type grade"
+                        allowCustom
+                        customLabel="Use grade"
+                        disabled={saving}
+                      />
+                    </FormField>
+                    <FormField label="Subjects" htmlFor="addSubjects" optional error={errors.subjects}>
+                      <MultiSelect
+                        id="addSubjects"
+                        value={form.subjects}
+                        onChange={(value) => setField("subjects", value)}
+                        options={SUBJECT_OPTION_VALUES}
+                        placeholder="Search subjects"
+                        emptyLabel="Select subjects"
+                        customLabel="Add subject"
+                        hint="Select one or more preloaded subjects, or add a custom subject."
+                        disabled={saving}
+                      />
+                    </FormField>
+                  </>
+                )}
+              </div>
+            </FormSection>
+
+            <FormSection title="Address" description="All address fields are optional." icon={<MapPin size={15} />}>
+              <div className="form-grid">
+                <FormField label="Address line 1" htmlFor="addAddress1" optional className="form-field--full">
                   <input
-                    name="grade"
+                    id="addAddress1"
+                    name="addressLine1"
                     type="text"
-                    list="adminAddGradeOptions"
-                    value={form.grade}
-                    onChange={updateField("grade")}
-                    maxLength={80}
-                    placeholder="e.g. Class 8"
+                    className="form-control"
+                    value={form.addressLine1}
+                    onChange={(event) => setField("addressLine1", event.target.value)}
+                    maxLength={200}
+                    autoComplete="address-line1"
+                    placeholder="Street address"
                     disabled={saving}
                   />
-                </label>
-                <SubjectPicker
-                  value={form.subjects}
-                  onChange={(value) => {
-                    setForm((current) => ({ ...current, subjects: value }));
-                    if (error) {
-                      setError("");
-                    }
-                  }}
-                  disabled={saving}
-                />
-              </>
-            ) : null}
-            {isEducator ? (
-              <>
-                <label className="admin-edit-field">
-                  <span>Qualification</span>
+                </FormField>
+                <FormField label="Address line 2" htmlFor="addAddress2" optional className="form-field--full">
                   <input
-                    name="qualification"
+                    id="addAddress2"
+                    name="addressLine2"
                     type="text"
-                    list="adminAddQualificationOptions"
-                    value={form.qualification}
-                    onChange={updateField("qualification")}
-                    maxLength={160}
-                    autoComplete="off"
-                    placeholder="Choose a qualification or type your own"
+                    className="form-control"
+                    value={form.addressLine2}
+                    onChange={(event) => setField("addressLine2", event.target.value)}
+                    maxLength={200}
+                    autoComplete="address-line2"
+                    placeholder="Area, landmark (optional)"
                     disabled={saving}
                   />
-                </label>
-                <label className="admin-edit-field">
-                  <span>Specialization</span>
-                  <input
-                    name="specialization"
-                    type="text"
-                    list="adminAddSpecializationOptions"
-                    value={form.specialization}
-                    onChange={updateField("specialization")}
-                    maxLength={160}
-                    autoComplete="off"
-                    placeholder="Choose a subject or type your own"
+                </FormField>
+                <FormField label="City" htmlFor="addCity" optional>
+                  <SearchableSelect
+                    id="addCity"
+                    value={form.city}
+                    onChange={(value) => setField("city", value)}
+                    options={cityOptions}
+                    placeholder={cityOptions.length ? "Select or type city" : "Type city"}
+                    allowCustom
+                    customLabel="Use city"
                     disabled={saving}
                   />
-                </label>
-                <p className="admin-edit-field-note admin-edit-options-note">Select a suggestion from the list — or simply type the exact qualification / subject if it is not listed.</p>
-              </>
-            ) : null}
-            <label className="admin-edit-field admin-edit-field--wide">
-              <span>Address line 1</span>
-              <input
-                name="addressLine1"
-                type="text"
-                value={form.addressLine1}
-                onChange={updateField("addressLine1")}
-                maxLength={200}
-                autoComplete="address-line1"
-                placeholder="Street address"
-                disabled={saving}
-              />
-            </label>
-            <label className="admin-edit-field admin-edit-field--wide">
-              <span>Address line 2</span>
-              <input
-                name="addressLine2"
-                type="text"
-                value={form.addressLine2}
-                onChange={updateField("addressLine2")}
-                maxLength={200}
-                autoComplete="address-line2"
-                placeholder="Area, landmark (optional)"
-                disabled={saving}
-              />
-            </label>
-            <label className="admin-edit-field">
-              <span>City</span>
-              <input
-                name="city"
-                type="text"
-                value={form.city}
-                onChange={updateField("city")}
-                maxLength={100}
-                autoComplete="address-level2"
-                disabled={saving}
-              />
-            </label>
-            <label className="admin-edit-field">
-              <span>State</span>
-              <input
-                name="state"
-                type="text"
-                value={form.state}
-                onChange={updateField("state")}
-                maxLength={100}
-                autoComplete="address-level1"
-                disabled={saving}
-              />
-            </label>
-            <label className="admin-edit-field">
-              <span>Country</span>
-              <select name="country" value={form.country} onChange={updateField("country")} disabled={saving}>
-                <option value="">Select country</option>
-                <option value="IN">India</option>
-                <option value="US">United States</option>
-                <option value="GB">United Kingdom</option>
-                <option value="CA">Canada</option>
-                <option value="AU">Australia</option>
-                <option value="OTHER">Other</option>
-              </select>
-            </label>
-            <label className="admin-edit-field">
-              <span>Postal / ZIP code</span>
-              <input
-                name="postalCode"
-                type="text"
-                value={form.postalCode}
-                onChange={updateField("postalCode")}
-                maxLength={20}
-                autoComplete="postal-code"
-                disabled={saving}
-              />
-            </label>
+                </FormField>
+                <FormField label="State" htmlFor="addState" optional>
+                  <SearchableSelect
+                    id="addState"
+                    value={form.state}
+                    onChange={handleStateChange}
+                    options={stateOptions}
+                    placeholder={stateOptions.length ? "Select or type state" : "Type state / region"}
+                    allowCustom
+                    customLabel="Use state"
+                    disabled={saving}
+                  />
+                </FormField>
+                <FormField label="Country" htmlFor="addCountry" optional>
+                  <SearchableSelect
+                    id="addCountry"
+                    value={form.country}
+                    onChange={handleCountryChange}
+                    options={ADDRESS_COUNTRY_OPTIONS}
+                    placeholder="Select country"
+                    allowCustom
+                    customLabel="Use country"
+                    disabled={saving}
+                  />
+                </FormField>
+                <FormField label="Postal / ZIP code" htmlFor="addPostal" optional>
+                  <input
+                    id="addPostal"
+                    name="postalCode"
+                    type="text"
+                    className="form-control"
+                    value={form.postalCode}
+                    onChange={(event) => setField("postalCode", event.target.value)}
+                    maxLength={20}
+                    autoComplete="postal-code"
+                    disabled={saving}
+                  />
+                </FormField>
+              </div>
+            </FormSection>
+
+            <FormSection title="Sign-in password" description="Set a temporary password. The account is approved immediately." icon={<LockKeyhole size={15} />}>
+              <div className="form-grid">
+                <FormField label="Password" htmlFor="addPassword" required error={errors.password}>
+                  <PasswordInput
+                    id="addPassword"
+                    value={form.password}
+                    onChange={(event) => setField("password", event.target.value)}
+                    placeholder="At least 6 characters"
+                    autoComplete="new-password"
+                    disabled={saving}
+                    required
+                  />
+                </FormField>
+                <FormField label="Confirm password" htmlFor="addConfirm" required error={errors.confirmPassword}>
+                  <PasswordInput
+                    id="addConfirm"
+                    value={form.confirmPassword}
+                    onChange={(event) => setField("confirmPassword", event.target.value)}
+                    placeholder="Re-enter the password"
+                    autoComplete="new-password"
+                    disabled={saving}
+                    required
+                  />
+                </FormField>
+              </div>
+              <p className="form-note">Share this temporary password securely. The user signs in with their phone or email and can change the password later.</p>
+            </FormSection>
           </div>
-          <datalist id="adminAddGradeOptions">
-            {["LKG", "UKG", "Class 1", "Class 2", "Class 3", "Class 4", "Class 5", "Class 6", "Class 7", "Class 8", "Class 9", "Class 10", "Class 11", "Class 12"].map((option) => (
-              <option key={option} value={option} />
-            ))}
-          </datalist>
-          {isEducator ? (
-            <>
-              <datalist id="adminAddQualificationOptions">
-                {EDUCATOR_QUALIFICATION_OPTIONS.map((option) => (
-                  <option key={option} value={option} />
-                ))}
-              </datalist>
-              <datalist id="adminAddSpecializationOptions">
-                {EDUCATOR_SPECIALIZATION_OPTIONS.map((option) => (
-                  <option key={option} value={option} />
-                ))}
-              </datalist>
-            </>
-          ) : null}
-          <div className="admin-edit-password-block">
-            <span className="admin-edit-section-title">Temporary sign-in password</span>
-            <div className="admin-edit-grid">
-              <label className="admin-edit-field">
-                <span>Password</span>
-                <input
-                  name="password"
-                  type="password"
-                  value={form.password}
-                  onChange={updateField("password")}
-                  maxLength={200}
-                  autoComplete="new-password"
-                  placeholder="At least 6 characters"
-                  disabled={saving}
-                />
-              </label>
-              <label className="admin-edit-field">
-                <span>Confirm password</span>
-                <input
-                  name="confirmPassword"
-                  type="password"
-                  value={form.confirmPassword}
-                  onChange={updateField("confirmPassword")}
-                  maxLength={200}
-                  autoComplete="new-password"
-                  placeholder="Re-enter the password"
-                  disabled={saving}
-                />
-              </label>
-            </div>
-            <p className="admin-edit-hint">Share this temporary password securely. The user signs in with their phone or email and can change the password later.</p>
-          </div>
-          <p className="admin-edit-hint">
-            At least one of phone or email is required. The account is approved immediately. After saving, map the{" "}
-            {isEducator ? "educator to their students" : "student to an educator"} in the Mappings tab.
-          </p>
-          {error ? <div className="admin-edit-error" role="alert">{error}</div> : null}
           <footer className="admin-edit-actions">
             <button className="admin-btn admin-btn--ghost" type="button" onClick={handleClose} disabled={saving}>
               Cancel
             </button>
-            <button className="admin-btn admin-btn--primary" type="submit" disabled={saving}>
-              {saving ? "Enrolling..." : `Enroll ${roleLabel}`}
+            <button className="admin-btn admin-btn--primary" type="submit" disabled={saving} aria-busy={saving}>
+              {saving ? <><span className="form-spinner" aria-hidden="true" /> Enrolling...</> : `Enroll ${roleLabel}`}
             </button>
           </footer>
         </form>

@@ -33,6 +33,8 @@
     "express": "^5.2.1",
     "firebase": "^13.5.1",
     "firebase-admin": "^14.7.0",
+    "flag-icons": "^7.9.0",
+    "libphonenumber-js": "^1.13.19",
     "livekit-client": "^2.26.3",
     "livekit-server-sdk": "^2.21.0",
     "lucide-react": "^1.38.0",

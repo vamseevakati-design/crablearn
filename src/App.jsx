@@ -11,6 +11,7 @@ import AdminAddAccountModal from "./AdminAddAccountModal";
 import AdminOffboardModal from "./AdminOffboardModal";
 import { addCountryCode, countryCodes } from "./countryCodes";
 import { EDUCATOR_QUALIFICATION_OPTIONS, EDUCATOR_SPECIALIZATION_OPTIONS } from "./educatorOptions";
+import { PhoneInput, isValidPhoneValue } from "./formControls";
 import { unregisterCurrentDeviceForLogout } from "./services/pushNotificationService";
 import {
   googleAuthErrorMessage,
@@ -2537,6 +2538,10 @@ function App() {
       setLoginMessage("Password and Confirm password do not match.");
       return;
     }
+    if (phone && !isValidPhoneValue(phone)) {
+      setLoginMessage("Enter a valid phone number for the selected country.");
+      return;
+    }
     if (registrationRole === "teacher" && (!qualification || !specialization)) {
       setLoginMessage("Educator accounts need both a qualification and a specialization.");
       return;
@@ -4854,7 +4859,8 @@ function App() {
                     </div>
                     <label htmlFor="educatorEmail">Email<span>*</span></label>
                     <input id="educatorEmail" name="email" type="email" placeholder="you@example.com" required />
-                    <CountryPhoneField id="educatorAuthRegId" name="phone" label="Phone number" placeholder="Optional mobile number" />
+                    <label htmlFor="educatorAuthRegId">Phone number</label>
+                    <PhoneInput id="educatorAuthRegId" name="phone" defaultCountry="IN" placeholder="Phone number" />
                     <label htmlFor="educatorQualification">Qualification<span>*</span></label>
                     <input id="educatorQualification" name="qualification" type="text" list="educatorQualificationOptions" placeholder="Choose a qualification or type your own" autoComplete="off" required />
                     <datalist id="educatorQualificationOptions">
@@ -5103,7 +5109,8 @@ function App() {
                     </div>
                     <label htmlFor="studentEmail">Email<span>*</span></label>
                     <input id="studentEmail" name="email" type="email" placeholder="you@example.com" required />
-                    <CountryPhoneField id="studentAuthRegId" name="phone" label="Phone number" placeholder="Optional mobile number" />
+                    <label htmlFor="studentAuthRegId">Phone number</label>
+                    <PhoneInput id="studentAuthRegId" name="phone" defaultCountry="IN" placeholder="Phone number" />
                     <div className="student-registration-name-grid">
                       <div>
                         <label htmlFor="studentDob">Date of birth</label>
@@ -5450,7 +5457,7 @@ function App() {
                         <label htmlFor="registerEmail">Email</label>
                         <input id="registerEmail" name="email" type="email" placeholder="name@example.com" autoComplete="email" required />
                         <label htmlFor="registerPhone">Phone number</label>
-                        <input id="registerPhone" name="phone" type="tel" placeholder="Enter your phone number" autoComplete="tel" required />
+                        <PhoneInput id="registerPhone" name="phone" defaultCountry="IN" placeholder="Phone number" required />
                         {registrationRole === "teacher" ? (
                           <>
                             <label htmlFor="registerQualification">Qualification</label>
