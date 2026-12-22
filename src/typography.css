@@ -691,3 +691,437 @@ label {
     font-size: var(--text-label);
   }
 }
+
+/* --------------------------------------------------------------------------
+   7. Readable dashboard micro-typography
+   The dashboards stay on one screen, so their utility text uses a compact
+   Inter scale (labels 11–13px, body 13–16px) instead of the 8–9px legacy sizes.
+   -------------------------------------------------------------------------- */
+
+.page-fit--home .promo-copy p,
+.page-fit--home .home-deck > .home-intro,
+.page-fit--home .home-deck .section-text,
+.page-fit--home .home-deck .section > p,
+.page-fit--home .join-band p,
+.page-fit--home .story-copy p,
+.page-fit--home .book-hero p,
+.page-fit--home .edu-auth-info p {
+  font-weight: var(--weight-body) !important;
+}
+
+/* Student / educator workspace */
+.ws2-shell .ws2-eyebrow,
+.ws2-shell .ws2-hero-kicker {
+  font-size: 10.5px !important;
+  letter-spacing: 0.11em;
+}
+
+.ws2-shell .ws2-card-head p {
+  font-size: 10.5px !important;
+  letter-spacing: 0.09em;
+}
+
+.ws2-shell .ws2-hero-panel strong {
+  font-size: 14px !important;
+}
+
+.ws2-shell .ws2-hero-panel small {
+  font-size: 11.5px !important;
+  line-height: 1.45;
+}
+
+.ws2-shell .ws2-hero-panel > span {
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+}
+
+.ws2-shell .ws2-stat small {
+  font-size: 10.5px !important;
+}
+
+.ws2-shell .ws2-stat strong {
+  font-size: 24px !important;
+}
+
+.ws2-shell .ws2-action-list strong {
+  font-size: 13.5px !important;
+  line-height: 1.35;
+}
+
+.ws2-shell .ws2-action-list small {
+  font-size: 11.5px !important;
+  line-height: 1.4 !important;
+}
+
+.ws2-shell .ws2-empty h4 {
+  font-size: 16px !important;
+}
+
+.ws2-shell .ws2-empty p {
+  font-size: 13px !important;
+  line-height: 1.5 !important;
+}
+
+.ws2-shell .ws2-feature strong {
+  font-size: 12.5px !important;
+  line-height: 1.35;
+}
+
+.ws2-shell .ws2-feature small {
+  font-size: 10.5px !important;
+  line-height: 1.4 !important;
+}
+
+.ws2-shell .ws2-feature-badge {
+  font-size: 9.5px !important;
+}
+
+.ws2-shell .ws2-nav-label,
+.ws2-shell .ws2-brand small {
+  font-size: 9.5px;
+}
+
+.ws2-shell .ws2-brand strong {
+  font-size: 18px;
+}
+
+.ws2-shell .ws2-user-card span {
+  font-size: 10.5px;
+}
+
+.ws2-shell .ws2-user-card strong {
+  font-size: 13px;
+}
+
+.ws2-shell .ws2-user-card small {
+  font-size: 11px;
+}
+
+.ws2-shell .ws2-topbar span,
+.ws2-shell .ws2-page-head p,
+.ws2-shell .ws2-card-head span {
+  font-family: var(--font-body);
+}
+
+/* Admin workspace */
+.admin-shell .admin-topline-eyebrow {
+  font-size: 10.5px !important;
+  letter-spacing: 0.12em !important;
+}
+
+.admin-shell .admin-topline p {
+  font-size: 13px !important;
+  line-height: 1.5 !important;
+}
+
+.admin-shell .admin-topline-actions .admin-btn {
+  font-size: 15px !important;
+  min-height: 2rem;
+}
+
+.admin-shell .admin-date-chip {
+  font-size: 12px !important;
+  min-height: 2rem;
+}
+
+.admin-shell .admin-kpi-card strong {
+  font-size: 22px !important;
+}
+
+.admin-shell .admin-kpi-label,
+.admin-shell .admin-main .admin-kpi-label {
+  font-size: 10px !important;
+  letter-spacing: 0.08em !important;
+}
+
+.admin-shell .admin-kpi-card small {
+  font-size: 11px !important;
+}
+
+.admin-shell .admin-sidebar-brand strong {
+  font-size: 17px !important;
+}
+
+.admin-shell .admin-sidebar-brand small {
+  font-size: 9.5px !important;
+}
+
+.admin-shell .admin-sidebar-label {
+  font-size: 9.5px !important;
+  letter-spacing: 0.13em !important;
+}
+
+.admin-shell .admin-sidebar-count {
+  font-size: 10px !important;
+}
+
+.admin-shell .admin-sidebar-account span {
+  font-size: 10px !important;
+}
+
+.admin-shell .admin-sidebar-account strong {
+  font-size: 13px !important;
+}
+
+.admin-shell .admin-sidebar-account small {
+  font-size: 11px !important;
+}
+
+.admin-shell .admin-panel-head p {
+  font-size: 12.5px !important;
+  line-height: 1.5 !important;
+}
+
+.admin-shell .admin-btn {
+  font-size: 15px !important;
+}
+
+.admin-shell .admin-btn--small {
+  font-size: 13px !important;
+}
+
+.admin-shell .admin-people-guide-details > summary {
+  font-size: 12.5px !important;
+  padding: 0.38rem 0.5rem;
+}
+
+.admin-shell .admin-people-guide-details > summary strong {
+  font-size: 12.5px !important;
+}
+
+.admin-shell .admin-guide-toggle {
+  font-size: 11.5px !important;
+}
+
+.admin-shell .admin-people-guide-details[open] .admin-guide-toggle::after {
+  font-size: 11.5px !important;
+}
+
+.admin-shell .admin-guide-step {
+  width: 1.35rem;
+  height: 1.35rem;
+  font-size: 10px !important;
+}
+
+.admin-shell .admin-people-guide-item strong {
+  font-size: 12.5px !important;
+}
+
+.admin-shell .admin-people-guide-item p {
+  font-size: 11.5px !important;
+  line-height: 1.55 !important;
+}
+
+.admin-shell .admin-panel--people .admin-filter-field > span {
+  font-size: 10.5px !important;
+  letter-spacing: 0.06em !important;
+}
+
+.admin-shell .admin-panel--people .admin-filter-field input,
+.admin-shell .admin-panel--people .admin-filter-field select {
+  font-size: 13px !important;
+}
+
+.admin-shell .admin-panel--people .admin-table-toolbar .admin-btn {
+  font-size: 13px !important;
+  min-height: 1.85rem;
+}
+
+.admin-shell .admin-panel--people .admin-table thead th {
+  font-size: 10.5px !important;
+  padding: 0.4rem 0.42rem;
+}
+
+.admin-shell .admin-panel--people .admin-table tbody td {
+  font-size: 12.5px !important;
+  padding: 0.34rem 0.42rem;
+}
+
+.admin-shell .admin-panel--people .admin-table tbody td:first-child {
+  font-size: 11px !important;
+}
+
+.admin-shell .admin-panel--people .admin-avatar {
+  width: 1.8rem;
+  height: 1.8rem;
+  font-size: 10px !important;
+}
+
+.admin-shell .admin-panel--people .admin-name-cell strong,
+.admin-shell .admin-panel--people .admin-row-title strong {
+  font-size: 13px !important;
+}
+
+.admin-shell .admin-panel--people .admin-name-cell small,
+.admin-shell .admin-panel--people .admin-row-title small {
+  font-size: 11px !important;
+}
+
+.admin-shell .admin-panel--people .admin-contact-cell small {
+  font-size: 11px !important;
+}
+
+.admin-shell .admin-panel--people .admin-code {
+  font-size: 11.5px !important;
+}
+
+.admin-shell .admin-panel--people .admin-badge {
+  padding: 0.18rem 0.4rem;
+  font-size: 10px !important;
+}
+
+.admin-shell .admin-panel--people .admin-action-classes,
+.admin-shell .admin-panel--people .admin-action-edit {
+  min-height: 1.65rem;
+  padding: 0.16rem 0.4rem;
+  font-size: 11.5px !important;
+}
+
+.admin-shell .admin-panel--people .admin-icon-btn {
+  width: 1.65rem;
+  height: 1.65rem;
+}
+
+.admin-shell .admin-panel--people .admin-icon-btn svg {
+  width: 13px;
+  height: 13px;
+}
+
+.admin-shell .admin-panel--people .admin-table-footer {
+  font-size: 11.5px !important;
+}
+
+.admin-shell .admin-rows-control,
+.admin-shell .admin-rows-control select {
+  font-size: 11.5px !important;
+}
+
+.admin-shell .admin-scroll-note {
+  font-size: 11px !important;
+}
+
+.admin-shell .admin-panel--people .admin-pagination .admin-page-btn {
+  min-width: 1.65rem;
+  height: 1.65rem;
+  font-size: 11px !important;
+}
+
+.admin-shell .admin-mapping-search-hint {
+  font-size: 11.5px !important;
+}
+
+.admin-shell .admin-table-toolbar .admin-btn {
+  font-size: 13px !important;
+}
+
+.admin-shell .admin-block-head h5 {
+  font-size: 16px !important;
+  font-weight: 600 !important;
+}
+
+.admin-shell .admin-mapping-note,
+.admin-shell .admin-empty,
+.admin-shell .admin-inline-form label,
+.admin-shell .admin-inline-form input,
+.admin-shell .admin-inline-form select {
+  font-family: var(--font-body);
+}
+
+/* Admin modals / forms */
+.admin-edit-field,
+.admin-edit-field > span {
+  font-size: var(--text-label) !important;
+  font-weight: var(--weight-label) !important;
+}
+
+.admin-edit-field input,
+.admin-edit-field select {
+  font-size: 16px !important;
+  font-weight: 400 !important;
+}
+
+.admin-edit-head h3 {
+  font-size: 26px !important;
+}
+
+.admin-edit-eyebrow {
+  font-size: 10.5px !important;
+}
+
+.admin-edit-head p {
+  font-size: 13px !important;
+}
+
+.admin-edit-hint {
+  font-size: 12.5px !important;
+}
+
+.admin-edit-field-note {
+  font-size: 11.5px !important;
+}
+
+.admin-edit-section-title {
+  font-size: 11px !important;
+}
+
+.admin-offboard-lead {
+  font-size: 14px !important;
+}
+
+.admin-offboard-list {
+  font-size: 13px !important;
+}
+
+.admin-offboard-note {
+  font-size: 12.5px !important;
+}
+
+/* Short laptop screens: keep the dashboard on one screen by tightening chrome
+   and using the compact feature strip (titles only) at laptop heights. */
+@media (min-width: 861px) and (max-height: 940px) {
+  .ws2-feature small {
+    display: none;
+  }
+
+  .ws2-feature {
+    align-items: center;
+    min-height: 0;
+    padding: 0.28rem 0.36rem;
+  }
+
+  .ws2-classroom-features {
+    padding: 0.5rem 0.65rem;
+  }
+
+  .ws2-classroom-features .ws2-card-head {
+    margin-bottom: 0.28rem;
+  }
+
+  .ws2-content {
+    gap: 0.42rem;
+  }
+
+  .ws2-hero {
+    padding: 0.65rem 0.85rem;
+  }
+
+  .ws2-hero-actions {
+    margin-top: 0.42rem;
+  }
+
+  .ws2-card {
+    padding: 0.58rem 0.68rem;
+  }
+
+  .ws2-card-head {
+    margin-bottom: 0.38rem;
+  }
+
+  .ws2-empty {
+    padding: 0.45rem 0.4rem;
+  }
+
+  .ws2-action-list > button {
+    padding: 0.28rem 0.34rem;
+  }
+}
