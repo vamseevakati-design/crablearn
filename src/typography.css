@@ -778,7 +778,17 @@ label {
 
 .ws2-shell .ws2-nav-label,
 .ws2-shell .ws2-brand small {
-  font-size: 9.5px;
+  font-size: 10px !important;
+}
+
+.ws2-shell .ws2-live-pill,
+.ws2-shell .ws2-hero-panel > span {
+  font-size: 10px !important;
+}
+
+.ws2-shell .ws2-page-head p {
+  font-size: 10.5px !important;
+  letter-spacing: 0.1em;
 }
 
 .ws2-shell .ws2-brand strong {
@@ -843,11 +853,11 @@ label {
 }
 
 .admin-shell .admin-sidebar-brand small {
-  font-size: 9.5px !important;
+  font-size: 10px !important;
 }
 
 .admin-shell .admin-sidebar-label {
-  font-size: 9.5px !important;
+  font-size: 10px !important;
   letter-spacing: 0.13em !important;
 }
 
