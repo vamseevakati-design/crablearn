@@ -1555,6 +1555,9 @@ function App() {
       : adminPeoplePageSize;
   const adminPeoplePageCount = Math.max(1, Math.ceil(adminSortedPeople.length / adminPeoplePageSizeValue));
   const adminPeoplePageSafe = Math.min(Math.max(adminPeoplePage, 1), adminPeoplePageCount);
+  const adminPeoplePageWindow = Math.min(5, adminPeoplePageCount);
+  const adminPeoplePageStart = Math.max(1, Math.min(adminPeoplePageSafe - 2, adminPeoplePageCount - adminPeoplePageWindow + 1));
+  const adminPeoplePageNumbers = Array.from({ length: adminPeoplePageWindow }, (_, index) => adminPeoplePageStart + index);
   const adminVisiblePeople = adminSortedPeople.slice(
     (adminPeoplePageSafe - 1) * adminPeoplePageSizeValue,
     adminPeoplePageSafe * adminPeoplePageSizeValue
@@ -5927,7 +5930,7 @@ function App() {
                               <div className="admin-panel-head admin-panel-head--split">
                                 <div>
                                   <h4>User directory</h4>
-                                  <p>{adminFilteredPeople.length} matching record{adminFilteredPeople.length === 1 ? "" : "s"} from login accounts and the Accounts roster. Duplicate login records are merged; roster Account IDs distinguish people with the same name.</p>
+                                  <p>{adminFilteredPeople.length} matching {adminFilteredPeople.length === 1 ? "person" : "people"} from login accounts and the Accounts roster. Duplicate logins are merged; Account IDs distinguish matching names.</p>
                                 </div>
                                 <div className="admin-toolbar-actions admin-people-add-actions">
                                   <button className="admin-btn admin-btn--primary" type="button" onClick={() => setAddAccountRole("student")}>+ Enroll student / educator</button>
@@ -6343,7 +6346,7 @@ function App() {
                                         <button className="admin-page-btn" type="button" onClick={() => setAdminPeoplePage(adminPeoplePageSafe - 1)} disabled={adminPeoplePageSafe <= 1}>
                                           Previous
                                         </button>
-                                        {Array.from({ length: adminPeoplePageCount }, (_, pageIndex) => pageIndex + 1).map((pageNumber) => (
+                                        {adminPeoplePageNumbers.map((pageNumber) => (
                                           <button
                                             key={pageNumber}
                                             className={`admin-page-btn${adminPeoplePageSafe === pageNumber ? " active" : ""}`}
