@@ -271,20 +271,6 @@
   font-weight: 700;
 }
 
-.form-optional {
-  padding: 1px 5px;
-  border: 1px solid #e3eaf2;
-  border-radius: 999px;
-  background: #f3f6fa;
-  color: #7b8b9d;
-  font-family: var(--font-body);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  line-height: 1.4;
-  text-transform: uppercase;
-}
-
 .form-hint {
   flex: 0 0 auto;
   color: #7c8fa3;
@@ -981,7 +967,8 @@ textarea.form-control {
   display: flex;
   align-items: center;
   gap: 0.55rem;
-  padding: 0.6rem 0.65rem;
+  min-height: 48px;
+  padding: 0.55rem 0.65rem;
   border: 1px solid #d6e1ec;
   border-radius: 10px;
   background: #ffffff;
@@ -1018,7 +1005,7 @@ textarea.form-control {
 .form-role-option-text strong {
   color: #193a58;
   font-family: var(--font-body);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   line-height: 1.3;
 }
@@ -1026,7 +1013,7 @@ textarea.form-control {
 .form-role-option-text small {
   color: #72869a;
   font-family: var(--font-body);
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 400;
   line-height: 1.35;
 }
@@ -1292,12 +1279,6 @@ textarea.form-control {
 .page-fit--home .home-deck .callback-form.callback-form--modern .form-select-menu .form-select-input {
   background: transparent;
   box-shadow: none;
-}
-
-.page-fit--home .home-deck .callback-form.callback-form--modern .form-optional {
-  background: #f3f6f5;
-  border-color: #e0e8e5;
-  color: #71827c;
 }
 
 .page-fit--home .home-deck .callback-form.callback-form--modern > .button {

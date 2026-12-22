@@ -6,7 +6,7 @@ Shared form controls live in `src/formControls.jsx` with option data in `src/for
 
 | Component | Use |
 |---|---|
-| `FormField` | Label, required/optional markers, hint, inline error and ARIA wiring |
+| `FormField` | Label, required marker, hint, inline error and ARIA wiring |
 | `FormSection` | Grouped fields; optional collapsible section for optional areas such as password reset |
 | `PhoneInput` | Unified flag + ISO + dialing-code button, searchable country picker, country-aware formatting and E.164 output |
 | `SearchableSelect` | Searchable, keyboard-accessible combobox with custom values; supports controlled and uncontrolled (hidden `name`) use |
@@ -15,6 +15,8 @@ Shared form controls live in `src/formControls.jsx` with option data in `src/for
 | `PasswordInput` | Password field with show/hide toggle |
 
 All controls use 44px height, 8px radius, 12px horizontal padding, visible focus rings and 14px/500 labels.
+
+Required fields carry a `*`; there are no per-field “Optional” tags — optional fields and groups are explained in each section’s description.
 
 ## Where they are used
 

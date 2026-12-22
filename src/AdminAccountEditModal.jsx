@@ -378,7 +378,7 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
                     disabled={saving}
                   />
                 </FormField>
-                <FormField label="Phone" htmlFor="editPhone" optional error={errors.phone}>
+                <FormField label="Phone" htmlFor="editPhone" error={errors.phone}>
                   <PhoneInput
                     id="editPhone"
                     value={form.phone}
@@ -388,7 +388,7 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
                     disabled={saving}
                   />
                 </FormField>
-                <FormField label="Email" htmlFor="editEmail" optional error={errors.email}>
+                <FormField label="Email" htmlFor="editEmail" error={errors.email}>
                   <input
                     id="editEmail"
                     name="email"
@@ -402,7 +402,7 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
                     disabled={saving}
                   />
                 </FormField>
-                <FormField label="Date of birth" htmlFor="editDob" optional hint="DD-MM-YYYY" error={errors.dateOfBirth}>
+                <FormField label="Date of birth" htmlFor="editDob" hint="DD-MM-YYYY" error={errors.dateOfBirth}>
                   <DateInput
                     id="editDob"
                     name="dateOfBirth"
@@ -411,7 +411,7 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
                     disabled={saving}
                   />
                 </FormField>
-                <FormField label="Gender" htmlFor="editGender" optional error={errors.gender}>
+                <FormField label="Gender" htmlFor="editGender" error={errors.gender}>
                   <SearchableSelect
                     id="editGender"
                     value={form.gender}
@@ -432,7 +432,7 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
               <div className="form-grid">
                 {isEducator ? (
                   <>
-                    <FormField label="Qualification" htmlFor="editQualification" optional error={errors.qualification}>
+                    <FormField label="Qualification" htmlFor="editQualification" error={errors.qualification}>
                       <SearchableSelect
                         id="editQualification"
                         value={form.qualification}
@@ -444,7 +444,7 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
                         disabled={saving}
                       />
                     </FormField>
-                    <FormField label="Specialization" htmlFor="editSpecialization" optional error={errors.specialization}>
+                    <FormField label="Specialization" htmlFor="editSpecialization" error={errors.specialization}>
                       <SearchableSelect
                         id="editSpecialization"
                         value={form.specialization}
@@ -459,7 +459,7 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
                   </>
                 ) : (
                   <>
-                    <FormField label="Grade / class" htmlFor="editGrade" optional error={errors.grade}>
+                    <FormField label="Grade / class" htmlFor="editGrade" error={errors.grade}>
                       <SearchableSelect
                         id="editGrade"
                         value={form.grade}
@@ -471,7 +471,7 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
                         disabled={saving}
                       />
                     </FormField>
-                    <FormField label="Subjects" htmlFor="editSubjects" optional error={errors.subjects}>
+                    <FormField label="Subjects" htmlFor="editSubjects" error={errors.subjects}>
                       <MultiSelect
                         id="editSubjects"
                         value={form.subjects}
@@ -491,7 +491,7 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
 
             <FormSection title="Address" description="All address fields are optional." icon={<MapPin size={15} />}>
               <div className="form-grid">
-                <FormField label="Address line 1" htmlFor="editAddress1" optional className="form-field--full">
+                <FormField label="Address line 1" htmlFor="editAddress1" className="form-field--full">
                   <input
                     id="editAddress1"
                     name="addressLine1"
@@ -505,7 +505,7 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
                     disabled={saving}
                   />
                 </FormField>
-                <FormField label="Address line 2" htmlFor="editAddress2" optional className="form-field--full">
+                <FormField label="Address line 2" htmlFor="editAddress2" className="form-field--full">
                   <input
                     id="editAddress2"
                     name="addressLine2"
@@ -519,7 +519,7 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
                     disabled={saving}
                   />
                 </FormField>
-                <FormField label="City" htmlFor="editCity" optional>
+                <FormField label="City" htmlFor="editCity">
                   <SearchableSelect
                     id="editCity"
                     value={form.city}
@@ -531,7 +531,7 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
                     disabled={saving}
                   />
                 </FormField>
-                <FormField label="State" htmlFor="editState" optional>
+                <FormField label="State" htmlFor="editState">
                   <SearchableSelect
                     id="editState"
                     value={form.state}
@@ -543,7 +543,7 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
                     disabled={saving}
                   />
                 </FormField>
-                <FormField label="Country" htmlFor="editCountry" optional>
+                <FormField label="Country" htmlFor="editCountry">
                   <SearchableSelect
                     id="editCountry"
                     value={form.country}
@@ -555,7 +555,7 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
                     disabled={saving}
                   />
                 </FormField>
-                <FormField label="Postal / ZIP code" htmlFor="editPostal" optional>
+                <FormField label="Postal / ZIP code" htmlFor="editPostal">
                   <input
                     id="editPostal"
                     name="postalCode"

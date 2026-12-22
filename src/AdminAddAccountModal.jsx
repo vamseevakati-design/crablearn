@@ -238,7 +238,7 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
           <div>
             <span className="admin-edit-eyebrow">Enroll</span>
             <h3 id="adminAddAccountTitle">Enroll student or educator</h3>
-            <p>Choose Student or Educator first, then fill in the details. Creates an approved Crablearn login.</p>
+            <p>Choose Student or Educator first, then fill in the details.</p>
           </div>
           <button
             className="admin-edit-close"
@@ -260,24 +260,22 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
               </div>
             ) : null}
 
-            <FormSection title="Enroll as" description="Choose Student or Educator first — the form adapts to your choice." icon={<UserRound size={15} />}>
-              <div className="form-role-picker" role="radiogroup" aria-label="Enroll as">
-                <label className={`form-role-option${role === "student" ? " is-selected" : ""}`}>
-                  <input type="radio" name="role" value="student" checked={role === "student"} onChange={() => handleRoleChange("student")} disabled={saving} />
-                  <span className="form-role-option-text">
-                    <strong>Student</strong>
-                    <small>Grade, subjects, and learning profile</small>
-                  </span>
-                </label>
-                <label className={`form-role-option${role === "teacher" ? " is-selected" : ""}`}>
-                  <input type="radio" name="role" value="teacher" checked={role === "teacher"} onChange={() => handleRoleChange("teacher")} disabled={saving} />
-                  <span className="form-role-option-text">
-                    <strong>Educator</strong>
-                    <small>Qualification, specialization, and teaching profile</small>
-                  </span>
-                </label>
-              </div>
-            </FormSection>
+            <div className="form-role-picker" role="radiogroup" aria-label="Enroll as">
+              <label className={`form-role-option${role === "student" ? " is-selected" : ""}`}>
+                <input type="radio" name="role" value="student" checked={role === "student"} onChange={() => handleRoleChange("student")} disabled={saving} />
+                <span className="form-role-option-text">
+                  <strong>Student</strong>
+                  <small>Grade, subjects &amp; learning profile</small>
+                </span>
+              </label>
+              <label className={`form-role-option${role === "teacher" ? " is-selected" : ""}`}>
+                <input type="radio" name="role" value="teacher" checked={role === "teacher"} onChange={() => handleRoleChange("teacher")} disabled={saving} />
+                <span className="form-role-option-text">
+                  <strong>Educator</strong>
+                  <small>Qualification &amp; teaching profile</small>
+                </span>
+              </label>
+            </div>
 
             <FormSection title="Personal details" description="Fields marked * are required. Provide at least one phone number or email." icon={<UserRound size={15} />}>
               <div className="form-grid">
@@ -296,7 +294,7 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
                     disabled={saving}
                   />
                 </FormField>
-                <FormField label="Phone" htmlFor="addPhone" optional error={errors.phone}>
+                <FormField label="Phone" htmlFor="addPhone" error={errors.phone}>
                   <PhoneInput
                     id="addPhone"
                     value={form.phone}
@@ -306,7 +304,7 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
                     disabled={saving}
                   />
                 </FormField>
-                <FormField label="Email" htmlFor="addEmail" optional error={errors.email}>
+                <FormField label="Email" htmlFor="addEmail" error={errors.email}>
                   <input
                     id="addEmail"
                     name="email"
@@ -320,7 +318,7 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
                     disabled={saving}
                   />
                 </FormField>
-                <FormField label="Date of birth" htmlFor="addDob" optional hint="DD-MM-YYYY" error={errors.dateOfBirth}>
+                <FormField label="Date of birth" htmlFor="addDob" hint="DD-MM-YYYY" error={errors.dateOfBirth}>
                   <DateInput
                     id="addDob"
                     name="dateOfBirth"
@@ -329,7 +327,7 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
                     disabled={saving}
                   />
                 </FormField>
-                <FormField label="Gender" htmlFor="addGender" optional error={errors.gender}>
+                <FormField label="Gender" htmlFor="addGender" error={errors.gender}>
                   <SearchableSelect
                     id="addGender"
                     value={form.gender}
@@ -350,7 +348,7 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
               <div className="form-grid">
                 {isEducator ? (
                   <>
-                    <FormField label="Qualification" htmlFor="addQualification" optional error={errors.qualification}>
+                    <FormField label="Qualification" htmlFor="addQualification" error={errors.qualification}>
                       <SearchableSelect
                         id="addQualification"
                         value={form.qualification}
@@ -362,7 +360,7 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
                         disabled={saving}
                       />
                     </FormField>
-                    <FormField label="Specialization" htmlFor="addSpecialization" optional error={errors.specialization}>
+                    <FormField label="Specialization" htmlFor="addSpecialization" error={errors.specialization}>
                       <SearchableSelect
                         id="addSpecialization"
                         value={form.specialization}
@@ -377,7 +375,7 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
                   </>
                 ) : (
                   <>
-                    <FormField label="Grade / class" htmlFor="addGrade" optional error={errors.grade}>
+                    <FormField label="Grade / class" htmlFor="addGrade" error={errors.grade}>
                       <SearchableSelect
                         id="addGrade"
                         value={form.grade}
@@ -389,7 +387,7 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
                         disabled={saving}
                       />
                     </FormField>
-                    <FormField label="Subjects" htmlFor="addSubjects" optional error={errors.subjects}>
+                    <FormField label="Subjects" htmlFor="addSubjects" error={errors.subjects}>
                       <MultiSelect
                         id="addSubjects"
                         value={form.subjects}
@@ -409,7 +407,7 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
 
             <FormSection title="Address" description="All address fields are optional." icon={<MapPin size={15} />}>
               <div className="form-grid">
-                <FormField label="Address line 1" htmlFor="addAddress1" optional className="form-field--full">
+                <FormField label="Address line 1" htmlFor="addAddress1" className="form-field--full">
                   <input
                     id="addAddress1"
                     name="addressLine1"
@@ -423,7 +421,7 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
                     disabled={saving}
                   />
                 </FormField>
-                <FormField label="Address line 2" htmlFor="addAddress2" optional className="form-field--full">
+                <FormField label="Address line 2" htmlFor="addAddress2" className="form-field--full">
                   <input
                     id="addAddress2"
                     name="addressLine2"
@@ -437,7 +435,7 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
                     disabled={saving}
                   />
                 </FormField>
-                <FormField label="City" htmlFor="addCity" optional>
+                <FormField label="City" htmlFor="addCity">
                   <SearchableSelect
                     id="addCity"
                     value={form.city}
@@ -449,7 +447,7 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
                     disabled={saving}
                   />
                 </FormField>
-                <FormField label="State" htmlFor="addState" optional>
+                <FormField label="State" htmlFor="addState">
                   <SearchableSelect
                     id="addState"
                     value={form.state}
@@ -461,7 +459,7 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
                     disabled={saving}
                   />
                 </FormField>
-                <FormField label="Country" htmlFor="addCountry" optional>
+                <FormField label="Country" htmlFor="addCountry">
                   <SearchableSelect
                     id="addCountry"
                     value={form.country}
@@ -473,7 +471,7 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
                     disabled={saving}
                   />
                 </FormField>
-                <FormField label="Postal / ZIP code" htmlFor="addPostal" optional>
+                <FormField label="Postal / ZIP code" htmlFor="addPostal">
                   <input
                     id="addPostal"
                     name="postalCode"

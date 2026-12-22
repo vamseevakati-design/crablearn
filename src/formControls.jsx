@@ -18,7 +18,7 @@ function useOutsideClose(ref, onClose, active) {
   }, [ref, onClose, active]);
 }
 
-export function FormField({ label, htmlFor, required = false, optional = false, error = "", hint = "", note = "", className = "", children }) {
+export function FormField({ label, htmlFor, required = false, error = "", hint = "", note = "", className = "", children }) {
   const errorId = error && htmlFor ? `${htmlFor}-error` : undefined;
   const describedBy = errorId || undefined;
   const child = React.isValidElement(children)
@@ -35,7 +35,6 @@ export function FormField({ label, htmlFor, required = false, optional = false, 
             {label}
             {required ? <span className="form-required" aria-hidden="true"> *</span> : null}
             {required ? <span className="sr-only"> (required)</span> : null}
-            {optional ? <span className="form-optional">Optional</span> : null}
           </label>
           {hint ? <span className="form-hint">{hint}</span> : null}
         </div>

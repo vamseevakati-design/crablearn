@@ -116,7 +116,7 @@ export default function CallbackForm({ idPrefix = "", includeEducatorProgram = f
           required
         />
       </FormField>
-      <FormField label="Message" htmlFor={ids.message} optional>
+      <FormField label="Message" htmlFor={ids.message}>
         <textarea
           id={ids.message}
           name="message"

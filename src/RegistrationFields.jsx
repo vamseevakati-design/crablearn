@@ -115,7 +115,7 @@ export default function RegistrationFields({ prefix = "educator", variant = "ful
           <FormField label="Email" htmlFor={ids.email} required>
             <input id={ids.email} name="email" type="email" className="form-control" placeholder="you@example.com" autoComplete="email" required />
           </FormField>
-          <FormField label="Phone number" htmlFor={ids.phone} optional>
+          <FormField label="Phone number" htmlFor={ids.phone}>
             <PhoneInput id={ids.phone} name="phone" defaultCountry="IN" placeholder="Phone number" />
           </FormField>
         </div>
@@ -153,10 +153,10 @@ export default function RegistrationFields({ prefix = "educator", variant = "ful
       {isStudentFull ? (
         <FormSection title="Student details" description="Optional — helps us place the student with the right educator.">
           <div className="form-grid">
-            <FormField label="Date of birth" htmlFor={ids.dob} optional hint="DD-MM-YYYY">
+            <FormField label="Date of birth" htmlFor={ids.dob} hint="DD-MM-YYYY">
               <DateInput id={ids.dob} name="dob" defaultValue="" />
             </FormField>
-            <FormField label="Gender" htmlFor={ids.gender} optional>
+            <FormField label="Gender" htmlFor={ids.gender}>
               <SearchableSelect
                 id={ids.gender}
                 name="gender"
@@ -173,7 +173,7 @@ export default function RegistrationFields({ prefix = "educator", variant = "ful
           <FormField label="Address line 1" htmlFor={ids.address1} required className="form-field--full">
             <input id={ids.address1} name="address_line1" type="text" className="form-control" placeholder="Street address" autoComplete="address-line1" required />
           </FormField>
-          <FormField label="Address line 2" htmlFor={ids.address2} optional className="form-field--full">
+          <FormField label="Address line 2" htmlFor={ids.address2} className="form-field--full">
             <input id={ids.address2} name="address_line2" type="text" className="form-control" placeholder="Apartment, area, landmark" autoComplete="address-line2" />
           </FormField>
           <FormField label="Country" htmlFor={ids.country} required>
