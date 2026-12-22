@@ -1372,7 +1372,7 @@ function App() {
   const [adminPeoplePage, setAdminPeoplePage] = useState(1);
   const [adminPeoplePageSize, setAdminPeoplePageSize] = useState(() => {
     try {
-      const saved = window.localStorage.getItem("crablearn-admin-people-page-size");
+      const saved = window.localStorage.getItem("crablearn-admin-people-page-size-v2");
       if (saved === "all" || saved === "auto") {
         return saved;
       }
@@ -2972,7 +2972,7 @@ function App() {
     setAdminPeoplePageSize(nextValue);
     setAdminPeoplePage(1);
     try {
-      window.localStorage.setItem("crablearn-admin-people-page-size", String(nextValue));
+      window.localStorage.setItem("crablearn-admin-people-page-size-v2", String(nextValue));
     } catch (error) {
       // The preference simply falls back to the default if storage is unavailable.
     }
