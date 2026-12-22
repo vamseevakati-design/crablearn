@@ -6269,6 +6269,8 @@ function App() {
                                       </button>
                                       {adminPeoplePageSize === "all" ? (
                                         <span className="admin-scroll-note">Scroll inside the table to view all rows</span>
+                                      ) : adminPeoplePageSizeValue > 10 && adminFilteredPeople.length > adminPeoplePageSizeValue ? (
+                                        <span className="admin-scroll-note">Scroll inside the table for more rows</span>
                                       ) : null}
                                     </div>
                                     {adminPeoplePageCount > 1 ? (
