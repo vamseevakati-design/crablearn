@@ -582,6 +582,24 @@ function getPortalSearchForScreen(screen, privileged = false) {
   return `?view=${view}`;
 }
 
+const PORTAL_WORKSPACE_SCREENS = ["dashboard", "live", "schedule", "history", "security"];
+
+function lastPortalViewKey(role, userId) {
+  return `crablearn-last-portal-view:${role}:${userId || ""}`;
+}
+
+function readLastPortalView(role, userId) {
+  try {
+    const stored = window.sessionStorage.getItem(lastPortalViewKey(role, userId));
+    if (PORTAL_WORKSPACE_SCREENS.includes(stored)) {
+      return stored;
+    }
+  } catch (_error) {
+    // Fall back to Classes when storage is unavailable.
+  }
+  return "dashboard";
+}
+
 function RoleArtEducator() {
   return (
     <svg className="role-art" viewBox="0 0 120 120" aria-hidden="true">
@@ -1907,6 +1925,21 @@ function App() {
   }, [routeRole, currentUser]);
 
   useEffect(() => {
+    if (!currentUser || !["student", "teacher"].includes(String(currentUser.role || "").toLowerCase())) {
+      return;
+    }
+    if (!PORTAL_WORKSPACE_SCREENS.includes(portalScreen)) {
+      return;
+    }
+    const role = ["student", "teacher"].includes(routeRole) ? routeRole : String(currentUser.role).toLowerCase();
+    try {
+      window.sessionStorage.setItem(lastPortalViewKey(role, currentUser.id), portalScreen);
+    } catch (_error) {
+      // Remembering the last view is a convenience; navigation still works without storage.
+    }
+  }, [portalScreen, routeRole, currentUser]);
+
+  useEffect(() => {
     const path = window.location.pathname;
     if (isEducatorAuthPath(path)) {
       window.history.replaceState({}, "", "/Teacher%20portal");
@@ -2265,12 +2298,14 @@ function App() {
   }
 
   function goToHomePage() {
+    const fromPortalRole = getRoleFromPathname(window.location.pathname);
+    const fromPortal = ["student", "teacher"].includes(fromPortalRole);
     setPortalScreen("home");
     setRouteRole(null);
     setSignInMenuOpen(false);
     setHomeSlide(0);
     if (decodeURIComponent(window.location.pathname) !== "/") {
-      window.history.pushState({}, "", "/");
+      window.history.pushState(fromPortal ? { crablearnFromPortal: true, role: fromPortalRole } : {}, "", "/");
     }
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -3522,6 +3557,29 @@ function App() {
     setPortalScreen("dashboard");
   }
 
+  function returnToPortal(role = currentUserRole) {
+    if (!currentUser || !["student", "teacher"].includes(role)) {
+      openWorkspace(role);
+      return;
+    }
+    setSignInMenuOpen(false);
+    setOpenNav(null);
+    const historyState = window.history.state;
+    if (historyState?.crablearnFromPortal && historyState.role === role) {
+      window.history.back();
+      return;
+    }
+    const lastScreen = readLastPortalView(role, currentUser.id);
+    const target = `${getPortalPathForRole(role)}${getPortalSearchForScreen(lastScreen, isPrivilegedAccount(currentUser.role))}`;
+    if (`${window.location.pathname}${window.location.search}` !== target) {
+      window.history.pushState({}, "", target);
+    }
+    setRouteRole(role);
+    setSignInRole(role);
+    setPortalScreen(lastScreen);
+    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+  }
+
   function goToLoginPanel(role = "student", mode = "login") {
     const nextRole = signInProfiles[role] ? role : "student";
     setSignInRole(nextRole);
@@ -4341,8 +4399,9 @@ function App() {
             ) : null}
             {showMarketingContent ? <a className="nav-link" href="#contact" onClick={(event) => handleHomeHashNav(event, "contact")}>Contact</a> : null}
             {showMarketingContent && currentUser && ["student", "teacher"].includes(currentUserRole) ? (
-              <button className="nav-link nav-button portal-return-link" type="button" onClick={() => openWorkspace(currentUserRole)}>
-                {`Return to ${formatPortalRoleLabel(currentUserRole)} portal`}
+              <button className="nav-link nav-button portal-return-link" type="button" onClick={() => returnToPortal(currentUserRole)}>
+                <span className="portal-return-arrow" aria-hidden="true">←</span>
+                <span>{`Back to ${formatPortalRoleLabel(currentUserRole)} portal`}</span>
               </button>
             ) : null}
             {showMarketingContent ? (

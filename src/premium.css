@@ -140,6 +140,29 @@ img {
   color: var(--premium-orange-strong);
 }
 
+.site-header .portal-return-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.42rem 0.82rem;
+  border: 1px solid #a7f3d0;
+  background: #ecfdf5;
+  color: #065f46;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.site-header .portal-return-link:hover {
+  background: #d1fae5;
+  border-color: #6ee7b7;
+  color: #064e3b;
+}
+
+.site-header .portal-return-arrow {
+  font-size: 1.05em;
+  line-height: 1;
+}
+
 .site-header .nav-chevron {
   width: 0.34rem;
   height: 0.34rem;
