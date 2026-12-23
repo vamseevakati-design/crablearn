@@ -542,6 +542,46 @@ function getRoleFromPathname(pathname) {
   return null;
 }
 
+const PORTAL_VIEW_SCREENS = {
+  classes: "dashboard",
+  classroom: "live",
+  schedule: "schedule",
+  history: "history",
+  security: "security"
+};
+
+const PORTAL_SCREEN_VIEWS = {
+  dashboard: "classes",
+  live: "classroom",
+  schedule: "schedule",
+  history: "history",
+  security: "security"
+};
+
+function getPortalViewScreen(search = "") {
+  try {
+    const view = new URLSearchParams(search || "").get("view");
+    return PORTAL_VIEW_SCREENS[view] || null;
+  } catch (_error) {
+    return null;
+  }
+}
+
+function getPortalPathForRole(role = "student") {
+  return encodeURI(signInRoutes[role] || signInRoutes.student);
+}
+
+function getPortalSearchForScreen(screen, privileged = false) {
+  const view = PORTAL_SCREEN_VIEWS[screen];
+  if (!view) {
+    return "";
+  }
+  if (screen === "dashboard" && !privileged) {
+    return "";
+  }
+  return `?view=${view}`;
+}
+
 function RoleArtEducator() {
   return (
     <svg className="role-art" viewBox="0 0 120 120" aria-hidden="true">
@@ -1314,7 +1354,14 @@ function App() {
   const [openNav, setOpenNav] = useState(null);
   const [signInMenuOpen, setSignInMenuOpen] = useState(false);
   const [activeCategory, setActiveCategory] = useState(defaultCategory);
-  const [portalScreen, setPortalScreen] = useState(() => getPublicScreenFromPath(window.location.pathname));
+  const [portalScreen, setPortalScreen] = useState(() => {
+    const pathRole = getRoleFromPathname(window.location.pathname);
+    const viewScreen = getPortalViewScreen(window.location.search);
+    if (initialPortalSession?.user && ["student", "teacher"].includes(pathRole) && viewScreen) {
+      return viewScreen;
+    }
+    return getPublicScreenFromPath(window.location.pathname);
+  });
   const [signInRole, setSignInRole] = useState(() => {
     if (isEducatorAuthPath(window.location.pathname)) {
       return "teacher";
@@ -1810,10 +1857,12 @@ function App() {
 
   useEffect(() => {
     const handlePopState = () => {
+      setActiveMeeting(null);
       const path = window.location.pathname;
       const publicScreen = getPublicScreenFromPath(path);
-      if (publicScreen !== "home") {
-        setRouteRole(getRoleFromPathname(path));
+      const role = getRoleFromPathname(path);
+      if (role) {
+        setRouteRole(role);
         if (isEducatorAuthPath(path)) {
           setSignInRole("teacher");
           setLoginIdentifier("");
@@ -1821,21 +1870,21 @@ function App() {
           setSignInRole("student");
           setLoginIdentifier("");
         }
-        setPortalScreen(publicScreen);
+        if (!currentUser) {
+          setPortalScreen("login");
+          return;
+        }
+        const viewScreen = getPortalViewScreen(window.location.search);
+        setPortalScreen(viewScreen || (isPrivilegedAccount(currentUser.role) ? "admin-dashboard" : "dashboard"));
         return;
       }
-      setRouteRole(getRoleFromPathname(path));
-      const nextRole = getRoleFromPathname(path);
-      if (!nextRole) {
-        setPortalScreen("home");
-        return;
-      }
-      setPortalScreen("login");
+      setRouteRole(null);
+      setPortalScreen(publicScreen);
     };
 
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
-  }, []);
+  }, [currentUser]);
 
   useEffect(() => {
     if (!routeRole) {
@@ -1847,7 +1896,7 @@ function App() {
       return;
     }
     setPortalScreen((current) => {
-      if (["meet", "dashboard", "live", "schedule", "admin-dashboard", "accounts-dashboard"].includes(current)) {
+      if (["meet", "dashboard", "live", "schedule", "history", "security", "requests", "admin-dashboard", "accounts-dashboard"].includes(current)) {
         return current;
       }
       if (routeRole === "accounts") {
@@ -2081,6 +2130,14 @@ function App() {
     loadMyClasses(currentLoginIdentifier, sessionPasswordRef.current, pushSessionToken);
   }, [portalScreen, currentUser?.id]);
 
+  function pushRoomHistoryEntry() {
+    try {
+      window.history.pushState({ ...(window.history.state || {}), inRoom: true }, "", `${window.location.pathname}${window.location.search}`);
+    } catch (_error) {
+      // History state is best-effort; the room still opens without it.
+    }
+  }
+
   function openDirectRoom(assignment) {
     if (!assignment || !assignment.id) {
       return;
@@ -2103,6 +2160,7 @@ function App() {
       mode_label: "o2o",
       month_key: now.slice(0, 7)
     });
+    pushRoomHistoryEntry();
     setPortalScreen("meet");
     window.scrollTo({ top: 0, left: 0, behavior: "auto" });
   }
@@ -2159,6 +2217,7 @@ function App() {
       status: status === "done" ? "done" : "live"
     };
     setActiveMeeting(startedSession);
+    pushRoomHistoryEntry();
     setPortalScreen("meet");
     window.scrollTo({ top: 0, left: 0, behavior: "auto" });
     const identifier = currentLoginIdentifier;
@@ -2176,7 +2235,7 @@ function App() {
 
   async function leaveMeeting() {
     setActiveMeeting(null);
-    setPortalScreen("dashboard");
+    navigatePortalView("dashboard");
     if (currentUser && sessionPasswordRef.current) {
       loadMyClasses(currentLoginIdentifier, sessionPasswordRef.current, pushSessionToken);
     }
@@ -3399,13 +3458,32 @@ function App() {
   function goToSignInRoute(role = "student") {
     const nextRole = signInProfiles[role] ? role : "student";
     const nextPath = signInRoutes[nextRole];
-    if (decodeURIComponent(window.location.pathname) !== nextPath) {
-      window.history.pushState({}, "", nextPath);
+    if (decodeURIComponent(window.location.pathname) !== nextPath || window.location.search) {
+      window.history.pushState({}, "", encodeURI(nextPath));
     }
     setRouteRole(nextRole);
     if (!currentUser) {
       setPortalScreen("login");
     }
+  }
+
+  function navigatePortalView(screen, options = {}) {
+    if (!PORTAL_SCREEN_VIEWS[screen]) {
+      setPortalScreen(screen);
+      return;
+    }
+    const requestedRole = options.role || activePortalRole;
+    const nextRole = signInProfiles[requestedRole] ? requestedRole : (signInProfiles[activePortalRole] ? activePortalRole : "student");
+    const target = `${getPortalPathForRole(nextRole)}${getPortalSearchForScreen(screen, isPrivilegedAccount(currentUser?.role))}`;
+    if (`${window.location.pathname}${window.location.search}` !== target) {
+      if (options.replace) {
+        window.history.replaceState({}, "", target);
+      } else {
+        window.history.pushState({}, "", target);
+      }
+    }
+    setPortalScreen(screen);
+    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
   }
 
   function openWorkspace(role) {
@@ -3427,6 +3505,17 @@ function App() {
       goToSignInRoute(activePortalRole === "teacher" ? "teacher" : "student");
       setAuditFilter("all");
       setPortalScreen("requests");
+      return;
+    }
+    if (isPrivilegedAccount(currentUser?.role)) {
+      const nextRole = signInProfiles[role] ? role : (signInProfiles[activePortalRole] ? activePortalRole : "student");
+      const target = `${getPortalPathForRole(nextRole)}?view=classes`;
+      if (`${window.location.pathname}${window.location.search}` !== target) {
+        window.history.pushState({}, "", target);
+      }
+      setRouteRole(nextRole);
+      setSignInRole(nextRole);
+      setPortalScreen("dashboard");
       return;
     }
     goToSignInRoute(role);
@@ -3969,7 +4058,7 @@ function App() {
                   if (item.id === "admin-dashboard") {
                     openWorkspace("admin");
                   } else {
-                    setPortalScreen(item.id);
+                    navigatePortalView(item.id);
                   }
                 }}>
                   <Icon size={18} aria-hidden="true" />
@@ -4008,8 +4097,8 @@ function App() {
                     <h2>{isPrivilegedViewer ? "Schedule and oversee classes." : isTeacher ? "Your classroom, ready when you are." : "Your next class starts here."}</h2>
                     <p>{isPrivilegedViewer ? "As an admin or supervisor, pick any student and educator, then set the class time. Mapped students also appear in the educator's Classroom." : isTeacher ? "Open your virtual classroom, manage today's sessions, and keep every learner moving forward." : "Join your classroom, see upcoming sessions, and keep your learning in one calm place."}</p>
                     <div className="ws2-hero-actions">
-                      <button className="ws2-btn ws2-btn--light" type="button" onClick={() => setPortalScreen("live")}><Video size={18} /> Open classroom</button>
-                      {canScheduleClasses ? <button className="ws2-btn ws2-btn--outline" type="button" onClick={() => setPortalScreen("schedule")}><CalendarPlus size={18} /> Schedule a class</button> : null}
+                      <button className="ws2-btn ws2-btn--light" type="button" onClick={() => navigatePortalView("live")}><Video size={18} /> Open classroom</button>
+                      {canScheduleClasses ? <button className="ws2-btn ws2-btn--outline" type="button" onClick={() => navigatePortalView("schedule")}><CalendarPlus size={18} /> Schedule a class</button> : null}
                     </div>
                   </div>
                   <div className="ws2-hero-panel">
@@ -4028,7 +4117,7 @@ function App() {
                   <section className="ws2-card ws2-card--wide">
                     <div className="ws2-card-head">
                       <div><p>Schedule</p><h3>Upcoming classes</h3></div>
-                      <button className="ws2-link" type="button" onClick={() => setPortalScreen("live")}>Open classroom <ArrowRight size={14} /></button>
+                      <button className="ws2-link" type="button" onClick={() => navigatePortalView("live")}>Open classroom <ArrowRight size={14} /></button>
                     </div>
                     {sessions.length ? <div className="ws2-session-list">{sessions.slice(0, 5).map(renderV2Session)}</div> : (
                       <div className="ws2-empty">
@@ -4036,8 +4125,8 @@ function App() {
                         <h4>Your classroom is ready</h4>
                         <p>{isPrivilegedViewer ? "No classes are on the calendar yet. Schedule a class for a student and educator." : "No classes are on the calendar yet. Start a live room instantly, or schedule a class for later."}</p>
                         <div className="ws2-empty-actions">
-                          {!isPrivilegedViewer ? <button className="ws2-btn ws2-btn--primary" type="button" onClick={() => setPortalScreen("live")}><PlayCircle size={17} /> Start a live class</button> : null}
-                          {canScheduleClasses ? <button className={`ws2-btn ${isPrivilegedViewer ? "ws2-btn--primary" : "ws2-btn--ghost"}`} type="button" onClick={() => setPortalScreen("schedule")}><CalendarPlus size={17} /> Schedule a class</button> : null}
+                          {!isPrivilegedViewer ? <button className="ws2-btn ws2-btn--primary" type="button" onClick={() => navigatePortalView("live")}><PlayCircle size={17} /> Start a live class</button> : null}
+                          {canScheduleClasses ? <button className={`ws2-btn ${isPrivilegedViewer ? "ws2-btn--primary" : "ws2-btn--ghost"}`} type="button" onClick={() => navigatePortalView("schedule")}><CalendarPlus size={17} /> Schedule a class</button> : null}
                         </div>
                       </div>
                     )}
@@ -4045,10 +4134,10 @@ function App() {
                   <section className="ws2-card">
                     <div className="ws2-card-head"><div><p>Shortcuts</p><h3>Quick actions</h3></div></div>
                     <div className="ws2-action-list">
-                      <button type="button" onClick={() => setPortalScreen("live")}><span className="ws2-action-icon"><Video size={18} /></span><span><strong>Join or start a classroom</strong><small>Instant room and scheduled sessions</small></span><ArrowRight size={16} /></button>
-                      {canScheduleClasses ? <button type="button" onClick={() => setPortalScreen("schedule")}><span className="ws2-action-icon"><CalendarPlus size={18} /></span><span><strong>Schedule a class</strong><small>Pick a learner, time, and duration</small></span><ArrowRight size={16} /></button> : null}
-                      <button type="button" onClick={() => setPortalScreen("history")}><span className="ws2-action-icon"><History size={18} /></span><span><strong>Class history</strong><small>Review your past sessions</small></span><ArrowRight size={16} /></button>
-                      <button type="button" onClick={() => setPortalScreen("security")}><span className="ws2-action-icon"><ShieldCheck size={18} /></span><span><strong>Account security</strong><small>Email OTP, Google, authenticator</small></span><ArrowRight size={16} /></button>
+                      <button type="button" onClick={() => navigatePortalView("live")}><span className="ws2-action-icon"><Video size={18} /></span><span><strong>Join or start a classroom</strong><small>Instant room and scheduled sessions</small></span><ArrowRight size={16} /></button>
+                      {canScheduleClasses ? <button type="button" onClick={() => navigatePortalView("schedule")}><span className="ws2-action-icon"><CalendarPlus size={18} /></span><span><strong>Schedule a class</strong><small>Pick a learner, time, and duration</small></span><ArrowRight size={16} /></button> : null}
+                      <button type="button" onClick={() => navigatePortalView("history")}><span className="ws2-action-icon"><History size={18} /></span><span><strong>Class history</strong><small>Review your past sessions</small></span><ArrowRight size={16} /></button>
+                      <button type="button" onClick={() => navigatePortalView("security")}><span className="ws2-action-icon"><ShieldCheck size={18} /></span><span><strong>Account security</strong><small>Email OTP, Google, authenticator</small></span><ArrowRight size={16} /></button>
                     </div>
                   </section>
                 </div>
@@ -4059,7 +4148,7 @@ function App() {
               <>
                 <div className="ws2-page-head">
                   <div><p>Classroom</p><h2>{isPrivilegedViewer ? "Start a class now, or join a scheduled one." : isTeacher ? "Teach live. Keep it simple." : "Join live. Stay focused."}</h2><span>{isPrivilegedViewer ? "Start an instant room for any mapped student pair, or open a scheduled session below." : isTeacher ? "Start an instant room or join a scheduled session." : "Your scheduled and instant classrooms live here."}</span></div>
-                  <button className="ws2-btn ws2-btn--ghost" type="button" onClick={() => setPortalScreen("dashboard")}>Back to classes</button>
+                  <button className="ws2-btn ws2-btn--ghost" type="button" onClick={() => navigatePortalView("dashboard")}>Back to classes</button>
                 </div>
                 <div className="ws2-grid-2">
                   <section className="ws2-card">
@@ -4092,7 +4181,7 @@ function App() {
                       <div className="ws2-empty ws2-empty--compact"><span className="ws2-empty-icon"><Users size={23} /></span><h4>No {instantCounterpartLabel} mapped yet</h4><p>{isPrivilegedViewer ? "Add a mapped student pair in Admin → Mappings first." : "Ask the admin to map your account, then come back to start an instant class."}</p></div>
                     )}
                     {isPrivilegedViewer ? (
-                      <button className="ws2-btn ws2-btn--ghost ws2-btn--wide ws2-instant-schedule" type="button" onClick={() => setPortalScreen("schedule")}><CalendarPlus size={18} /> Schedule a class instead</button>
+                      <button className="ws2-btn ws2-btn--ghost ws2-btn--wide ws2-instant-schedule" type="button" onClick={() => navigatePortalView("schedule")}><CalendarPlus size={18} /> Schedule a class instead</button>
                     ) : null}
                   </section>
                 </div>
@@ -4103,7 +4192,7 @@ function App() {
               <>
                 <div className="ws2-page-head">
                   <div><p>Schedule</p><h2>Plan your next class</h2><span>{isPrivilegedViewer ? "Choose a student or educator first — the other list shows only mapped pairs." : "Choose who you are teaching or learning with, then pick a time that works."}</span></div>
-                  <button className="ws2-btn ws2-btn--ghost" type="button" onClick={() => setPortalScreen("live")}><Video size={17} /> Go to classroom</button>
+                  <button className="ws2-btn ws2-btn--ghost" type="button" onClick={() => navigatePortalView("live")}><Video size={17} /> Go to classroom</button>
                 </div>
                 <div className="ws2-grid-2 ws2-schedule-grid">
                   <section className="ws2-card ws2-schedule-card">
@@ -5159,7 +5248,7 @@ function App() {
                 <h3>Set a Junnu class</h3>
                 <p>Pick the student, start time, and length. The class then appears on Classes and Join.</p>
               </div>
-              <button className="button portal-button" type="button" onClick={() => setPortalScreen("dashboard")}>Back to classes</button>
+              <button className="button portal-button" type="button" onClick={() => navigatePortalView("dashboard")}>Back to classes</button>
             </div>
             <article className="mobile-card class-card schedule-card">
               <p>{meetingMessage}</p>
@@ -5218,14 +5307,14 @@ function App() {
               ) : null}
               {showStudentPortalTabs && portalScreen !== "admin-dashboard" ? (
                 <>
-                  <button className={`portal-tab${portalScreen === "dashboard" ? " active" : ""}`} type="button" onClick={() => setPortalScreen("dashboard")}>Classes</button>
-                  <button className={`portal-tab${portalScreen === "live" ? " active" : ""}`} type="button" onClick={() => setPortalScreen("live")}>Join</button>
+                  <button className={`portal-tab${portalScreen === "dashboard" ? " active" : ""}`} type="button" onClick={() => navigatePortalView("dashboard")}>Classes</button>
+                  <button className={`portal-tab${portalScreen === "live" ? " active" : ""}`} type="button" onClick={() => navigatePortalView("live")}>Join</button>
                   {canScheduleClasses ? (
-                    <button className={`portal-tab${portalScreen === "schedule" ? " active" : ""}`} type="button" onClick={() => setPortalScreen("schedule")}>Schedule</button>
+                    <button className={`portal-tab${portalScreen === "schedule" ? " active" : ""}`} type="button" onClick={() => navigatePortalView("schedule")}>Schedule</button>
                   ) : null}
-                  <button className={`portal-tab${portalScreen === "history" ? " active" : ""}`} type="button" onClick={() => setPortalScreen("history")}>History</button>
+                  <button className={`portal-tab${portalScreen === "history" ? " active" : ""}`} type="button" onClick={() => navigatePortalView("history")}>History</button>
                   {["student", "teacher"].includes(String(currentUser?.role || "").toLowerCase()) ? (
-                    <button className={`portal-tab${portalScreen === "security" ? " active" : ""}`} type="button" onClick={() => setPortalScreen("security")}>Security</button>
+                    <button className={`portal-tab${portalScreen === "security" ? " active" : ""}`} type="button" onClick={() => navigatePortalView("security")}>Security</button>
                   ) : null}
                 </>
               ) : null}
@@ -5447,7 +5536,7 @@ function App() {
                       <>
                         <p>No classes are scheduled yet. {Number(classPack.pending) || 0} pending of {Number(classPack.eligible) || 0} eligible this month.</p>
                         {["student", "teacher"].includes(currentUserRole) ? (
-                          <button className="button portal-button green instant-entry-button" type="button" onClick={() => setPortalScreen("live")}>
+                          <button className="button portal-button green instant-entry-button" type="button" onClick={() => navigatePortalView("live")}>
                             Join or start an instant class
                           </button>
                         ) : null}
@@ -5471,16 +5560,16 @@ function App() {
                         <span className="badge gold">Schedule Junnu</span>
                       </div>
                       <p>{meetingMessage}</p>
-                      <button className="button portal-button blue" type="button" onClick={() => setPortalScreen("schedule")}>
+                      <button className="button portal-button blue" type="button" onClick={() => navigatePortalView("schedule")}>
                         Open schedule page
                       </button>
                     </article>
                   ) : null}
                   <div className="bottom-nav">
                     <button className="bottom-link active" type="button">Classes</button>
-                    <button className="bottom-link" type="button" onClick={() => setPortalScreen("live")}>Join</button>
+                    <button className="bottom-link" type="button" onClick={() => navigatePortalView("live")}>Join</button>
                     {canScheduleClasses ? (
-                      <button className="bottom-link" type="button" onClick={() => setPortalScreen("schedule")}>Schedule</button>
+                      <button className="bottom-link" type="button" onClick={() => navigatePortalView("schedule")}>Schedule</button>
                     ) : null}
                   </div>
                 </section>
@@ -5556,10 +5645,10 @@ function App() {
                     ) : null}
                   </div>
                   <div className="bottom-nav">
-                    <button className="bottom-link" type="button" onClick={() => setPortalScreen("dashboard")}>Classes</button>
+                    <button className="bottom-link" type="button" onClick={() => navigatePortalView("dashboard")}>Classes</button>
                     <button className="bottom-link active" type="button">Join</button>
                     {canScheduleClasses ? (
-                      <button className="bottom-link" type="button" onClick={() => setPortalScreen("schedule")}>Schedule</button>
+                      <button className="bottom-link" type="button" onClick={() => navigatePortalView("schedule")}>Schedule</button>
                     ) : null}
                   </div>
                 </section>
@@ -6334,7 +6423,7 @@ function App() {
                                       </button>
                                     ))}
                                   </div>
-                                  <button className="admin-btn admin-btn--primary" type="button" onClick={() => setPortalScreen("schedule")}>
+                                  <button className="admin-btn admin-btn--primary" type="button" onClick={() => navigatePortalView("schedule")}>
                                     Schedule a class
                                   </button>
                                 </div>
@@ -6874,7 +6963,7 @@ function App() {
                                 <article className="admin-tool-card">
                                   <h4>Schedule Junnu</h4>
                                   <p>{meetingMessage}</p>
-                                  <button className="admin-btn admin-btn--primary admin-tool-btn" type="button" onClick={() => setPortalScreen("schedule")}>
+                                  <button className="admin-btn admin-btn--primary admin-tool-btn" type="button" onClick={() => navigatePortalView("schedule")}>
                                     Open schedule page
                                   </button>
                                   {(classPack.sessions || []).filter((item) => item.meeting_id).length ? (
