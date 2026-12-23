@@ -16,7 +16,7 @@ Shared form controls live in `src/formControls.jsx` with option data in `src/for
 
 All controls use 44px height, 8px radius, 12px horizontal padding, visible focus rings and 14px/500 labels.
 
-Required fields carry a `*`; there are no per-field “Optional” tags — optional fields and groups are explained in each section’s description.
+Required fields carry a `*`; there are no per-field “Optional” tags. The Enroll/Edit profile forms and the full registration form require every field; only the edit form’s password-reset section is optional (leave it closed to keep the current password).
 
 ## Where they are used
 

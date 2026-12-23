@@ -2715,9 +2715,26 @@ function App() {
     const specialization = String(formData.get("specialization") || "").trim();
     const password = String(formData.get("password") || "");
     const confirmPassword = String(formData.get("confirm_password") || "");
+    const isFullRegistration = formData.has("address_line1");
 
+    if (!fullName) {
+      setLoginMessage("Enter your full name to continue.");
+      return;
+    }
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       setLoginMessage("Enter a valid email address. Email is used for sign-in recovery and Google Sign-In.");
+      return;
+    }
+    if (!phone) {
+      setLoginMessage("Enter your phone number to continue.");
+      return;
+    }
+    if (!isValidPhoneValue(phone)) {
+      setLoginMessage("Enter a valid phone number for the selected country.");
+      return;
+    }
+    if (!password) {
+      setLoginMessage("Enter a password to create your account.");
       return;
     }
     if (!confirmPassword) {
@@ -2728,9 +2745,15 @@ function App() {
       setLoginMessage("Password and Confirm password do not match.");
       return;
     }
-    if (phone && !isValidPhoneValue(phone)) {
-      setLoginMessage("Enter a valid phone number for the selected country.");
-      return;
+    if (isFullRegistration) {
+      if (!addressLine1 || !addressLine2 || !country || !postalCode) {
+        setLoginMessage("Complete all address fields before signing up.");
+        return;
+      }
+      if (registrationRole === "student" && (!dateOfBirth || !gender)) {
+        setLoginMessage("Enter your date of birth and select a gender to continue.");
+        return;
+      }
     }
     if (registrationRole === "teacher" && (!qualification || !specialization)) {
       setLoginMessage("Educator accounts need both a qualification and a specialization.");
@@ -2758,7 +2781,8 @@ function App() {
           qualification,
           specialization,
           password,
-          role: registrationRole
+          role: registrationRole,
+          requireCompleteProfile: isFullRegistration
         })
       });
 
@@ -2833,6 +2857,7 @@ function App() {
         body: JSON.stringify({
           adminIdentifier: currentUser.full_name || currentUser.phone,
           adminPassword,
+          requireCompleteProfile: true,
           ...payload
         })
       });
@@ -2876,6 +2901,7 @@ function App() {
         body: JSON.stringify({
           adminIdentifier: currentUser.full_name || currentUser.phone,
           adminPassword,
+          requireCompleteProfile: true,
           ...payload
         })
       });

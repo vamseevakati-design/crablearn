@@ -197,18 +197,56 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
     if (!fullName) {
       next.fullName = "Full name is required.";
     }
-    if (hasLogin && !phone && !email) {
-      next.phone = "Enter a phone number or email address.";
-      next.email = "Enter an email address or phone number.";
-    }
-    if (phone && !isValidPhoneValue(phone)) {
+    if (!phone) {
+      next.phone = "Phone number is required.";
+    } else if (!isValidPhoneValue(phone)) {
       next.phone = "Enter a valid phone number for the selected country.";
     }
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (!email) {
+      next.email = "Email address is required.";
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       next.email = "Enter a valid email address.";
     }
-    if (form.dateOfBirth && (!/^\d{4}-\d{2}-\d{2}$/.test(form.dateOfBirth) || form.dateOfBirth > todayIso())) {
-      next.dateOfBirth = "Date of birth cannot be in the future.";
+    if (!form.dateOfBirth) {
+      next.dateOfBirth = "Date of birth is required.";
+    } else if (!/^\d{4}-\d{2}-\d{2}$/.test(form.dateOfBirth) || form.dateOfBirth > todayIso()) {
+      next.dateOfBirth = "Enter a valid date of birth that is not in the future.";
+    }
+    if (!form.gender.trim()) {
+      next.gender = "Select a gender.";
+    }
+    if (isEducator) {
+      if (!form.qualification.trim()) {
+        next.qualification = "Qualification is required.";
+      }
+      if (!form.specialization.trim()) {
+        next.specialization = "Specialization is required.";
+      }
+    } else {
+      if (!form.grade.trim()) {
+        next.grade = "Grade / class is required.";
+      }
+      if (!form.subjects.trim()) {
+        next.subjects = "Select at least one subject.";
+      }
+    }
+    if (!form.addressLine1.trim()) {
+      next.addressLine1 = "Address line 1 is required.";
+    }
+    if (!form.addressLine2.trim()) {
+      next.addressLine2 = "Address line 2 is required.";
+    }
+    if (!form.city.trim()) {
+      next.city = "City is required.";
+    }
+    if (!form.state.trim()) {
+      next.state = "State is required.";
+    }
+    if (!form.country.trim()) {
+      next.country = "Country is required.";
+    }
+    if (!form.postalCode.trim()) {
+      next.postalCode = "Postal / ZIP code is required.";
     }
     if (hasLogin && (form.newPassword || form.confirmPassword)) {
       if (!form.newPassword) {
@@ -243,6 +281,17 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
         phone: "editPhone",
         email: "editEmail",
         dateOfBirth: "editDob",
+        gender: "editGender",
+        qualification: "editQualification",
+        specialization: "editSpecialization",
+        grade: "editGrade",
+        subjects: "editSubjects",
+        addressLine1: "editAddress1",
+        addressLine2: "editAddress2",
+        city: "editCity",
+        state: "editState",
+        country: "editCountry",
+        postalCode: "editPostal",
         newPassword: "editNewPassword",
         confirmPassword: "editConfirmPassword"
       };
@@ -361,7 +410,7 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
               </div>
             ) : null}
 
-            <FormSection title="Personal details" description="Fields marked * are required. Provide at least one phone number or email." icon={<UserRound size={15} />}>
+            <FormSection title="Personal details" description="All personal details are required." icon={<UserRound size={15} />}>
               <div className="form-grid">
                 <FormField label="Full name" htmlFor="editFullName" required error={errors.fullName} className="form-field--full">
                   <input
@@ -378,7 +427,7 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
                     disabled={saving}
                   />
                 </FormField>
-                <FormField label="Phone" htmlFor="editPhone" error={errors.phone}>
+                <FormField label="Phone" htmlFor="editPhone" required error={errors.phone}>
                   <PhoneInput
                     id="editPhone"
                     value={form.phone}
@@ -386,9 +435,10 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
                     defaultCountry="IN"
                     placeholder="Phone number"
                     disabled={saving}
+                    required
                   />
                 </FormField>
-                <FormField label="Email" htmlFor="editEmail" error={errors.email}>
+                <FormField label="Email" htmlFor="editEmail" required error={errors.email}>
                   <input
                     id="editEmail"
                     name="email"
@@ -400,18 +450,20 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
                     autoComplete="email"
                     placeholder="name@example.com"
                     disabled={saving}
+                    required
                   />
                 </FormField>
-                <FormField label="Date of birth" htmlFor="editDob" hint="DD-MM-YYYY" error={errors.dateOfBirth}>
+                <FormField label="Date of birth" htmlFor="editDob" hint="DD-MM-YYYY" required error={errors.dateOfBirth}>
                   <DateInput
                     id="editDob"
                     name="dateOfBirth"
                     value={form.dateOfBirth}
                     onChange={(value) => setField("dateOfBirth", value)}
                     disabled={saving}
+                    required
                   />
                 </FormField>
-                <FormField label="Gender" htmlFor="editGender" error={errors.gender}>
+                <FormField label="Gender" htmlFor="editGender" required error={errors.gender}>
                   <SearchableSelect
                     id="editGender"
                     value={form.gender}
@@ -419,6 +471,7 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
                     options={GENDER_OPTIONS}
                     placeholder="Select gender"
                     disabled={saving}
+                    required
                   />
                 </FormField>
               </div>
@@ -432,7 +485,7 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
               <div className="form-grid">
                 {isEducator ? (
                   <>
-                    <FormField label="Qualification" htmlFor="editQualification" error={errors.qualification}>
+                    <FormField label="Qualification" htmlFor="editQualification" required error={errors.qualification}>
                       <SearchableSelect
                         id="editQualification"
                         value={form.qualification}
@@ -442,9 +495,10 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
                         allowCustom
                         customLabel="Use qualification"
                         disabled={saving}
+                        required
                       />
                     </FormField>
-                    <FormField label="Specialization" htmlFor="editSpecialization" error={errors.specialization}>
+                    <FormField label="Specialization" htmlFor="editSpecialization" required error={errors.specialization}>
                       <SearchableSelect
                         id="editSpecialization"
                         value={form.specialization}
@@ -454,12 +508,13 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
                         allowCustom
                         customLabel="Use subject"
                         disabled={saving}
+                        required
                       />
                     </FormField>
                   </>
                 ) : (
                   <>
-                    <FormField label="Grade / class" htmlFor="editGrade" error={errors.grade}>
+                    <FormField label="Grade / class" htmlFor="editGrade" required error={errors.grade}>
                       <SearchableSelect
                         id="editGrade"
                         value={form.grade}
@@ -469,9 +524,10 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
                         allowCustom
                         customLabel="Use grade"
                         disabled={saving}
+                        required
                       />
                     </FormField>
-                    <FormField label="Subjects" htmlFor="editSubjects" error={errors.subjects}>
+                    <FormField label="Subjects" htmlFor="editSubjects" required error={errors.subjects}>
                       <MultiSelect
                         id="editSubjects"
                         value={form.subjects}
@@ -482,6 +538,7 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
                         customLabel="Add subject"
                         hint="Select one or more preloaded subjects, or add a custom subject."
                         disabled={saving}
+                        required
                       />
                     </FormField>
                   </>
@@ -489,9 +546,9 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
               </div>
             </FormSection>
 
-            <FormSection title="Address" description="All address fields are optional." icon={<MapPin size={15} />}>
+            <FormSection title="Address" description="All address fields are required." icon={<MapPin size={15} />}>
               <div className="form-grid">
-                <FormField label="Address line 1" htmlFor="editAddress1" className="form-field--full">
+                <FormField label="Address line 1" htmlFor="editAddress1" required error={errors.addressLine1} className="form-field--full">
                   <input
                     id="editAddress1"
                     name="addressLine1"
@@ -503,9 +560,10 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
                     autoComplete="address-line1"
                     placeholder="Street address"
                     disabled={saving}
+                    required
                   />
                 </FormField>
-                <FormField label="Address line 2" htmlFor="editAddress2" className="form-field--full">
+                <FormField label="Address line 2" htmlFor="editAddress2" required error={errors.addressLine2} className="form-field--full">
                   <input
                     id="editAddress2"
                     name="addressLine2"
@@ -515,11 +573,12 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
                     onChange={(event) => setField("addressLine2", event.target.value)}
                     maxLength={200}
                     autoComplete="address-line2"
-                    placeholder="Area, landmark (optional)"
+                    placeholder="Apartment, area, landmark"
                     disabled={saving}
+                    required
                   />
                 </FormField>
-                <FormField label="City" htmlFor="editCity">
+                <FormField label="City" htmlFor="editCity" required error={errors.city}>
                   <SearchableSelect
                     id="editCity"
                     value={form.city}
@@ -529,9 +588,10 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
                     allowCustom
                     customLabel="Use city"
                     disabled={saving}
+                    required
                   />
                 </FormField>
-                <FormField label="State" htmlFor="editState">
+                <FormField label="State" htmlFor="editState" required error={errors.state}>
                   <SearchableSelect
                     id="editState"
                     value={form.state}
@@ -541,9 +601,10 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
                     allowCustom
                     customLabel="Use state"
                     disabled={saving}
+                    required
                   />
                 </FormField>
-                <FormField label="Country" htmlFor="editCountry">
+                <FormField label="Country" htmlFor="editCountry" required error={errors.country}>
                   <SearchableSelect
                     id="editCountry"
                     value={form.country}
@@ -553,9 +614,10 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
                     allowCustom
                     customLabel="Use country"
                     disabled={saving}
+                    required
                   />
                 </FormField>
-                <FormField label="Postal / ZIP code" htmlFor="editPostal">
+                <FormField label="Postal / ZIP code" htmlFor="editPostal" required error={errors.postalCode}>
                   <input
                     id="editPostal"
                     name="postalCode"
@@ -566,6 +628,7 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
                     maxLength={20}
                     autoComplete="postal-code"
                     disabled={saving}
+                    required
                   />
                 </FormField>
               </div>
@@ -574,7 +637,7 @@ export default function AdminAccountEditModal({ person, onClose, onSave }) {
             {hasLogin ? (
               <FormSection
                 title="Reset password"
-                description="Optional — leave closed to keep the current password."
+                description="Leave closed to keep the current password."
                 icon={<LockKeyhole size={15} />}
                 collapsible
                 open={passwordOpen}

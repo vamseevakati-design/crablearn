@@ -145,6 +145,43 @@ const distPath = path.resolve(__dirname, "../dist");
 const snapshotDir = process.env.VERCEL
   ? path.join("/tmp", "junnu-snapshots")
   : path.resolve(__dirname, "../junnu-snapshots");
+function missingMandatoryProfileLabels(values = {}, options = {}) {
+  const { role = "student", academic = true, dobGender = true, cityState = true } = options;
+  const missing = [];
+  const need = (value, label) => {
+    if (!String(value ?? "").trim()) {
+      missing.push(label);
+    }
+  };
+  need(values.fullName, "full name");
+  need(values.phone, "phone");
+  need(values.email, "email");
+  if (dobGender) {
+    need(values.dateOfBirth, "date of birth");
+    need(values.gender, "gender");
+  }
+  need(values.addressLine1, "address line 1");
+  need(values.addressLine2, "address line 2");
+  if (cityState) {
+    need(values.city, "city");
+    need(values.state, "state");
+  }
+  need(values.country, "country");
+  need(values.postalCode, "postal / ZIP code");
+  if (role === "teacher") {
+    need(values.qualification, "qualification");
+    need(values.specialization, "specialization");
+  } else if (role === "student" && academic) {
+    need(values.grade, "grade / class");
+    need(values.subjects, "subjects");
+  }
+  return missing;
+}
+
+function mandatoryProfileMessage(missing) {
+  return `All fields are required. Please complete: ${missing.join(", ")}.`;
+}
+
 const app = express();
 const port = Number(process.env.PORT || 4000);
 
@@ -1073,13 +1110,23 @@ app.post("/api/auth/register", async (req, res) => {
     qualification,
     specialization,
     password,
-    role
+    role,
+    requireCompleteProfile = false
   } = req.body ?? {};
 
   const normalizedRole = String(role || "student").trim().toLowerCase();
   const normalizedFullName = String(fullName || `${firstName || ""} ${lastName || ""}`).trim();
   if (!normalizedFullName || !password || (["student", "teacher"].includes(normalizedRole) && !email) || (normalizedRole === "teacher" && (!qualification || !specialization))) {
     return res.status(400).json({ ok: false, message: "Name, email, and password are required. Teachers must also provide qualification and specialization." });
+  }
+  if (requireCompleteProfile && ["student", "teacher"].includes(normalizedRole)) {
+    const missing = missingMandatoryProfileLabels(
+      { fullName: normalizedFullName, phone, email, dateOfBirth, gender, addressLine1, addressLine2, country, postalCode, qualification, specialization },
+      { role: normalizedRole, academic: false, dobGender: normalizedRole === "student", cityState: false }
+    );
+    if (missing.length) {
+      return res.status(400).json({ ok: false, message: mandatoryProfileMessage(missing) });
+    }
   }
 
   try {
@@ -1431,7 +1478,8 @@ app.post("/api/admin/users", async (req, res) => {
     country = "",
     postalCode = "",
     grade = "",
-    subjects = ""
+    subjects = "",
+    requireCompleteProfile = false
   } = req.body ?? {};
   const normalizedName = String(fullName || "").trim();
   const normalizedPhone = String(phone || "").trim();
@@ -1465,6 +1513,34 @@ app.post("/api/admin/users", async (req, res) => {
   }
   if (normalizedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
     return res.status(400).json({ ok: false, message: "Enter a valid email address." });
+  }
+  if (requireCompleteProfile && ["student", "teacher"].includes(normalizedRole)) {
+    const missing = missingMandatoryProfileLabels(
+      {
+        fullName: normalizedName,
+        phone: normalizedPhone,
+        email: normalizedEmail,
+        dateOfBirth: cleanedProfile.dateOfBirth,
+        gender: cleanedProfile.gender,
+        addressLine1: cleanedProfile.addressLine1,
+        addressLine2: cleanedProfile.addressLine2,
+        city: cleanedProfile.city,
+        state: cleanedProfile.state,
+        country: cleanedProfile.country,
+        postalCode: cleanedProfile.postalCode,
+        grade: cleanedProfile.grade,
+        subjects: cleanedProfile.subjects,
+        qualification,
+        specialization
+      },
+      { role: normalizedRole, academic: true, dobGender: true, cityState: true }
+    );
+    if (missing.length) {
+      return res.status(400).json({ ok: false, message: mandatoryProfileMessage(missing) });
+    }
+    if (cleanedProfile.dateOfBirth && (!/^\d{4}-\d{2}-\d{2}$/.test(cleanedProfile.dateOfBirth) || cleanedProfile.dateOfBirth > new Date().toISOString().slice(0, 10))) {
+      return res.status(400).json({ ok: false, message: "Date of birth must be a valid date that is not in the future." });
+    }
   }
   if (cleanedProfile.grade.length > 80 || cleanedProfile.subjects.length > 500) {
     return res.status(400).json({ ok: false, message: "Grade must be 80 characters or fewer and subjects 500 characters or fewer." });
@@ -1635,6 +1711,7 @@ app.post("/api/admin/users/update", async (req, res) => {
   }
 
   const body = req.body ?? {};
+  const requireCompleteProfile = Boolean(body.requireCompleteProfile);
   const requestedRole = String(body.targetRole ?? body.role ?? "").trim().toLowerCase();
   const targetRole = requestedRole === "educator" ? "teacher" : requestedRole;
   if (!["student", "teacher"].includes(targetRole)) {
@@ -1695,6 +1772,18 @@ app.post("/api/admin/users/update", async (req, res) => {
     const rosterEmail = String(body.email ?? "").trim().toLowerCase();
     const rosterQualification = targetRole === "teacher" ? String(body.qualification ?? "").trim() : "";
     const rosterSpecialization = targetRole === "teacher" ? String(body.specialization ?? "").trim() : "";
+    if (requireCompleteProfile) {
+      const missing = missingMandatoryProfileLabels(
+        { fullName, phone: rosterPhone, email: rosterEmail, qualification: rosterQualification, specialization: rosterSpecialization, ...profileExtras },
+        { role: targetRole, academic: true, dobGender: true, cityState: true }
+      );
+      if (missing.length) {
+        return res.status(400).json({ ok: false, message: mandatoryProfileMessage(missing) });
+      }
+      if (profileExtras.dateOfBirth && (!/^\d{4}-\d{2}-\d{2}$/.test(profileExtras.dateOfBirth) || profileExtras.dateOfBirth > new Date().toISOString().slice(0, 10))) {
+        return res.status(400).json({ ok: false, message: "Date of birth must be a valid date that is not in the future." });
+      }
+    }
     if (rosterPhone.length > 40) {
       return res.status(400).json({ ok: false, message: "Phone number is too long." });
     }
@@ -1751,6 +1840,18 @@ app.post("/api/admin/users/update", async (req, res) => {
   const email = String(body.email ?? "").trim().toLowerCase();
   const qualification = targetRole === "teacher" ? String(body.qualification ?? "").trim() : "";
   const specialization = targetRole === "teacher" ? String(body.specialization ?? "").trim() : "";
+  if (requireCompleteProfile) {
+    const missing = missingMandatoryProfileLabels(
+      { fullName, phone, email, qualification, specialization, ...profileExtras },
+      { role: targetRole, academic: true, dobGender: true, cityState: true }
+    );
+    if (missing.length) {
+      return res.status(400).json({ ok: false, message: mandatoryProfileMessage(missing) });
+    }
+    if (profileExtras.dateOfBirth && (!/^\d{4}-\d{2}-\d{2}$/.test(profileExtras.dateOfBirth) || profileExtras.dateOfBirth > new Date().toISOString().slice(0, 10))) {
+      return res.status(400).json({ ok: false, message: "Date of birth must be a valid date that is not in the future." });
+    }
+  }
   if (!phone && !email) {
     return res.status(400).json({ ok: false, message: "Provide at least one phone number or email address." });
   }

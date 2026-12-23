@@ -134,18 +134,56 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
     if (!fullName) {
       next.fullName = "Full name is required.";
     }
-    if (!phone && !email) {
-      next.phone = "Enter a phone number or email address.";
-      next.email = "Enter an email address or phone number.";
-    }
-    if (phone && !isValidPhoneValue(phone)) {
+    if (!phone) {
+      next.phone = "Phone number is required.";
+    } else if (!isValidPhoneValue(phone)) {
       next.phone = "Enter a valid phone number for the selected country.";
     }
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (!email) {
+      next.email = "Email address is required.";
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       next.email = "Enter a valid email address.";
     }
-    if (form.dateOfBirth && (!/^\d{4}-\d{2}-\d{2}$/.test(form.dateOfBirth) || form.dateOfBirth > todayIso())) {
-      next.dateOfBirth = "Date of birth cannot be in the future.";
+    if (!form.dateOfBirth) {
+      next.dateOfBirth = "Date of birth is required.";
+    } else if (!/^\d{4}-\d{2}-\d{2}$/.test(form.dateOfBirth) || form.dateOfBirth > todayIso()) {
+      next.dateOfBirth = "Enter a valid date of birth that is not in the future.";
+    }
+    if (!form.gender.trim()) {
+      next.gender = "Select a gender.";
+    }
+    if (isEducator) {
+      if (!form.qualification.trim()) {
+        next.qualification = "Qualification is required.";
+      }
+      if (!form.specialization.trim()) {
+        next.specialization = "Specialization is required.";
+      }
+    } else {
+      if (!form.grade.trim()) {
+        next.grade = "Grade / class is required.";
+      }
+      if (!form.subjects.trim()) {
+        next.subjects = "Select at least one subject.";
+      }
+    }
+    if (!form.addressLine1.trim()) {
+      next.addressLine1 = "Address line 1 is required.";
+    }
+    if (!form.addressLine2.trim()) {
+      next.addressLine2 = "Address line 2 is required.";
+    }
+    if (!form.city.trim()) {
+      next.city = "City is required.";
+    }
+    if (!form.state.trim()) {
+      next.state = "State is required.";
+    }
+    if (!form.country.trim()) {
+      next.country = "Country is required.";
+    }
+    if (!form.postalCode.trim()) {
+      next.postalCode = "Postal / ZIP code is required.";
     }
     if (!form.password) {
       next.password = "Set a temporary password for the new account.";
@@ -174,6 +212,17 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
         phone: "addPhone",
         email: "addEmail",
         dateOfBirth: "addDob",
+        gender: "addGender",
+        qualification: "addQualification",
+        specialization: "addSpecialization",
+        grade: "addGrade",
+        subjects: "addSubjects",
+        addressLine1: "addAddress1",
+        addressLine2: "addAddress2",
+        city: "addCity",
+        state: "addState",
+        country: "addCountry",
+        postalCode: "addPostal",
         password: "addPassword",
         confirmPassword: "addConfirm"
       };
@@ -277,7 +326,7 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
               </label>
             </div>
 
-            <FormSection title="Personal details" description="Fields marked * are required. Provide at least one phone number or email." icon={<UserRound size={15} />}>
+            <FormSection title="Personal details" description="All personal details are required." icon={<UserRound size={15} />}>
               <div className="form-grid">
                 <FormField label="Full name" htmlFor="addFullName" required error={errors.fullName} className="form-field--full">
                   <input
@@ -294,7 +343,7 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
                     disabled={saving}
                   />
                 </FormField>
-                <FormField label="Phone" htmlFor="addPhone" error={errors.phone}>
+                <FormField label="Phone" htmlFor="addPhone" required error={errors.phone}>
                   <PhoneInput
                     id="addPhone"
                     value={form.phone}
@@ -302,9 +351,10 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
                     defaultCountry="IN"
                     placeholder="Phone number"
                     disabled={saving}
+                    required
                   />
                 </FormField>
-                <FormField label="Email" htmlFor="addEmail" error={errors.email}>
+                <FormField label="Email" htmlFor="addEmail" required error={errors.email}>
                   <input
                     id="addEmail"
                     name="email"
@@ -316,18 +366,20 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
                     autoComplete="email"
                     placeholder="name@example.com"
                     disabled={saving}
+                    required
                   />
                 </FormField>
-                <FormField label="Date of birth" htmlFor="addDob" hint="DD-MM-YYYY" error={errors.dateOfBirth}>
+                <FormField label="Date of birth" htmlFor="addDob" hint="DD-MM-YYYY" required error={errors.dateOfBirth}>
                   <DateInput
                     id="addDob"
                     name="dateOfBirth"
                     value={form.dateOfBirth}
                     onChange={(value) => setField("dateOfBirth", value)}
                     disabled={saving}
+                    required
                   />
                 </FormField>
-                <FormField label="Gender" htmlFor="addGender" error={errors.gender}>
+                <FormField label="Gender" htmlFor="addGender" required error={errors.gender}>
                   <SearchableSelect
                     id="addGender"
                     value={form.gender}
@@ -335,6 +387,7 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
                     options={GENDER_OPTIONS}
                     placeholder="Select gender"
                     disabled={saving}
+                    required
                   />
                 </FormField>
               </div>
@@ -342,13 +395,13 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
 
             <FormSection
               title={isEducator ? "Teaching profile" : "Academic details"}
-              description={isEducator ? "Optional — qualification, specialization, and what they teach." : "Optional — current grade and the subjects the student is learning."}
+              description={isEducator ? "Qualification, specialization, and what they teach." : "Current grade and the subjects the student is learning."}
               icon={<GraduationCap size={15} />}
             >
               <div className="form-grid">
                 {isEducator ? (
                   <>
-                    <FormField label="Qualification" htmlFor="addQualification" error={errors.qualification}>
+                    <FormField label="Qualification" htmlFor="addQualification" required error={errors.qualification}>
                       <SearchableSelect
                         id="addQualification"
                         value={form.qualification}
@@ -358,9 +411,10 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
                         allowCustom
                         customLabel="Use qualification"
                         disabled={saving}
+                        required
                       />
                     </FormField>
-                    <FormField label="Specialization" htmlFor="addSpecialization" error={errors.specialization}>
+                    <FormField label="Specialization" htmlFor="addSpecialization" required error={errors.specialization}>
                       <SearchableSelect
                         id="addSpecialization"
                         value={form.specialization}
@@ -370,12 +424,13 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
                         allowCustom
                         customLabel="Use subject"
                         disabled={saving}
+                        required
                       />
                     </FormField>
                   </>
                 ) : (
                   <>
-                    <FormField label="Grade / class" htmlFor="addGrade" error={errors.grade}>
+                    <FormField label="Grade / class" htmlFor="addGrade" required error={errors.grade}>
                       <SearchableSelect
                         id="addGrade"
                         value={form.grade}
@@ -385,9 +440,10 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
                         allowCustom
                         customLabel="Use grade"
                         disabled={saving}
+                        required
                       />
                     </FormField>
-                    <FormField label="Subjects" htmlFor="addSubjects" error={errors.subjects}>
+                    <FormField label="Subjects" htmlFor="addSubjects" required error={errors.subjects}>
                       <MultiSelect
                         id="addSubjects"
                         value={form.subjects}
@@ -398,6 +454,7 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
                         customLabel="Add subject"
                         hint="Select one or more preloaded subjects, or add a custom subject."
                         disabled={saving}
+                        required
                       />
                     </FormField>
                   </>
@@ -405,9 +462,9 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
               </div>
             </FormSection>
 
-            <FormSection title="Address" description="All address fields are optional." icon={<MapPin size={15} />}>
+            <FormSection title="Address" description="All address fields are required." icon={<MapPin size={15} />}>
               <div className="form-grid">
-                <FormField label="Address line 1" htmlFor="addAddress1" className="form-field--full">
+                <FormField label="Address line 1" htmlFor="addAddress1" required error={errors.addressLine1} className="form-field--full">
                   <input
                     id="addAddress1"
                     name="addressLine1"
@@ -419,9 +476,10 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
                     autoComplete="address-line1"
                     placeholder="Street address"
                     disabled={saving}
+                    required
                   />
                 </FormField>
-                <FormField label="Address line 2" htmlFor="addAddress2" className="form-field--full">
+                <FormField label="Address line 2" htmlFor="addAddress2" required error={errors.addressLine2} className="form-field--full">
                   <input
                     id="addAddress2"
                     name="addressLine2"
@@ -431,11 +489,12 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
                     onChange={(event) => setField("addressLine2", event.target.value)}
                     maxLength={200}
                     autoComplete="address-line2"
-                    placeholder="Area, landmark (optional)"
+                    placeholder="Apartment, area, landmark"
                     disabled={saving}
+                    required
                   />
                 </FormField>
-                <FormField label="City" htmlFor="addCity">
+                <FormField label="City" htmlFor="addCity" required error={errors.city}>
                   <SearchableSelect
                     id="addCity"
                     value={form.city}
@@ -445,9 +504,10 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
                     allowCustom
                     customLabel="Use city"
                     disabled={saving}
+                    required
                   />
                 </FormField>
-                <FormField label="State" htmlFor="addState">
+                <FormField label="State" htmlFor="addState" required error={errors.state}>
                   <SearchableSelect
                     id="addState"
                     value={form.state}
@@ -457,9 +517,10 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
                     allowCustom
                     customLabel="Use state"
                     disabled={saving}
+                    required
                   />
                 </FormField>
-                <FormField label="Country" htmlFor="addCountry">
+                <FormField label="Country" htmlFor="addCountry" required error={errors.country}>
                   <SearchableSelect
                     id="addCountry"
                     value={form.country}
@@ -469,9 +530,10 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
                     allowCustom
                     customLabel="Use country"
                     disabled={saving}
+                    required
                   />
                 </FormField>
-                <FormField label="Postal / ZIP code" htmlFor="addPostal">
+                <FormField label="Postal / ZIP code" htmlFor="addPostal" required error={errors.postalCode}>
                   <input
                     id="addPostal"
                     name="postalCode"
@@ -482,6 +544,7 @@ export default function AdminAddAccountModal({ initialRole = "student", onClose,
                     maxLength={20}
                     autoComplete="postal-code"
                     disabled={saving}
+                    required
                   />
                 </FormField>
               </div>

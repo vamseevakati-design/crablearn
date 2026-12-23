@@ -104,7 +104,7 @@ export default function RegistrationFields({ prefix = "educator", variant = "ful
 
   return (
     <form className="edu-registration-form" onSubmit={onSubmit}>
-      <FormSection title="Personal details" description="Fields marked * are required. Provide at least one phone number or email.">
+      <FormSection title="Personal details" description="All fields are required.">
         <div className="form-grid">
           <FormField label="First name" htmlFor={ids.firstName} required>
             <input id={ids.firstName} name="first_name" type="text" className="form-control" placeholder="First name" autoComplete="given-name" required />
@@ -115,8 +115,8 @@ export default function RegistrationFields({ prefix = "educator", variant = "ful
           <FormField label="Email" htmlFor={ids.email} required>
             <input id={ids.email} name="email" type="email" className="form-control" placeholder="you@example.com" autoComplete="email" required />
           </FormField>
-          <FormField label="Phone number" htmlFor={ids.phone}>
-            <PhoneInput id={ids.phone} name="phone" defaultCountry="IN" placeholder="Phone number" />
+          <FormField label="Phone number" htmlFor={ids.phone} required>
+            <PhoneInput id={ids.phone} name="phone" defaultCountry="IN" placeholder="Phone number" required />
           </FormField>
         </div>
       </FormSection>
@@ -151,17 +151,18 @@ export default function RegistrationFields({ prefix = "educator", variant = "ful
       ) : null}
 
       {isStudentFull ? (
-        <FormSection title="Student details" description="Optional — helps us place the student with the right educator.">
+        <FormSection title="Student details" description="Helps us place the student with the right educator.">
           <div className="form-grid">
-            <FormField label="Date of birth" htmlFor={ids.dob} hint="DD-MM-YYYY">
-              <DateInput id={ids.dob} name="dob" defaultValue="" />
+            <FormField label="Date of birth" htmlFor={ids.dob} hint="DD-MM-YYYY" required>
+              <DateInput id={ids.dob} name="dob" defaultValue="" required />
             </FormField>
-            <FormField label="Gender" htmlFor={ids.gender}>
+            <FormField label="Gender" htmlFor={ids.gender} required>
               <SearchableSelect
                 id={ids.gender}
                 name="gender"
                 options={GENDER_OPTIONS}
                 placeholder="Select gender"
+                required
               />
             </FormField>
           </div>
@@ -173,8 +174,8 @@ export default function RegistrationFields({ prefix = "educator", variant = "ful
           <FormField label="Address line 1" htmlFor={ids.address1} required className="form-field--full">
             <input id={ids.address1} name="address_line1" type="text" className="form-control" placeholder="Street address" autoComplete="address-line1" required />
           </FormField>
-          <FormField label="Address line 2" htmlFor={ids.address2} className="form-field--full">
-            <input id={ids.address2} name="address_line2" type="text" className="form-control" placeholder="Apartment, area, landmark" autoComplete="address-line2" />
+          <FormField label="Address line 2" htmlFor={ids.address2} required className="form-field--full">
+            <input id={ids.address2} name="address_line2" type="text" className="form-control" placeholder="Apartment, area, landmark" autoComplete="address-line2" required />
           </FormField>
           <FormField label="Country" htmlFor={ids.country} required>
             <SearchableSelect
