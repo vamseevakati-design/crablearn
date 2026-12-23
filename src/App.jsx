@@ -1539,6 +1539,7 @@ function App() {
   const learnerName = currentUser?.full_name || currentUser?.name || "Learner";
   const currentLoginIdentifier = currentUser?.phone || currentUser?.loginId || currentUser?.full_name || "";
   const roleLabel = formatPortalRoleLabel(currentUserRole || activePortalRole);
+  const learnerInitials = String(learnerName || roleLabel || "U").trim().split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase() || "U";
   const usesLargeJunnuRoom = activeMeeting
     ? normalizeMeetingKind(activeMeeting.kind) === "o2m" || (Array.isArray(activeMeeting.participant_ids) && activeMeeting.participant_ids.length > 2)
     : false;
@@ -4398,12 +4399,6 @@ function App() {
               </div>
             ) : null}
             {showMarketingContent ? <a className="nav-link" href="#contact" onClick={(event) => handleHomeHashNav(event, "contact")}>Contact</a> : null}
-            {showMarketingContent && currentUser && ["student", "teacher"].includes(currentUserRole) ? (
-              <button className="nav-link nav-button portal-return-link" type="button" onClick={() => returnToPortal(currentUserRole)}>
-                <span className="portal-return-arrow" aria-hidden="true">←</span>
-                <span>{`Back to ${formatPortalRoleLabel(currentUserRole)} portal`}</span>
-              </button>
-            ) : null}
             {showMarketingContent ? (
               <div className="menu-anchor">
                 <button className="nav-link nav-button" type="button" onClick={() => setOpenNav((v) => (v === "more" ? null : "more"))}>
@@ -4450,7 +4445,29 @@ function App() {
                 </svg>
               </a>
             ) : null}
-            {currentUser ? <div className="session-pill">{roleLabel} signed in</div> : null}
+            {currentUser && ["student", "teacher"].includes(currentUserRole) ? (
+              <button
+                className="home-account-chip"
+                type="button"
+                onClick={() => returnToPortal(currentUserRole)}
+                title={`${learnerName} — back to ${roleLabel} portal`}
+                aria-label={`${learnerName}, ${roleLabel}. Back to ${roleLabel} portal.`}
+              >
+                <span className="home-account-avatar" aria-hidden="true">{learnerInitials}</span>
+                <span className="home-account-copy">
+                  <strong>{learnerName}</strong>
+                  <small><span className="home-account-arrow" aria-hidden="true">←</span> {roleLabel} · Back to portal</small>
+                </span>
+              </button>
+            ) : currentUser ? (
+              <div className="home-account-chip home-account-chip--static" title={`${roleLabel} signed in`}>
+                <span className="home-account-avatar" aria-hidden="true">{learnerInitials}</span>
+                <span className="home-account-copy">
+                  <strong>{learnerName}</strong>
+                  <small>{roleLabel} · Signed in</small>
+                </span>
+              </div>
+            ) : null}
             {currentUser ? <NotificationInbox subscriber={currentUser} /> : null}
             {currentUser ? (
               <PushNotificationControls
@@ -4468,7 +4485,7 @@ function App() {
           </div>
         </div>
 
-        {authMessage && portalScreen !== "admin-dashboard" ? (
+        {authMessage && portalScreen !== "admin-dashboard" && !(portalScreen === "home" && currentUser) ? (
           <div className="auth-feedback" role="status" aria-live="polite">{authMessage}</div>
         ) : null}
 
@@ -5345,8 +5362,8 @@ function App() {
                   />
                 ) : null}
                 <div className="educator-workspace-account">
-                  <span>{isEducatorWorkspace ? "Educator signed in" : "Student signed in"}</span>
-                  <strong>{`Welcome back, ${learnerName}.`}</strong>
+                  <strong>{learnerName}</strong>
+                  <span>{roleLabel} workspace</span>
                   <button type="button" onClick={handleLogout}>Sign out</button>
                 </div>
               </div>

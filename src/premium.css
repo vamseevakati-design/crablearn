@@ -140,26 +140,93 @@ img {
   color: var(--premium-orange-strong);
 }
 
-.site-header .portal-return-link {
+.site-header .home-account-chip {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  padding: 0.42rem 0.82rem;
+  gap: 0.55rem;
+  min-height: 2.5rem;
+  padding: 0.3rem 0.8rem 0.3rem 0.35rem;
   border: 1px solid #a7f3d0;
+  border-radius: 999px;
   background: #ecfdf5;
   color: #065f46;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.site-header .home-account-chip:hover {
+  background: #d1fae5;
+  border-color: #6ee7b7;
+  transform: translateY(-1px);
+  box-shadow: 0 12px 24px -18px rgba(6, 95, 70, 0.65);
+}
+
+.site-header .home-account-chip:focus-visible {
+  outline: 2px solid #0f766e;
+  outline-offset: 2px;
+}
+
+.site-header .home-account-chip--static {
+  cursor: default;
+}
+
+.site-header .home-account-chip--static:hover {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  transform: none;
+  box-shadow: none;
+}
+
+.site-header .home-account-avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #0f766e, #065f46);
+  color: #ffffff;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+
+.site-header .home-account-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.08rem;
+  min-width: 0;
+  line-height: 1.12;
+}
+
+.site-header .home-account-copy strong {
+  max-width: 11.5rem;
+  overflow: hidden;
+  color: #064e3b;
+  font-family: var(--font-body);
+  font-size: 0.82rem;
   font-weight: 700;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.site-header .portal-return-link:hover {
-  background: #d1fae5;
-  border-color: #6ee7b7;
-  color: #064e3b;
+.site-header .home-account-copy small {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.22rem;
+  color: #0f766e;
+  font-family: var(--font-body);
+  font-size: 0.67rem;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
-.site-header .portal-return-arrow {
-  font-size: 1.05em;
+.site-header .home-account-arrow {
+  font-size: 0.86rem;
+  font-weight: 700;
   line-height: 1;
 }
 
