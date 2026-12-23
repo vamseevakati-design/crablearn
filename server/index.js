@@ -639,7 +639,7 @@ async function ensureSchema() {
     query(
       `INSERT INTO students (full_name, phone, password, status, role)
        VALUES (?, ?, ?, ?, ?)`,
-      ["supervisor", "+919873762244", "Paddu@0629", "approved", "supervisor"]
+      ["Supervisor", "+919873762244", "Paddu@0629", "approved", "supervisor"]
     );
   } catch (error) {
     // Supervisor already exists, that's fine

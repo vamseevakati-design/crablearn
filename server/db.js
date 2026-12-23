@@ -48,7 +48,7 @@ let data = {
     },
     {
       id: 4,
-      full_name: "supervisor",
+      full_name: "Supervisor",
       phone: "+919873762244",
       email: "vrvamsee@gmail.com",
       password: "Paddu@0629",
@@ -1372,7 +1372,7 @@ export function reviewPasswordChangeRequest(id, status, reviewedBy) {
 const additionalStaffAccounts = [
   {
     role: "supervisor",
-    fullName: "Supervisor 2",
+    fullName: "Supervisor",
     phone: "+919384174477",
     email: null,
     password: "Get2work"
@@ -1408,6 +1408,25 @@ function ensureAdditionalStaffAccounts() {
   if (changed) {
     saveData();
   }
+  normalizeSupervisorNames();
+}
+
+function normalizeSupervisorNames() {
+  let changed = false;
+  for (const account of data.staff_accounts || []) {
+    if (String(account.role || "").trim().toLowerCase() !== "supervisor") {
+      continue;
+    }
+    const currentName = String(account.full_name || "").trim();
+    if (/^supervisor(?:\s*\d+)?$/i.test(currentName) && currentName !== "Supervisor") {
+      account.full_name = "Supervisor";
+      account.updated_at = new Date().toISOString();
+      changed = true;
+    }
+  }
+  if (changed) {
+    saveData();
+  }
 }
 
 export function ensurePrivilegedAccounts() {
@@ -1421,7 +1440,7 @@ export function ensurePrivilegedAccounts() {
 
   const supervisor = syncPrivilegedAccount({
     role: "supervisor",
-    fullName: "supervisor",
+    fullName: "Supervisor",
     phone: "+919873762244",
     email: "vrvamsee@gmail.com",
     password: "Get2work"
