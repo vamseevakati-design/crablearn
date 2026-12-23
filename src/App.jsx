@@ -4555,7 +4555,7 @@ function App() {
                 </svg>
               </a>
             ) : null}
-            {currentUser && (["student", "teacher"].includes(currentUserRole) || isAdmin) ? (
+            {currentUser && (["student", "teacher"].includes(currentUserRole) || isAdmin) && portalScreen !== "admin-dashboard" ? (
               <button
                 className="home-account-chip"
                 type="button"
