@@ -12,7 +12,8 @@ import {
   junnuLeave,
   junnuPoll,
   junnuSaveSnapshot,
-  junnuSignal
+  junnuSignal,
+  listActiveJunnuDirectRooms
 } from "./junnu.js";
 import { attachJunnuWs } from "./junnuWs.js";
 import { directJunnuJoin, directJunnuLeave, directJunnuPoll, directJunnuSignal } from "./junnuDirectDb.js";
@@ -2062,6 +2063,76 @@ app.post("/api/classes/mine", async (req, res) => {
   return res.json({ ok: true, classes, assignments: getAssignmentsForUser(actor) });
 });
 
+async function listActiveInstantRoomRows() {
+  const memoryRows = listActiveJunnuDirectRooms();
+  if (!isAuthDbConfigured()) {
+    return memoryRows;
+  }
+  const dbRows = await listActiveDirectRooms();
+  return dbRows.length ? dbRows : memoryRows;
+}
+
+function hydrateInstantLiveRoom(row, assignment) {
+  if (!assignment?.student || !assignment?.teacher) {
+    return null;
+  }
+  const nowIso = new Date().toISOString();
+  const activeNames = Array.isArray(row.names) ? row.names.filter(Boolean) : [];
+  const subject = String(assignment.teacher?.specialization || "").trim() || "Instant live class";
+  return {
+    id: assignment.id,
+    meeting_id: null,
+    room_id: String(row.room_id || `Direct-${assignment.id}`),
+    kind: "o2o",
+    subject,
+    title: subject,
+    mode_label: "o2o",
+    platform: "Junnu",
+    starts_at: nowIso,
+    started_at: nowIso,
+    status: "live",
+    duration_min: 60,
+    student_id: assignment.student_id,
+    teacher_id: assignment.teacher_id,
+    student: assignment.student,
+    teacher: assignment.teacher,
+    participant_ids: [assignment.student_id, assignment.teacher_id].filter(Boolean),
+    active_peer_count: Number(row.peer_count) || activeNames.length,
+    active_names: activeNames,
+    last_seen: row.last_seen,
+    instant: true
+  };
+}
+
+app.post("/api/classes/live-rooms", async (req, res) => {
+  const { phone, identifier, password } = req.body ?? {};
+  const loginId = String(phone || identifier || "").trim();
+  const actor = (loginId && password ? authenticateStudent(loginId, String(password)) : null)
+    || await resolveSessionAccount(req);
+  if (!actor) {
+    return res.status(401).json({ ok: false, message: "Invalid login credentials." });
+  }
+  const role = String(actor.role || "").toLowerCase();
+  if (!["student", "teacher", "admin", "supervisor"].includes(role)) {
+    return res.status(403).json({ ok: false, message: "Only students, educators, and supervisors can view live classrooms." });
+  }
+  try {
+    await refreshAssignmentsCache(true);
+    const activeRows = await listActiveInstantRoomRows();
+    const assignments = getAssignmentsForUser(actor);
+    const rooms = activeRows.map((row) => {
+      const match = String(row.room_id || "").match(/^Direct-(\d+)$/i);
+      const assignmentId = match ? Number(match[1]) : 0;
+      const assignment = assignments.find((item) => Number(item.id) === assignmentId);
+      return hydrateInstantLiveRoom(row, assignment);
+    }).filter(Boolean);
+    return res.json({ ok: true, rooms });
+  } catch (error) {
+    console.error("Live classroom list failed:", error.message);
+    return res.status(500).json({ ok: false, message: "Could not load live classrooms." });
+  }
+});
+
 app.post("/api/meetings", async (req, res) => {
   const { phone, identifier, password, title, kind, startsAt, durationMin, platform, joinUrl, studentIds, teacherIds, recurrence, occurrences } = req.body ?? {};
   const loginId = String(phone || identifier || "").trim();
@@ -2071,31 +2142,20 @@ app.post("/api/meetings", async (req, res) => {
     return res.status(401).json({ ok: false, message: "Invalid login credentials." });
   }
   const role = String(actor.role || "").toLowerCase();
-  if (!["student", "teacher", "admin", "supervisor"].includes(role)) {
-    return res.status(403).json({ ok: false, message: "Only students, educators, and supervisors can schedule calls." });
+  if (role === "student") {
+    return res.status(403).json({ ok: false, message: "Students cannot schedule classes. Join a class when your educator starts or schedules one." });
+  }
+  if (!["teacher", "admin", "supervisor"].includes(role)) {
+    return res.status(403).json({ ok: false, message: "Only educators and supervisors can schedule calls." });
   }
   try {
     const assignments = getAssignmentsForUser(actor);
     const assignedStudentIds = assignments.map((item) => Number(item.student_id));
-    const assignedTeacherIds = assignments.map((item) => Number(item.teacher_id));
     const normalizedKind = normalizeMeetingKind(kind);
     const nextStudentIds = Array.isArray(studentIds) ? studentIds : [studentIds];
-    const nextTeacherIds = role === "student"
-      ? [actor.id]
-      : role === "teacher"
+    const nextTeacherIds = role === "teacher"
       ? (normalizedKind === "o2m" ? [actor.id] : [actor.id, ...(Array.isArray(teacherIds) ? teacherIds : [])])
       : (Array.isArray(teacherIds) ? teacherIds : [teacherIds]);
-    if (role === "student") {
-      if (normalizedKind !== "o2o") {
-        return res.status(400).json({ ok: false, message: "Students can schedule o2o Junnu calls only." });
-      }
-      const requestedTeacherIds = Array.isArray(teacherIds) ? teacherIds : [teacherIds];
-      if (requestedTeacherIds.length !== 1 || !assignedTeacherIds.includes(Number(requestedTeacherIds[0]))) {
-        return res.status(403).json({ ok: false, message: "You can only schedule with an educator mapped to your account." });
-      }
-      nextStudentIds.splice(0, nextStudentIds.length, actor.id);
-      nextTeacherIds.splice(0, nextTeacherIds.length, Number(requestedTeacherIds[0]));
-    }
     if (role === "teacher") {
       const allowed = new Set(assignedStudentIds);
       if (nextStudentIds.some((id) => !allowed.has(Number(id)))) {
@@ -2798,40 +2858,13 @@ app.post("/api/admin/live-rooms", async (req, res) => {
   }
   try {
     await refreshAssignmentsCache(true);
-    const activeRows = await listActiveDirectRooms();
+    const activeRows = await listActiveInstantRoomRows();
     const assignments = listAssignments();
-    const nowIso = new Date().toISOString();
     const rooms = activeRows.map((row) => {
-      const roomId = String(row.room_id || "");
-      const match = roomId.match(/^Direct-(\d+)$/i);
+      const match = String(row.room_id || "").match(/^Direct-(\d+)$/i);
       const assignmentId = match ? Number(match[1]) : 0;
       const assignment = assignments.find((item) => Number(item.id) === assignmentId);
-      if (!assignment || !assignment.student || !assignment.teacher) {
-        return null;
-      }
-      const activeNames = Array.isArray(row.names) ? row.names.filter(Boolean) : [];
-      return {
-        id: assignment.id,
-        meeting_id: null,
-        room_id: roomId,
-        kind: "o2o",
-        subject: "Instant live class",
-        title: "Instant live class",
-        mode_label: "o2o",
-        platform: "Junnu",
-        starts_at: nowIso,
-        started_at: nowIso,
-        status: "live",
-        duration_min: 60,
-        student_id: assignment.student_id,
-        teacher_id: assignment.teacher_id,
-        student: assignment.student,
-        teacher: assignment.teacher,
-        participant_ids: [assignment.student_id, assignment.teacher_id].filter(Boolean),
-        active_peer_count: Number(row.peer_count) || activeNames.length,
-        active_names: activeNames,
-        last_seen: row.last_seen
-      };
+      return hydrateInstantLiveRoom(row, assignment);
     }).filter(Boolean);
     return res.json({ ok: true, rooms });
   } catch (error) {
