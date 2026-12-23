@@ -323,7 +323,7 @@ body {
 .page-fit .portal-section,
 .page-fit .accounts-page,
 .page-fit .accounts-section,
-.page-fit main > * {
+.page-fit main:not(.bbb-main) > * {
   flex: 1 1 auto;
   min-height: 0;
   overflow-x: hidden;
