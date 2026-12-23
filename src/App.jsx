@@ -1560,7 +1560,8 @@ function App() {
   const [nowTick, setNowTick] = useState(() => Date.now());
   const isAdmin = isPrivilegedAccount(currentUserRole);
   const canScheduleClasses = ["student", "teacher"].includes(currentUserRole) || isAdmin;
-  const learnerName = currentUser?.full_name || currentUser?.name || "Learner";
+  const rawLearnerName = currentUser?.full_name || currentUser?.name || "Learner";
+  const learnerName = currentUserRole === "supervisor" && /^supervisor(?:\s*\d+)?$/i.test(String(rawLearnerName).trim()) ? "Supervisor" : rawLearnerName;
   const currentLoginIdentifier = currentUser?.phone || currentUser?.loginId || currentUser?.full_name || "";
   const roleLabel = formatPortalRoleLabel(currentUserRole || activePortalRole);
   const learnerInitials = String(learnerName || roleLabel || "U").trim().split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase() || "U";
