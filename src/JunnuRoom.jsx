@@ -256,6 +256,7 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
   const videoBackgroundRef = useRef("none");
   const shareModeRef = useRef("camera");
   const presenterRef = useRef(null);
+  const meetingMenuRef = useRef(null);
   const statusLockRef = useRef(0);
   const roomTokenRef = useRef("");
   const sendBoardRef = useRef(async () => {});
@@ -356,6 +357,28 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
     setReactionBurst((current) => [...current.slice(-5), { id: `${peerIdRef.current || "me"}-${Date.now()}`, emoji, name: displayName }]);
     setReactionPickerOpen(false);
   }
+
+  useEffect(() => {
+    if (!meetingMenuOpen) {
+      return undefined;
+    }
+    const handlePointerDown = (event) => {
+      if (meetingMenuRef.current && !meetingMenuRef.current.contains(event.target)) {
+        setMeetingMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setMeetingMenuOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [meetingMenuOpen]);
 
   useEffect(() => {
     if (!reactionBurst.length) {
@@ -1912,14 +1935,20 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
             <strong>{title || "Junnu class"}</strong>
             <span aria-hidden="true">⌄</span>
           </div>
-          <div className="bbb-topbar-actions">
-            <button className="bbb-menu-btn" type="button" title="Meeting options" aria-label="Meeting options" aria-expanded={meetingMenuOpen} onClick={() => setMeetingMenuOpen((open) => !open)}><MoreVertical size={20} /></button>
+          <div className="bbb-topbar-actions" ref={meetingMenuRef}>
+            <button className="bbb-menu-btn" type="button" title="Meeting options" aria-label="Meeting options" aria-haspopup="menu" aria-expanded={meetingMenuOpen} onClick={() => setMeetingMenuOpen((open) => !open)}><MoreVertical size={19} /></button>
             <button className="bbb-leave-top" type="button" onClick={onLeave}><PhoneOff size={18} /><span>Leave</span></button>
             {meetingMenuOpen ? (
-              <div className="bbb-meeting-menu" role="menu">
-                {invite?.link ? <button type="button" onClick={() => { copyInviteLink(); setMeetingMenuOpen(false); }}><Paperclip size={15} /> {inviteCopied ? "Invite link copied" : "Copy invite link"}</button> : null}
-                <button type="button" onClick={() => { setWorkspace(workspace === "notes" ? "video" : "notes"); setMeetingMenuOpen(false); }}>{workspace === "notes" ? "Switch to video gallery" : "Open whiteboard"}</button>
-                <button type="button" onClick={() => { setMeetingMenuOpen(false); onLeave?.(); }}>Leave meeting</button>
+              <div className="bbb-meeting-menu" role="menu" aria-label="Meeting options">
+                {invite?.link ? (
+                  <>
+                    <button className="bbb-menu-item" type="button" role="menuitem" onClick={() => { copyInviteLink(); setMeetingMenuOpen(false); }}><Paperclip size={15} /><span>{inviteCopied ? "Invite link copied" : "Copy invite link"}</span></button>
+                    <div className="bbb-menu-sep" role="none" />
+                  </>
+                ) : null}
+                <button className="bbb-menu-item" type="button" role="menuitem" onClick={() => { setWorkspace(workspace === "notes" ? "video" : "notes"); setMeetingMenuOpen(false); }}><LayoutPanelTop size={15} /><span>{workspace === "notes" ? "Switch to video gallery" : "Open whiteboard"}</span></button>
+                <div className="bbb-menu-sep" role="none" />
+                <button className="bbb-menu-item bbb-menu-item--danger" type="button" role="menuitem" onClick={() => { setMeetingMenuOpen(false); onLeave?.(); }}><PhoneOff size={15} /><span>Leave meeting</span></button>
               </div>
             ) : null}
           </div>
