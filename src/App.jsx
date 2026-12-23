@@ -1345,6 +1345,7 @@ function App() {
   const [securityBusy, setSecurityBusy] = useState(false);
   const whyViewportRef = useRef(null);
   const sessionPasswordRef = useRef(initialPortalSession?.password || "");
+  const skipInitialClassRefreshRef = useRef(false);
   const [pushSessionToken, setPushSessionToken] = useState(initialPortalSession?.sessionToken || "");
   const [currentUser, setCurrentUser] = useState(initialPortalSession?.user || null);
   const [mappedRoster, setMappedRoster] = useState(initialPortalSession?.assignments || []);
@@ -1375,6 +1376,7 @@ function App() {
   const [adminRosterSyncing, setAdminRosterSyncing] = useState(false);
   const [assignmentMessage, setAssignmentMessage] = useState("Load users, then map a student with an educator.");
   const [authMessage, setAuthMessage] = useState("");
+  const [loginBusy, setLoginBusy] = useState(false);
   const [adminPassword, setAdminPassword] = useState(() => (
     isPrivilegedAccount(initialPortalSession?.user?.role) ? String(initialPortalSession?.password || "") : ""
   ));
@@ -2072,6 +2074,10 @@ function App() {
     if (!sessionPasswordRef.current && !pushSessionToken) {
       return;
     }
+    if (skipInitialClassRefreshRef.current) {
+      skipInitialClassRefreshRef.current = false;
+      return;
+    }
     loadMyClasses(currentLoginIdentifier, sessionPasswordRef.current, pushSessionToken);
   }, [portalScreen, currentUser?.id]);
 
@@ -2212,6 +2218,10 @@ function App() {
 
   async function handleLoginSubmit(event) {
     event.preventDefault();
+    if (loginBusy) {
+      return;
+    }
+    setLoginBusy(true);
     const form = event.currentTarget;
     const formData = new FormData(event.currentTarget);
     const phone = addCountryCode(String(formData.get("phone") || loginIdentifier || "").trim(), String(formData.get("countryCode") || "+91"));
@@ -2247,6 +2257,9 @@ function App() {
       setLoginTotpRequired(false);
       const signedInUser = payload.student || payload.user || null;
       const signedInRole = String(signedInUser?.role || "").toLowerCase();
+      if (["student", "teacher"].includes(signedInRole)) {
+        skipInitialClassRefreshRef.current = true;
+      }
 
       setCurrentUser(signedInUser);
       setPushSessionToken(String(payload.sessionToken || ""));
@@ -2256,7 +2269,6 @@ function App() {
       }
       setMappedRoster(Array.isArray(payload.assignments) ? payload.assignments : []);
       setClassPack(payload.classes || { month_label: "", eligible: 0, pending: 0, sessions: [] });
-      loadMyClasses(phone, password, String(payload.sessionToken || ""));
       setAuthMessage(payload.message || "Signed in successfully.");
       setLoginMessage(payload.message || "Signed in successfully.");
       const privileged = isPrivilegedAccount(signedInRole);
@@ -2294,6 +2306,8 @@ function App() {
       setLoginIdentifier("");
     } catch (error) {
       setAuthMessage("Login service is unavailable. Please check the API server and try again.");
+    } finally {
+      setLoginBusy(false);
     }
   }
 
@@ -2324,6 +2338,9 @@ function App() {
       setCurrentUser(signedInUser);
       setPushSessionToken(String(payload.sessionToken || ""));
       sessionPasswordRef.current = "";
+      if (["student", "teacher"].includes(signedInRole)) {
+        skipInitialClassRefreshRef.current = true;
+      }
       setMappedRoster(Array.isArray(payload.assignments) ? payload.assignments : []);
       setClassPack(payload.classes || { month_label: "", eligible: 0, pending: 0, sessions: [] });
       setAuthMessage(payload.message || "Signed in with Google.");
@@ -5304,7 +5321,9 @@ function App() {
                             <input id="portalLoginTotp" name="totpCode" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="6-digit code from your app" required />
                           </>
                         ) : null}
-                        <button className="button portal-button blue" type="submit">Continue</button>
+                        <button className="button portal-button blue" type="submit" disabled={loginBusy} aria-busy={loginBusy}>
+                          {loginBusy ? <><span className="form-spinner" aria-hidden="true" /> Signing in...</> : "Continue"}
+                        </button>
                         {googleSignInAvailable ? (
                           <>
                             <div className="auth-or-divider" aria-hidden="true"><span>or</span></div>

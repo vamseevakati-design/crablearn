@@ -806,12 +806,15 @@ app.post("/api/auth/login", async (req, res) => {
           }
           return res.status(403).json({ ok: false, message: "Your account is awaiting approval from admin or supervisor." });
         }
-        const totpChallenge = await loginTotpChallenge({
+        const totpPromise = loginTotpChallenge({
           source: "postgres",
           role: requestedRole,
           id: account.id,
           totpCode
         });
+        const assignments = getAssignmentsForUser(account);
+        const classes = getClassesForUser(account);
+        const totpChallenge = await totpPromise;
         if (totpChallenge) {
           return res.status(totpChallenge.status).json(totpChallenge.body);
         }
@@ -820,8 +823,8 @@ app.post("/api/auth/login", async (req, res) => {
           message: `Welcome back, ${account.full_name}.`,
           student: sanitizeStudent(account),
           sessionToken: issueOptionalPushSessionToken(account, { accountSource: "postgres", loginProvider: "password" }),
-          assignments: getAssignmentsForUser(account),
-          classes: getClassesForUser(account)
+          assignments,
+          classes
         });
       }
     }
@@ -853,12 +856,15 @@ app.post("/api/auth/login", async (req, res) => {
       });
     }
 
-    const totpChallenge = await loginTotpChallenge({
+    const totpPromise = loginTotpChallenge({
       source: "local",
       role: student.role,
       id: student.id,
       totpCode
     });
+    const assignments = getAssignmentsForUser(student);
+    const classes = getClassesForUser(student);
+    const totpChallenge = await totpPromise;
     if (totpChallenge) {
       return res.status(totpChallenge.status).json(totpChallenge.body);
     }
@@ -868,8 +874,8 @@ app.post("/api/auth/login", async (req, res) => {
       message: `Welcome back, ${student.full_name}.`,
       student: sanitizeStudent(student),
       sessionToken: issueOptionalPushSessionToken(student, { accountSource: "local", loginProvider: "password" }),
-      assignments: getAssignmentsForUser(student),
-      classes: getClassesForUser(student)
+      assignments,
+      classes
     });
   } catch (error) {
     console.error("Login error:", error);
