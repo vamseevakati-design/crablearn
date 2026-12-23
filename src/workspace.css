@@ -157,6 +157,31 @@
   font-weight: 800;
 }
 
+.ws2-nav-divider {
+  height: 1px;
+  margin: 0.45rem 0.35rem 0.15rem;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.ws2-nav-item--site {
+  color: rgba(205, 230, 248, 0.72);
+}
+
+.ws2-nav-item--site:hover {
+  color: #ffffff;
+}
+
+.ws2-nav-item--site .ws2-nav-external {
+  margin-left: auto;
+  opacity: 0.55;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.ws2-nav-item--site:hover .ws2-nav-external {
+  opacity: 1;
+  transform: translate(2px, -2px);
+}
+
 .ws2-sidebar-foot {
   display: grid;
   gap: 0.6rem;
@@ -210,8 +235,7 @@
   font-size: 0.6rem;
 }
 
-.ws2-signout,
-.ws2-back-link {
+.ws2-signout {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -233,16 +257,6 @@
 
 .ws2-signout:hover {
   background: rgba(248, 113, 113, 0.2);
-}
-
-.ws2-back-link {
-  border: 0;
-  background: transparent;
-  color: rgba(203, 226, 244, 0.65);
-}
-
-.ws2-back-link:hover {
-  color: #ffffff;
 }
 
 .ws2-main {
@@ -1421,6 +1435,11 @@
     display: none;
   }
 
+  .ws2-nav-divider,
+  .ws2-nav-item--site {
+    display: none;
+  }
+
   .ws2-nav-item {
     width: auto;
     min-height: 2.25rem;
@@ -1443,8 +1462,7 @@
     margin: 0 0 0 auto;
   }
 
-  .ws2-user-card,
-  .ws2-back-link {
+  .ws2-user-card {
     display: none;
   }
 
@@ -1974,8 +1992,7 @@
     padding: 0.5rem;
   }
 
-  .ws2-signout,
-  .ws2-back-link {
+  .ws2-signout {
     min-height: 2rem;
   }
 

@@ -303,7 +303,6 @@ label {
   font-weight: var(--weight-button) !important;
 }
 
-.ws2-back-link,
 .ws2-signout {
   font-family: var(--font-nav) !important;
   font-size: var(--text-nav) !important;

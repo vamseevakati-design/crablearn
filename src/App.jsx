@@ -1,5 +1,5 @@
 import { Fragment, Suspense, lazy, useMemo, useState, useEffect, useRef } from "react";
-import { Users, GraduationCap, CalendarDays, GitBranch, Inbox, ShieldCheck, Wallet, BellRing, Wrench, Sparkles, RefreshCw, LayoutDashboard, Video, CalendarPlus, History, LogOut, ArrowRight, PlayCircle, Clock3, Presentation, Settings } from "lucide-react";
+import { Users, GraduationCap, CalendarDays, GitBranch, Inbox, ShieldCheck, Wallet, BellRing, Wrench, Sparkles, RefreshCw, LayoutDashboard, Video, CalendarPlus, History, LogOut, ArrowRight, ArrowUpRight, Globe, PlayCircle, Clock3, Presentation, Settings } from "lucide-react";
 import AccountsPage from "./AccountsPage";
 import ErrorBoundary from "./ErrorBoundary";
 import JunnuRoom from "./JunnuRoom";
@@ -4236,6 +4236,12 @@ function App() {
                 </button>
               );
             })}
+            <div className="ws2-nav-divider" role="separator" />
+            <button className="ws2-nav-item ws2-nav-item--site" type="button" onClick={goToHomePage}>
+              <Globe size={18} aria-hidden="true" />
+              <span>Main website</span>
+              <ArrowUpRight size={14} className="ws2-nav-external" aria-hidden="true" />
+            </button>
           </nav>
           <div className="ws2-sidebar-foot">
             <div className="ws2-user-card">
@@ -4243,7 +4249,6 @@ function App() {
               <div><strong>{learnerName}</strong><small>{roleLabel} · {classPack.month_label || "This month"}</small></div>
             </div>
             <button className="ws2-signout" type="button" onClick={handleLogout}><LogOut size={16} /> Sign out</button>
-            <button className="ws2-back-link" type="button" onClick={goToHomePage}>← Main website</button>
           </div>
         </aside>
         <div className="ws2-main">
