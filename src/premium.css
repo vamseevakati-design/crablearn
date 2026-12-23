@@ -2051,6 +2051,20 @@ img {
     padding: 0.55rem 0.8rem;
   }
 
+  .site-header .home-account-chip {
+    gap: 0;
+    min-height: 0;
+    padding: 0.22rem;
+  }
+
+  .site-header .home-account-copy {
+    display: none;
+  }
+
+  .site-header .login-register-btn {
+    white-space: nowrap;
+  }
+
   .site-header .brand-word {
     font-size: 1.22rem;
   }

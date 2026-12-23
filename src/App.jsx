@@ -4456,7 +4456,7 @@ function App() {
                 <span className="home-account-avatar" aria-hidden="true">{learnerInitials}</span>
                 <span className="home-account-copy">
                   <strong>{learnerName}</strong>
-                  <small><span className="home-account-arrow" aria-hidden="true">←</span> {roleLabel} · Back to portal</small>
+                  <small><span className="home-account-arrow" aria-hidden="true">←</span> {`Back to ${roleLabel} portal`}</small>
                 </span>
               </button>
             ) : currentUser ? (
