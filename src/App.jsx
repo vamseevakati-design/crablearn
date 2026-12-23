@@ -600,6 +600,25 @@ function readLastPortalView(role, userId) {
   return "dashboard";
 }
 
+const ADMIN_WORKSPACE_TAB_IDS = ["people", "classes", "mappings", "requests", "approvals", "push", "accounts", "tools"];
+
+function getAdminTabFromSearch(search = "") {
+  try {
+    const tab = new URLSearchParams(search || "").get("tab");
+    return ADMIN_WORKSPACE_TAB_IDS.includes(tab) ? tab : "people";
+  } catch (_error) {
+    return "people";
+  }
+}
+
+function getAdminTabUrl(tab, role = "teacher") {
+  return `${getPortalPathForRole(role)}${tab && tab !== "people" ? `?tab=${tab}` : ""}`;
+}
+
+function lastAdminViewKey(userId) {
+  return `crablearn-last-admin-view:${userId || ""}`;
+}
+
 function RoleArtEducator() {
   return (
     <svg className="role-art" viewBox="0 0 120 120" aria-hidden="true">
@@ -1375,8 +1394,13 @@ function App() {
   const [portalScreen, setPortalScreen] = useState(() => {
     const pathRole = getRoleFromPathname(window.location.pathname);
     const viewScreen = getPortalViewScreen(window.location.search);
-    if (initialPortalSession?.user && ["student", "teacher"].includes(pathRole) && viewScreen) {
-      return viewScreen;
+    if (initialPortalSession?.user && ["student", "teacher"].includes(pathRole)) {
+      if (viewScreen) {
+        return viewScreen;
+      }
+      if (isPrivilegedAccount(initialPortalSession.user.role)) {
+        return "admin-dashboard";
+      }
     }
     return getPublicScreenFromPath(window.location.pathname);
   });
@@ -1482,7 +1506,7 @@ function App() {
   const [adminClassSearch, setAdminClassSearch] = useState("");
   const [adminClassPage, setAdminClassPage] = useState(1);
   const [adminClassSort, setAdminClassSort] = useState({ key: "starts_at", direction: "desc" });
-  const [adminWorkspaceTab, setAdminWorkspaceTab] = useState("people");
+  const [adminWorkspaceTab, setAdminWorkspaceTab] = useState(() => getAdminTabFromSearch(window.location.search));
   const [adminAccountsRefreshKey, setAdminAccountsRefreshKey] = useState(0);
   const [expandedAdminPersonKey, setExpandedAdminPersonKey] = useState("");
   const [expandedAdminClassKey, setExpandedAdminClassKey] = useState("");
@@ -1894,7 +1918,16 @@ function App() {
           return;
         }
         const viewScreen = getPortalViewScreen(window.location.search);
-        setPortalScreen(viewScreen || (isPrivilegedAccount(currentUser.role) ? "admin-dashboard" : "dashboard"));
+        if (viewScreen) {
+          setPortalScreen(viewScreen);
+          return;
+        }
+        if (isPrivilegedAccount(currentUser.role)) {
+          setAdminWorkspaceTab(getAdminTabFromSearch(window.location.search));
+          setPortalScreen("admin-dashboard");
+          return;
+        }
+        setPortalScreen("dashboard");
         return;
       }
       setRouteRole(null);
@@ -1939,6 +1972,18 @@ function App() {
       // Remembering the last view is a convenience; navigation still works without storage.
     }
   }, [portalScreen, routeRole, currentUser]);
+
+  useEffect(() => {
+    if (!currentUser || !isAdmin || portalScreen !== "admin-dashboard") {
+      return;
+    }
+    const role = ["student", "teacher"].includes(routeRole) ? routeRole : (signInProfiles[activePortalRole] ? activePortalRole : "teacher");
+    try {
+      window.sessionStorage.setItem(lastAdminViewKey(currentUser.id), JSON.stringify({ tab: adminWorkspaceTab, role }));
+    } catch (_error) {
+      // Remembering the last admin tab is a convenience; URL/history navigation still works without storage.
+    }
+  }, [adminWorkspaceTab, activePortalRole, currentUser, isAdmin, portalScreen, routeRole]);
 
   useEffect(() => {
     const path = window.location.pathname;
@@ -1993,6 +2038,7 @@ function App() {
         setAdminWorkspaceTab("push");
         setPortalScreen("admin-dashboard");
         url.searchParams.delete("open");
+        url.searchParams.set("tab", "push");
         window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
       }
     } catch (_error) {
@@ -2301,12 +2347,13 @@ function App() {
   function goToHomePage() {
     const fromPortalRole = getRoleFromPathname(window.location.pathname);
     const fromPortal = ["student", "teacher"].includes(fromPortalRole);
+    const fromAdmin = fromPortal && isPrivilegedAccount(currentUser?.role) && portalScreen === "admin-dashboard";
     setPortalScreen("home");
     setRouteRole(null);
     setSignInMenuOpen(false);
     setHomeSlide(0);
     if (decodeURIComponent(window.location.pathname) !== "/") {
-      window.history.pushState(fromPortal ? { crablearnFromPortal: true, role: fromPortalRole } : {}, "", "/");
+      window.history.pushState(fromPortal ? { crablearnFromPortal: true, role: fromPortalRole, fromAdmin } : {}, "", "/");
     }
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -3091,6 +3138,7 @@ function App() {
   }, [adminRosterMappingSearch, adminRosterMappingSort]);
 
   function openAdminPeople(roleFilter = "all") {
+    syncAdminTabUrl("people");
     setAdminWorkspaceTab("people");
     setAdminPeopleFilter(roleFilter);
     setAdminPeopleStatusFilter("all");
@@ -3105,6 +3153,7 @@ function App() {
       setAdminActionMessage("Accounts is only available to admin and supervisor accounts.");
       return;
     }
+    syncAdminTabUrl(tab);
     setAdminWorkspaceTab(tab);
     setExpandedAdminPersonKey("");
     setExpandedAdminClassKey("");
@@ -3494,8 +3543,12 @@ function App() {
   function goToSignInRoute(role = "student") {
     const nextRole = signInProfiles[role] ? role : "student";
     const nextPath = signInRoutes[nextRole];
-    if (decodeURIComponent(window.location.pathname) !== nextPath || window.location.search) {
-      window.history.pushState({}, "", encodeURI(nextPath));
+    const currentPath = decodeURIComponent(window.location.pathname);
+    const currentTab = new URLSearchParams(window.location.search).get("tab");
+    const preserveTab = currentPath === nextPath && ADMIN_WORKSPACE_TAB_IDS.includes(currentTab);
+    const target = `${encodeURI(nextPath)}${preserveTab ? `?tab=${currentTab}` : ""}`;
+    if (`${window.location.pathname}${window.location.search}` !== target) {
+      window.history.pushState({}, "", target);
     }
     setRouteRole(nextRole);
     if (!currentUser) {
@@ -3522,6 +3575,32 @@ function App() {
     window.scrollTo({ top: 0, left: 0, behavior: "auto" });
   }
 
+  function getAdminPortalRoleForUrl() {
+    const pathRole = getRoleFromPathname(window.location.pathname);
+    if (["student", "teacher"].includes(pathRole)) {
+      return pathRole;
+    }
+    if (signInProfiles[activePortalRole]) {
+      return activePortalRole;
+    }
+    if (signInProfiles[signInRole]) {
+      return signInRole;
+    }
+    return "teacher";
+  }
+
+  function syncAdminTabUrl(tab, options = {}) {
+    const role = ["student", "teacher"].includes(options.role) ? options.role : getAdminPortalRoleForUrl();
+    const target = getAdminTabUrl(tab, role);
+    if (`${window.location.pathname}${window.location.search}` !== target) {
+      if (options.replace) {
+        window.history.replaceState({}, "", target);
+      } else {
+        window.history.pushState({}, "", target);
+      }
+    }
+  }
+
   function openWorkspace(role) {
     if (role === "accounts") {
       if (!canViewAccounts(currentUser?.role)) {
@@ -3534,6 +3613,7 @@ function App() {
     }
     if (role === "admin") {
       goToSignInRoute(activePortalRole === "teacher" ? "teacher" : "student");
+      setAdminWorkspaceTab("people");
       setPortalScreen("admin-dashboard");
       return;
     }
@@ -3578,6 +3658,36 @@ function App() {
     setRouteRole(role);
     setSignInRole(role);
     setPortalScreen(lastScreen);
+    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+  }
+
+  function returnToAdminWorkspace() {
+    if (!currentUser || !isPrivilegedAccount(currentUser.role)) {
+      return;
+    }
+    setSignInMenuOpen(false);
+    setOpenNav(null);
+    const historyState = window.history.state;
+    if (historyState?.fromAdmin) {
+      window.history.back();
+      return;
+    }
+    let saved = null;
+    try {
+      saved = JSON.parse(window.sessionStorage.getItem(lastAdminViewKey(currentUser.id)) || "null");
+    } catch (_error) {
+      saved = null;
+    }
+    const tab = ADMIN_WORKSPACE_TAB_IDS.includes(saved?.tab) ? saved.tab : "people";
+    const role = ["student", "teacher"].includes(saved?.role) ? saved.role : (signInProfiles[activePortalRole] ? activePortalRole : "teacher");
+    const target = getAdminTabUrl(tab, role);
+    if (`${window.location.pathname}${window.location.search}` !== target) {
+      window.history.pushState({}, "", target);
+    }
+    setRouteRole(role);
+    setSignInRole(role);
+    setAdminWorkspaceTab(tab);
+    setPortalScreen("admin-dashboard");
     window.scrollTo({ top: 0, left: 0, behavior: "auto" });
   }
 
@@ -4445,18 +4555,18 @@ function App() {
                 </svg>
               </a>
             ) : null}
-            {currentUser && ["student", "teacher"].includes(currentUserRole) ? (
+            {currentUser && (["student", "teacher"].includes(currentUserRole) || isAdmin) ? (
               <button
                 className="home-account-chip"
                 type="button"
-                onClick={() => returnToPortal(currentUserRole)}
-                title={`${learnerName} — back to ${roleLabel} portal`}
-                aria-label={`${learnerName}, ${roleLabel}. Back to ${roleLabel} portal.`}
+                onClick={isAdmin ? () => returnToAdminWorkspace() : () => returnToPortal(currentUserRole)}
+                title={isAdmin ? `${learnerName} — back to Admin portal` : `${learnerName} — back to ${roleLabel} portal`}
+                aria-label={isAdmin ? `${learnerName}, ${roleLabel}. Back to Admin portal.` : `${learnerName}, ${roleLabel}. Back to ${roleLabel} portal.`}
               >
                 <span className="home-account-avatar" aria-hidden="true">{learnerInitials}</span>
                 <span className="home-account-copy">
                   <strong>{learnerName}</strong>
-                  <small><span className="home-account-arrow" aria-hidden="true">←</span> {`Back to ${roleLabel} portal`}</small>
+                  <small><span className="home-account-arrow" aria-hidden="true">←</span> {isAdmin ? "Back to Admin portal" : `Back to ${roleLabel} portal`}</small>
                 </span>
               </button>
             ) : currentUser ? (
