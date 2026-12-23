@@ -281,7 +281,8 @@ export default function JunnuRoom({ apiBaseUrl, roomId, displayName, identifier,
   const [aiBusy, setAiBusy] = useState(false);
   const [shareMode, setShareMode] = useState("camera");
   const [workspace, setWorkspace] = useState("notes");
-  const [profileOpen, setProfileOpen] = useState(() => (typeof window !== "undefined" ? window.innerWidth > 900 : true));
+  // Keep the meeting stage unobstructed on launch; Profile settings opens only when requested from the meeting rail.
+  const [profileOpen, setProfileOpen] = useState(false);
   const [presenceStatus, setPresenceStatus] = useState("Available");
   const [meetingMenuOpen, setMeetingMenuOpen] = useState(false);
   const [theme, setTheme] = useState("ocean");
