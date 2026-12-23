@@ -4,15 +4,15 @@
 
 Signed-in students and educators now use a dedicated BigBlueButton-inspired workspace instead of the old stacked phone-frame layout.
 
-- Left navigation sidebar: Classes, Classroom, Schedule, History, Security; user card, sign out, and main website link.
+- Left navigation sidebar: Classes, Classroom, History, Security; educators also see Schedule. Students do not get a schedule option. User card, sign out, and main website link.
 - One top bar with the current page title, role/month chip, and push-notification bell (no repeated brand bars, fake browser chrome, duplicated tabs, or mobile bottom tabs).
 - **Classes** dashboard:
-  - Welcome hero with Open classroom / Schedule a class actions
+  - Welcome hero with Open classroom; educators also get Schedule a class. Students get Join a class.
   - Upcoming, pending, eligible, and mapped-people stats
   - Upcoming class list with join controls, or a clean empty state
   - Quick actions and an "Inside the classroom" feature overview
-- **Classroom** screen: upcoming sessions + instant-room launcher for the mapped student/educator.
-- **Schedule** screen: the existing scheduler inside a clean two-column layout with saved sessions and join buttons.
+- **Classroom** screen: educators start an instant room or join a scheduled session. Students only see Join instant live class and Join scheduled class, each labeled with educator - subject, after the educator starts or schedules that class.
+- **Schedule** screen: educators and supervisors set class details. Students cannot open this screen.
 - **History** and **Security** screens: same data and actions, restyled for the workspace shell.
 - Fully responsive: horizontal navigation on mobile, stacked cards, no horizontal overflow at 390px.
 

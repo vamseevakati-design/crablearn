@@ -558,6 +558,8 @@ export function toPublicUser(user) {
     email: user.email || null,
     status: user.status,
     role: user.role,
+    specialization: user.specialization || null,
+    subjects: user.subjects || null,
     created_at: user.created_at
   };
 }
@@ -625,8 +627,16 @@ export async function ensureRosterLoginAccounts(force = false) {
         (String(account.login_id || "").trim().toLowerCase() === loginId.toLowerCase() || Number(account.id) === localId)
       ));
       if (already) {
+        let changed = false;
         if (!already.login_id) {
           already.login_id = loginId;
+          changed = true;
+        }
+        if (!already.specialization && row.specialization) {
+          already.specialization = row.specialization;
+          changed = true;
+        }
+        if (changed) {
           saveData();
         }
         continue;

@@ -329,6 +329,29 @@ export function junnuLeave({ roomId, peerId }) {
   return { ok: true };
 }
 
+export function listActiveJunnuDirectRooms() {
+  const active = [];
+  for (const [roomId, room] of rooms.entries()) {
+    if (!/^Direct-\d+$/i.test(String(roomId || ""))) {
+      continue;
+    }
+    pruneRoom(room, roomId);
+    const live = rooms.get(roomId);
+    if (!live?.peers?.size) {
+      continue;
+    }
+    const peers = [...live.peers.values()];
+    const lastSeenMs = Math.max(...peers.map((peer) => Number(peer.seenAt) || 0));
+    active.push({
+      room_id: roomId,
+      peer_count: peers.length,
+      names: peers.map((peer) => peer.name).filter(Boolean),
+      last_seen: lastSeenMs ? new Date(lastSeenMs).toISOString() : new Date().toISOString()
+    });
+  }
+  return active;
+}
+
 export function junnuSaveSnapshot({ roomId, pageIndex, filename, url, title, createdBy }) {
   return addJunnuSnapshot({ roomId, pageIndex, filename, url, title, createdBy });
 }

@@ -695,6 +695,14 @@ function classJoinState(session, now = Date.now(), role = "") {
     return { key: "live", label: "Join", canJoin: true };
   }
   const openAt = start - 15 * 60 * 1000;
+  if (actor === "student" && now <= endAt) {
+    return {
+      key: now < openAt ? "upcoming" : "live",
+      label: now < openAt ? "Scheduled" : "Join",
+      canJoin: true,
+      joinLabel: "Join scheduled class"
+    };
+  }
   if (now < openAt) {
     return { key: "upcoming", label: "Upcoming", canJoin: canHost, joinLabel: "Start early" };
   }
@@ -1329,17 +1337,19 @@ function SessionJoinControls({ session, onJoin, joinLabel = "Join", role = "", n
           {state.joinLabel || joinLabel}
         </button>
       ) : null}
-      <button
-        className="button portal-button blue"
-        type="button"
-        onClick={(event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          downloadCalendarEvent(session);
-        }}
-      >
-        Calendar
-      </button>
+      {String(role || "").toLowerCase() !== "student" ? (
+        <button
+          className="button portal-button blue"
+          type="button"
+          onClick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            downloadCalendarEvent(session);
+          }}
+        >
+          Calendar
+        </button>
+      ) : null}
     </span>
   );
 }
@@ -1445,6 +1455,7 @@ function App() {
   const [activeMeeting, setActiveMeeting] = useState(null);
   const [instantAssignmentId, setInstantAssignmentId] = useState("");
   const [instantClassMessage, setInstantClassMessage] = useState("");
+  const [studentLiveRooms, setStudentLiveRooms] = useState([]);
   const [pendingDirectRoom, setPendingDirectRoom] = useState(() => readPendingDirectRoom());
   const [meetingKind, setMeetingKind] = useState("o2o");
   const [meetingTitle, setMeetingTitle] = useState("");
@@ -1559,7 +1570,9 @@ function App() {
   const currentUserRole = String(currentUser?.role || "").toLowerCase();
   const [nowTick, setNowTick] = useState(() => Date.now());
   const isAdmin = isPrivilegedAccount(currentUserRole);
-  const canScheduleClasses = ["student", "teacher"].includes(currentUserRole) || isAdmin;
+  const canScheduleClasses = currentUserRole === "teacher" || isAdmin;
+  const canStartInstantClass = ["teacher", "admin", "supervisor"].includes(currentUserRole);
+  const isStudentViewer = currentUserRole === "student";
   const rawLearnerName = currentUser?.full_name || currentUser?.name || "Learner";
   const learnerName = currentUserRole === "supervisor" && /^supervisor(?:\s*\d+)?$/i.test(String(rawLearnerName).trim()) ? "Supervisor" : rawLearnerName;
   const currentLoginIdentifier = currentUser?.phone || currentUser?.loginId || currentUser?.full_name || "";
@@ -1586,7 +1599,7 @@ function App() {
       return [];
     }
     const role = String(currentUser.role || "").trim().toLowerCase();
-    if (!["student", "teacher", "admin", "supervisor"].includes(role)) {
+    if (!["teacher", "admin", "supervisor"].includes(role)) {
       return [];
     }
     const isPrivilegedHost = role === "admin" || role === "supervisor";
@@ -1825,7 +1838,7 @@ function App() {
   const showPrivilegedWorkspaceTabs = Boolean(currentUser) && isAdmin;
   const isPortalLoginView = portalScreen === "login" && ["student", "teacher"].includes(activePortalRole);
   const isPrivilegedWorkspaceUser = ["admin", "supervisor"].includes(String(currentUser?.role || "").toLowerCase());
-  const showWorkspaceV2 = Boolean(currentUser) && ["student", "teacher", "admin", "supervisor"].includes(String(currentUser.role || "").toLowerCase()) && ["student", "teacher"].includes(activePortalRole) && ["dashboard", "live", "schedule", "history", "security"].includes(portalScreen);
+  const showWorkspaceV2 = Boolean(currentUser) && ["student", "teacher", "admin", "supervisor"].includes(String(currentUser.role || "").toLowerCase()) && ["student", "teacher"].includes(activePortalRole) && ["dashboard", "live", "schedule", "history", "security"].includes(portalScreen) && !(String(currentUser.role || "").toLowerCase() === "student" && portalScreen === "schedule");
   const showStudentSupportContent = !showAccountsDashboard && !isAdmin && portalScreen === "login" && !isPortalLoginView;
   const isStudentLoginView = activePortalRole === "student" && portalScreen === "login";
   const isStudentWorkspaceView = ["student", "teacher"].includes(activePortalRole) && ["dashboard", "live", "schedule", "history", "security"].includes(portalScreen);
@@ -2194,6 +2207,28 @@ function App() {
     }
   }
 
+  async function loadStudentLiveRooms(identifier = currentLoginIdentifier, password = sessionPasswordRef.current, sessionToken = pushSessionToken) {
+    if (!currentUser || String(currentUser.role || "").toLowerCase() !== "student") {
+      return;
+    }
+    try {
+      const response = await fetch(`${apiBaseUrl}/api/classes/live-rooms`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(sessionToken ? { Authorization: `Bearer ${sessionToken}` } : {})
+        },
+        body: JSON.stringify({ identifier, password })
+      });
+      const payload = await response.json();
+      if (payload?.ok && Array.isArray(payload.rooms)) {
+        setStudentLiveRooms(payload.rooms);
+      }
+    } catch (_error) {
+      // Keep the last known live rooms if the refresh call is unavailable.
+    }
+  }
+
   useEffect(() => {
     if (!currentUser || !["student", "teacher"].includes(currentUserRole)) {
       return;
@@ -2209,7 +2244,36 @@ function App() {
       return;
     }
     loadMyClasses(currentLoginIdentifier, sessionPasswordRef.current, pushSessionToken);
+    if (currentUserRole === "student") {
+      loadStudentLiveRooms(currentLoginIdentifier, sessionPasswordRef.current, pushSessionToken);
+    }
   }, [portalScreen, currentUser?.id]);
+
+  useEffect(() => {
+    if (!currentUser || currentUserRole !== "student") {
+      setStudentLiveRooms([]);
+      return undefined;
+    }
+    if (!["dashboard", "live"].includes(portalScreen)) {
+      return undefined;
+    }
+    if (!sessionPasswordRef.current && !pushSessionToken) {
+      return undefined;
+    }
+    loadMyClasses(currentLoginIdentifier, sessionPasswordRef.current, pushSessionToken);
+    loadStudentLiveRooms(currentLoginIdentifier, sessionPasswordRef.current, pushSessionToken);
+    const timer = window.setInterval(() => {
+      loadMyClasses(currentLoginIdentifier, sessionPasswordRef.current, pushSessionToken);
+      loadStudentLiveRooms(currentLoginIdentifier, sessionPasswordRef.current, pushSessionToken);
+    }, 8000);
+    return () => window.clearInterval(timer);
+  }, [portalScreen, currentUser?.id, currentUserRole, pushSessionToken]);
+
+  useEffect(() => {
+    if (currentUserRole === "student" && portalScreen === "schedule") {
+      navigatePortalView("live", { replace: true });
+    }
+  }, [currentUserRole, portalScreen]);
 
   function pushRoomHistoryEntry() {
     try {
@@ -2247,6 +2311,10 @@ function App() {
   }
 
   function handleStartInstantClass() {
+    if (String(currentUser?.role || "").toLowerCase() === "student") {
+      setInstantClassMessage("Wait for your educator to start an instant live class, then join it from Classroom.");
+      return;
+    }
     if (!instantClassOptions.length) {
       setInstantClassMessage(
         isPrivilegedInstantHost
@@ -2343,6 +2411,24 @@ function App() {
     }
     const participant = sessionPeopleLabel(session);
     return participant ? `Private lesson with ${participant}` : normalizeMeetingKind(session?.kind) === "o2m" ? "Group class" : "Private lesson";
+  }
+
+  function educatorNameForSession(session) {
+    return session?.teacher?.full_name
+      || (session?.teachers || []).map((person) => person?.full_name).filter(Boolean).join(", ")
+      || "Educator";
+  }
+
+  function subjectForSession(session) {
+    const raw = String(session?.subject || session?.title || "").trim();
+    if (raw && !/^(instant live class|1\s*to\s*1\s*class|class|o2o class|group class)$/i.test(raw)) {
+      return raw;
+    }
+    return String(session?.teacher?.specialization || session?.student?.subjects || raw || "Class").trim() || "Class";
+  }
+
+  function educatorSubjectReference(session) {
+    return `${educatorNameForSession(session)} - ${subjectForSession(session)}`;
   }
 
   function goToHomePage() {
@@ -4131,19 +4217,26 @@ function App() {
     ];
 
     function renderV2Session(session) {
+      const isInstant = Boolean(session?.instant) || /^Direct-\d+$/i.test(String(session?.room_id || ""));
       return (
-        <article className="ws2-session" key={session.id}>
+        <article className="ws2-session" key={session.room_id || session.id}>
           <div className="ws2-session-date">
-            <span>{new Date(session.starts_at).toLocaleString("en-IN", { month: "short" }).toUpperCase()}</span>
-            <strong>{new Date(session.starts_at).getDate()}</strong>
+            <span>{isInstant ? "LIVE" : new Date(session.starts_at).toLocaleString("en-IN", { month: "short" }).toUpperCase()}</span>
+            <strong>{isInstant ? "Now" : new Date(session.starts_at).getDate()}</strong>
           </div>
           <div className="ws2-session-info">
-            <strong>{session.subject || formatMeetingModeLabel(session.mode_label || session.kind || "o2o")}</strong>
-            <span>{formatMeetingModeLabel(session.mode_label || session.kind || "o2o")} · {formatClassWhen(session.starts_at)} · {session.platform}</span>
-            <small>{sessionPeopleLabel(session)}</small>
+            <strong>{isStudentViewer ? educatorSubjectReference(session) : (session.subject || formatMeetingModeLabel(session.mode_label || session.kind || "o2o"))}</strong>
+            <span>{isInstant ? "Instant live class" : `${formatMeetingModeLabel(session.mode_label || session.kind || "o2o")} · ${formatClassWhen(session.starts_at)} · ${session.platform}`}</span>
+            <small>{isStudentViewer ? (isInstant ? "Join instant live class" : "Join scheduled class") : sessionPeopleLabel(session)}</small>
           </div>
           <div className="ws2-session-action">
-            <SessionJoinControls session={session} onJoin={joinScheduledClass} joinLabel="Join" role={currentUserRole} now={nowTick} />
+            {isInstant ? (
+              <button className="ws2-btn ws2-btn--primary" type="button" onClick={() => joinScheduledClass(session)}>
+                {isStudentViewer ? "Join instant live class" : "Join"}
+              </button>
+            ) : (
+              <SessionJoinControls session={session} onJoin={joinScheduledClass} joinLabel={isStudentViewer ? "Join scheduled class" : "Join"} role={currentUserRole} now={nowTick} />
+            )}
           </div>
         </article>
       );
@@ -4259,7 +4352,7 @@ function App() {
                 }}>
                   <Icon size={18} aria-hidden="true" />
                   <span>{item.label}</span>
-                  {item.id === "live" && sessions.length ? <em>{sessions.length}</em> : null}
+                  {item.id === "live" && (isStudentViewer ? studentLiveRooms.length + sessions.length : sessions.length) ? <em>{isStudentViewer ? studentLiveRooms.length + sessions.length : sessions.length}</em> : null}
                 </button>
               );
             })}
@@ -4296,16 +4389,16 @@ function App() {
                   <div className="ws2-hero-copy">
                     <span className="ws2-hero-kicker"><Sparkles size={14} /> {greeting}, {firstName}</span>
                     <h2>{isPrivilegedViewer ? "Schedule and oversee classes." : isTeacher ? "Your classroom, ready when you are." : "Your next class starts here."}</h2>
-                    <p>{isPrivilegedViewer ? "As an admin or supervisor, pick any student and educator, then set the class time. Mapped students also appear in the educator's Classroom." : isTeacher ? "Open your virtual classroom, manage today's sessions, and keep every learner moving forward." : "Join your classroom, see upcoming sessions, and keep your learning in one calm place."}</p>
+                    <p>{isPrivilegedViewer ? "As an admin or supervisor, pick any student and educator, then set the class time. Mapped students also appear in the educator's Classroom." : isTeacher ? "Open your virtual classroom, manage today's sessions, and keep every learner moving forward." : "Join an instant live class or a scheduled class when your educator starts or plans one."}</p>
                     <div className="ws2-hero-actions">
-                      <button className="ws2-btn ws2-btn--light" type="button" onClick={() => navigatePortalView("live")}><Video size={18} /> Open classroom</button>
+                      <button className="ws2-btn ws2-btn--light" type="button" onClick={() => navigatePortalView("live")}><Video size={18} /> {isStudentViewer ? "Join a class" : "Open classroom"}</button>
                       {canScheduleClasses ? <button className="ws2-btn ws2-btn--outline" type="button" onClick={() => navigatePortalView("schedule")}><CalendarPlus size={18} /> Schedule a class</button> : null}
                     </div>
                   </div>
                   <div className="ws2-hero-panel">
                     <span className="ws2-live-pill"><span className="ws2-live-dot" /> Virtual classroom</span>
-                    <strong>{sessions.length ? `${sessions.length} upcoming class${sessions.length === 1 ? "" : "es"}` : "No classes scheduled yet"}</strong>
-                    <small>{sessions.length ? "Open the classroom when it is time to join." : "Start an instant room or schedule your next class."}</small>
+                    <strong>{(isStudentViewer ? studentLiveRooms.length + sessions.length : sessions.length) ? `${isStudentViewer ? studentLiveRooms.length + sessions.length : sessions.length} class${(isStudentViewer ? studentLiveRooms.length + sessions.length : sessions.length) === 1 ? "" : "es"} ready` : "No classes scheduled yet"}</strong>
+                    <small>{isStudentViewer ? (studentLiveRooms.length || sessions.length ? "Join with your educator and subject when the class is ready." : "When your educator starts or schedules a class, a join option will appear here.") : (sessions.length ? "Open the classroom when it is time to join." : "Start an instant room or schedule your next class.")}</small>
                   </div>
                 </section>
                 <div className="ws2-stat-grid">
@@ -4317,16 +4410,17 @@ function App() {
                 <div className="ws2-grid-2">
                   <section className="ws2-card ws2-card--wide">
                     <div className="ws2-card-head">
-                      <div><p>Schedule</p><h3>Upcoming classes</h3></div>
+                      <div><p>{isStudentViewer ? "Classes" : "Schedule"}</p><h3>Upcoming classes</h3></div>
                       <button className="ws2-link" type="button" onClick={() => navigatePortalView("live")}>Open classroom <ArrowRight size={14} /></button>
                     </div>
-                    {sessions.length ? <div className="ws2-session-list">{sessions.slice(0, 5).map(renderV2Session)}</div> : (
+                    {(isStudentViewer ? [...studentLiveRooms, ...sessions] : sessions).length ? <div className="ws2-session-list">{(isStudentViewer ? [...studentLiveRooms, ...sessions] : sessions).slice(0, 5).map(renderV2Session)}</div> : (
                       <div className="ws2-empty">
                         <span className="ws2-empty-icon"><Video size={25} /></span>
                         <h4>Your classroom is ready</h4>
-                        <p>{isPrivilegedViewer ? "No classes are on the calendar yet. Schedule a class for a student and educator." : "No classes are on the calendar yet. Start a live room instantly, or schedule a class for later."}</p>
+                        <p>{isPrivilegedViewer ? "No classes are on the calendar yet. Schedule a class for a student and educator." : isStudentViewer ? "No class is ready to join yet. When your educator starts an instant live class or schedules a class, you will see Join with the educator and subject." : "No classes are on the calendar yet. Start a live room instantly, or schedule a class for later."}</p>
                         <div className="ws2-empty-actions">
-                          {!isPrivilegedViewer ? <button className="ws2-btn ws2-btn--primary" type="button" onClick={() => navigatePortalView("live")}><PlayCircle size={17} /> Start a live class</button> : null}
+                          {isStudentViewer ? <button className="ws2-btn ws2-btn--primary" type="button" onClick={() => navigatePortalView("live")}><PlayCircle size={17} /> Open classroom</button> : null}
+                          {!isPrivilegedViewer && !isStudentViewer ? <button className="ws2-btn ws2-btn--primary" type="button" onClick={() => navigatePortalView("live")}><PlayCircle size={17} /> Start a live class</button> : null}
                           {canScheduleClasses ? <button className={`ws2-btn ${isPrivilegedViewer ? "ws2-btn--primary" : "ws2-btn--ghost"}`} type="button" onClick={() => navigatePortalView("schedule")}><CalendarPlus size={17} /> Schedule a class</button> : null}
                         </div>
                       </div>
@@ -4335,7 +4429,7 @@ function App() {
                   <section className="ws2-card">
                     <div className="ws2-card-head"><div><p>Shortcuts</p><h3>Quick actions</h3></div></div>
                     <div className="ws2-action-list">
-                      <button type="button" onClick={() => navigatePortalView("live")}><span className="ws2-action-icon"><Video size={18} /></span><span><strong>Join or start a classroom</strong><small>Instant room and scheduled sessions</small></span><ArrowRight size={16} /></button>
+                      <button type="button" onClick={() => navigatePortalView("live")}><span className="ws2-action-icon"><Video size={18} /></span><span><strong>{isStudentViewer ? "Join a classroom" : "Join or start a classroom"}</strong><small>{isStudentViewer ? "Instant live class or scheduled class" : "Instant room and scheduled sessions"}</small></span><ArrowRight size={16} /></button>
                       {canScheduleClasses ? <button type="button" onClick={() => navigatePortalView("schedule")}><span className="ws2-action-icon"><CalendarPlus size={18} /></span><span><strong>Schedule a class</strong><small>Pick a learner, time, and duration</small></span><ArrowRight size={16} /></button> : null}
                       <button type="button" onClick={() => navigatePortalView("history")}><span className="ws2-action-icon"><History size={18} /></span><span><strong>Class history</strong><small>Review your past sessions</small></span><ArrowRight size={16} /></button>
                       <button type="button" onClick={() => navigatePortalView("security")}><span className="ws2-action-icon"><ShieldCheck size={18} /></span><span><strong>Account security</strong><small>Email OTP, Google, authenticator</small></span><ArrowRight size={16} /></button>
@@ -4348,48 +4442,62 @@ function App() {
             {portalScreen === "live" ? (
               <>
                 <div className="ws2-page-head">
-                  <div><p>Classroom</p><h2>{isPrivilegedViewer ? "Start a class now, or join a scheduled one." : isTeacher ? "Teach live. Keep it simple." : "Join live. Stay focused."}</h2><span>{isPrivilegedViewer ? "Start an instant room for any mapped student pair, or open a scheduled session below." : isTeacher ? "Start an instant room or join a scheduled session." : "Your scheduled and instant classrooms live here."}</span></div>
+                  <div><p>Classroom</p><h2>{isPrivilegedViewer ? "Start a class now, or join a scheduled one." : isTeacher ? "Teach live. Keep it simple." : "Join live. Stay focused."}</h2><span>{isPrivilegedViewer ? "Start an instant room for any mapped student pair, or open a scheduled session below." : isTeacher ? "Start an instant room or join a scheduled session." : "Join an instant live class or a scheduled class. Each option shows educator - subject."}</span></div>
                   <button className="ws2-btn ws2-btn--ghost" type="button" onClick={() => navigatePortalView("dashboard")}>Back to classes</button>
                 </div>
                 <div className="ws2-grid-2">
                   <section className="ws2-card">
-                    <div className="ws2-card-head"><div><p>Live sessions</p><h3>Upcoming classes</h3></div><span className="ws2-count-pill">{sessions.length}</span></div>
+                    <div className="ws2-card-head"><div><p>Live sessions</p><h3>{isStudentViewer ? "Scheduled classes" : "Upcoming classes"}</h3></div><span className="ws2-count-pill">{sessions.length}</span></div>
                     {sessions.length ? <div className="ws2-session-list">{sessions.map(renderV2Session)}</div> : (
-                      <div className="ws2-empty ws2-empty--compact"><span className="ws2-empty-icon"><Presentation size={23} /></span><h4>No classes to join yet</h4><p>{pendingCount} pending of {eligibleCount} eligible this month. Start an instant class to begin right away.</p></div>
+                      <div className="ws2-empty ws2-empty--compact"><span className="ws2-empty-icon"><Presentation size={23} /></span><h4>{isStudentViewer ? "No scheduled class to join yet" : "No classes to join yet"}</h4><p>{isStudentViewer ? "When your educator schedules a class, Join scheduled class will appear here with educator - subject." : `${pendingCount} pending of ${eligibleCount} eligible this month. Start an instant class to begin right away.`}</p></div>
                     )}
                   </section>
                   <section className="ws2-card">
-                    <div className="ws2-card-head"><div><p>Instant room</p><h3>Start a live class now</h3></div><span className="ws2-live-pill"><span className="ws2-live-dot" /> Instant</span></div>
-                    <p className="ws2-muted">{isPrivilegedViewer ? "Open a classroom immediately for any mapped student pair. You can share the room link on WhatsApp or email while you wait." : `Open a classroom immediately and wait for your ${instantCounterpartLabel}. You can share the room link on WhatsApp or email while you wait.`}</p>
-                    {instantClassOptions.length ? (
+                    {isStudentViewer ? (
                       <>
-                        {instantClassOptions.length > 1 ? (
-                          <>
-                            <label className="ws2-field-label" htmlFor="ws2InstantPartner">{`Choose ${instantCounterpartLabel}`}</label>
-                            <select id="ws2InstantPartner" className="ws2-select" value={instantAssignmentId} onChange={(event) => setInstantAssignmentId(event.target.value)}>
-                              {instantClassOptions.map(({ assignment, counterpart }) => (
-                                <option key={assignment.id} value={assignment.id}>{`${counterpart.full_name}${counterpart.phone ? ` · ${counterpart.phone}` : ""}`}</option>
-                              ))}
-                            </select>
-                          </>
+                        <div className="ws2-card-head"><div><p>Instant room</p><h3>Join instant live class</h3></div><span className="ws2-live-pill"><span className="ws2-live-dot" /> Instant</span></div>
+                        <p className="ws2-muted">When your educator starts an instant live class, join it here. The option shows educator - subject.</p>
+                        {studentLiveRooms.length ? (
+                          <div className="ws2-session-list">{studentLiveRooms.map(renderV2Session)}</div>
                         ) : (
-                          <div className="ws2-partner"><span className="ws2-avatar ws2-avatar--sm">{String(instantClassOptions[0].counterpart.full_name || "?").trim().slice(0, 1).toUpperCase()}</span><div><strong>{instantClassOptions[0].counterpart.full_name}</strong><small>{instantClassOptions[0].counterpart.phone || "Ready for class"}</small></div></div>
+                          <div className="ws2-empty ws2-empty--compact"><span className="ws2-empty-icon"><Users size={23} /></span><h4>No instant live class yet</h4><p>Wait for your educator to start an instant live class. A Join instant live class option will appear with educator - subject.</p></div>
                         )}
-                        {instantClassMessage ? <p className="ws2-inline-message" role="status">{instantClassMessage}</p> : null}
-                        <button className="ws2-btn ws2-btn--primary ws2-btn--wide" type="button" onClick={handleStartInstantClass}><PlayCircle size={18} /> Start instant live class</button>
                       </>
                     ) : (
-                      <div className="ws2-empty ws2-empty--compact"><span className="ws2-empty-icon"><Users size={23} /></span><h4>No {instantCounterpartLabel} mapped yet</h4><p>{isPrivilegedViewer ? "Add a mapped student pair in Admin → Mappings first." : "Ask the admin to map your account, then come back to start an instant class."}</p></div>
+                      <>
+                        <div className="ws2-card-head"><div><p>Instant room</p><h3>Start a live class now</h3></div><span className="ws2-live-pill"><span className="ws2-live-dot" /> Instant</span></div>
+                        <p className="ws2-muted">{isPrivilegedViewer ? "Open a classroom immediately for any mapped student pair. You can share the room link on WhatsApp or email while you wait." : `Open a classroom immediately and wait for your ${instantCounterpartLabel}. You can share the room link on WhatsApp or email while you wait.`}</p>
+                        {canStartInstantClass && instantClassOptions.length ? (
+                          <>
+                            {instantClassOptions.length > 1 ? (
+                              <>
+                                <label className="ws2-field-label" htmlFor="ws2InstantPartner">{`Choose ${instantCounterpartLabel}`}</label>
+                                <select id="ws2InstantPartner" className="ws2-select" value={instantAssignmentId} onChange={(event) => setInstantAssignmentId(event.target.value)}>
+                                  {instantClassOptions.map(({ assignment, counterpart }) => (
+                                    <option key={assignment.id} value={assignment.id}>{`${counterpart.full_name}${counterpart.phone ? ` · ${counterpart.phone}` : ""}`}</option>
+                                  ))}
+                                </select>
+                              </>
+                            ) : (
+                              <div className="ws2-partner"><span className="ws2-avatar ws2-avatar--sm">{String(instantClassOptions[0].counterpart.full_name || "?").trim().slice(0, 1).toUpperCase()}</span><div><strong>{instantClassOptions[0].counterpart.full_name}</strong><small>{instantClassOptions[0].counterpart.phone || "Ready for class"}</small></div></div>
+                            )}
+                            {instantClassMessage ? <p className="ws2-inline-message" role="status">{instantClassMessage}</p> : null}
+                            <button className="ws2-btn ws2-btn--primary ws2-btn--wide" type="button" onClick={handleStartInstantClass}><PlayCircle size={18} /> Start instant live class</button>
+                          </>
+                        ) : (
+                          <div className="ws2-empty ws2-empty--compact"><span className="ws2-empty-icon"><Users size={23} /></span><h4>No {instantCounterpartLabel} mapped yet</h4><p>{isPrivilegedViewer ? "Add a mapped student pair in Admin → Mappings first." : "Ask the admin to map your account, then come back to start an instant class."}</p></div>
+                        )}
+                        {isPrivilegedViewer ? (
+                          <button className="ws2-btn ws2-btn--ghost ws2-btn--wide ws2-instant-schedule" type="button" onClick={() => navigatePortalView("schedule")}><CalendarPlus size={18} /> Schedule a class instead</button>
+                        ) : null}
+                      </>
                     )}
-                    {isPrivilegedViewer ? (
-                      <button className="ws2-btn ws2-btn--ghost ws2-btn--wide ws2-instant-schedule" type="button" onClick={() => navigatePortalView("schedule")}><CalendarPlus size={18} /> Schedule a class instead</button>
-                    ) : null}
                   </section>
                 </div>
                 {classroomFeatureStrip}
               </>
             ) : null}
-            {portalScreen === "schedule" ? (
+            {portalScreen === "schedule" && !isStudentViewer ? (
               <>
                 <div className="ws2-page-head">
                   <div><p>Schedule</p><h2>Plan your next class</h2><span>{isPrivilegedViewer ? "Choose a student or educator first — the other list shows only mapped pairs." : "Choose who you are teaching or learning with, then pick a time that works."}</span></div>
@@ -4409,8 +4517,8 @@ function App() {
                         {savedCalls.map((session) => (
                           <li key={session.id}>
                             <div className="ws2-saved-icon"><Video size={17} /></div>
-                            <div className="ws2-saved-copy"><strong>{formatMeetingModeLabel(session.mode_label || session.kind || "o2o")}: {session.subject}</strong><span>{formatClassWhen(session.starts_at)}</span><small>{sessionPeopleLabel(session)}</small></div>
-                            <SessionJoinControls session={session} onJoin={joinScheduledClass} joinLabel="Join" role={currentUserRole} now={nowTick} />
+                            <div className="ws2-saved-copy"><strong>{isStudentViewer ? educatorSubjectReference(session) : `${formatMeetingModeLabel(session.mode_label || session.kind || "o2o")}: ${session.subject}`}</strong><span>{formatClassWhen(session.starts_at)}</span><small>{isStudentViewer ? "Join scheduled class" : sessionPeopleLabel(session)}</small></div>
+                            <SessionJoinControls session={session} onJoin={joinScheduledClass} joinLabel={isStudentViewer ? "Join scheduled class" : "Join"} role={currentUserRole} now={nowTick} />
                           </li>
                         ))}
                       </ul>
@@ -4443,7 +4551,7 @@ function App() {
                       {classHistory.filter((session) => session.month_key === historyMonth).map((session) => (
                         <article className="ws2-history-row" key={session.id}>
                           <span className="ws2-history-icon"><History size={18} /></span>
-                          <div><strong>{session.subject || formatMeetingModeLabel(session.mode_label || session.kind || "o2o")}</strong><span>{formatMeetingModeLabel(session.mode_label || session.kind || "o2o")} · {formatClassWhen(session.starts_at)} · {session.platform}</span><small>{sessionPeopleLabel(session)}</small></div>
+                          <div><strong>{isStudentViewer ? educatorSubjectReference(session) : (session.subject || formatMeetingModeLabel(session.mode_label || session.kind || "o2o"))}</strong><span>{formatMeetingModeLabel(session.mode_label || session.kind || "o2o")} · {formatClassWhen(session.starts_at)} · {session.platform}</span><small>{sessionPeopleLabel(session)}</small></div>
                         </article>
                       ))}
                     </div>
@@ -5752,10 +5860,10 @@ function App() {
                     </div>
                     {!classPack.sessions?.length ? (
                       <>
-                        <p>No classes are scheduled yet. {Number(classPack.pending) || 0} pending of {Number(classPack.eligible) || 0} eligible this month.</p>
+                        <p>{isStudentViewer ? "No class is ready to join yet. When your educator starts an instant live class or schedules a class, Join will appear with educator - subject." : `No classes are scheduled yet. ${Number(classPack.pending) || 0} pending of ${Number(classPack.eligible) || 0} eligible this month.`}</p>
                         {["student", "teacher"].includes(currentUserRole) ? (
                           <button className="button portal-button green instant-entry-button" type="button" onClick={() => navigatePortalView("live")}>
-                            Join or start an instant class
+                            {isStudentViewer ? "Open classroom to join" : "Join or start an instant class"}
                           </button>
                         ) : null}
                       </>
@@ -5763,10 +5871,10 @@ function App() {
                       <ul className="roster-list">
                         {classPack.sessions.map((session) => (
                           <li key={session.id}>
-                            <strong>{session.subject || formatMeetingModeLabel(session.mode_label || session.kind || "o2o")}</strong>
+                            <strong>{isStudentViewer ? educatorSubjectReference(session) : (session.subject || formatMeetingModeLabel(session.mode_label || session.kind || "o2o"))}</strong>
                             <span>{formatMeetingModeLabel(session.mode_label || session.kind || "o2o")} · {formatClassWhen(session.starts_at)} · {session.platform}</span>
-                            <span>{sessionPeopleLabel(session)}</span>
-                            <SessionJoinControls session={session} onJoin={joinScheduledClass} role={currentUserRole} now={nowTick} />
+                            <span>{isStudentViewer ? "Join scheduled class" : sessionPeopleLabel(session)}</span>
+                            <SessionJoinControls session={session} onJoin={joinScheduledClass} joinLabel={isStudentViewer ? "Join scheduled class" : "Join"} role={currentUserRole} now={nowTick} />
                           </li>
                         ))}
                       </ul>
@@ -5803,23 +5911,40 @@ function App() {
                     </div>
                   </div>
                   <div className="live-stack">
+                    {isStudentViewer && studentLiveRooms.length ? studentLiveRooms.map((room) => (
+                      <article className="mobile-card live-card" key={room.room_id || room.id}>
+                        <h3>{educatorSubjectReference(room)}</h3>
+                        <p className="live-type">Instant live class</p>
+                        <p>Join instant live class</p>
+                        <button className="button portal-button green" type="button" onClick={() => joinScheduledClass(room)}>Join instant live class</button>
+                      </article>
+                    )) : null}
                     {!classPack.sessions?.length ? (
                       <article className="mobile-card live-card">
-                        <h3>No class to join</h3>
-                        <p>{Number(classPack.pending) || 0} pending of {Number(classPack.eligible) || 0} eligible this month.</p>
+                        <h3>{isStudentViewer ? "No scheduled class to join" : "No class to join"}</h3>
+                        <p>{isStudentViewer ? "When your educator schedules a class, Join scheduled class will appear with educator - subject." : `${Number(classPack.pending) || 0} pending of ${Number(classPack.eligible) || 0} eligible this month.`}</p>
                       </article>
                     ) : (
                       classPack.sessions.map((session) => (
                         <article className="mobile-card live-card" key={session.id}>
-                          <h3>{session.subject}</h3>
-                          <p className="live-type">{formatMeetingModeLabel(session.mode_label || session.kind || "o2o")} · {session.platform}</p>
+                          <h3>{isStudentViewer ? educatorSubjectReference(session) : session.subject}</h3>
+                          <p className="live-type">{isStudentViewer ? "Scheduled class" : `${formatMeetingModeLabel(session.mode_label || session.kind || "o2o")} · ${session.platform}`}</p>
                           <p>{formatClassWhen(session.starts_at)}</p>
-                          <p>{sessionPeopleLabel(session)}</p>
-                          <SessionJoinControls session={session} onJoin={joinScheduledClass} joinLabel="Join class" role={currentUserRole} now={nowTick} />
+                          <p>{isStudentViewer ? "Join scheduled class" : sessionPeopleLabel(session)}</p>
+                          <SessionJoinControls session={session} onJoin={joinScheduledClass} joinLabel={isStudentViewer ? "Join scheduled class" : "Join class"} role={currentUserRole} now={nowTick} />
                         </article>
                       ))
                     )}
-                    {["student", "teacher", "admin", "supervisor"].includes(currentUserRole) ? (
+                    {isStudentViewer && !studentLiveRooms.length ? (
+                      <article className="mobile-card live-card instant-class-card">
+                        <div className="card-header-line">
+                          <span className="badge gold">Instant live class</span>
+                        </div>
+                        <h3>Join instant live class</h3>
+                        <p>When your educator starts an instant live class, Join instant live class will appear here with educator - subject.</p>
+                      </article>
+                    ) : null}
+                    {canStartInstantClass ? (
                       <article className="mobile-card live-card instant-class-card">
                         <div className="card-header-line">
                           <span className="badge gold">Instant live class</span>
