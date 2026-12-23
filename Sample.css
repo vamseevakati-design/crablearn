@@ -309,7 +309,7 @@ body {
   display: none;
 }
 
-.page-fit--app main {
+.page-fit--app main:not(.bbb-main):not(.admin-main) {
   flex: 1 1 auto;
   overflow: visible;
 }
@@ -323,7 +323,7 @@ body {
 .page-fit .portal-section,
 .page-fit .accounts-page,
 .page-fit .accounts-section,
-.page-fit main:not(.bbb-main) > * {
+.page-fit main:not(.bbb-main):not(.admin-main) > * {
   flex: 1 1 auto;
   min-height: 0;
   overflow-x: hidden;
