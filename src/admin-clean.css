@@ -1060,12 +1060,14 @@
   margin: 0.45rem;
 }
 
-/* Viewport-locked admin workspace: no page scrolling */
-@media (min-width: 861px) {
+/* Viewport-locked admin workspace — only on roomy desktops so smaller
+   screens / zoomed browsers / other systems do not crush and overlap. */
+@media (min-width: 1200px) and (min-height: 820px) {
   .site-shell.page-fit--app:has(.admin-shell) {
     display: flex;
     flex-direction: column;
-    height: 100vh;
+    height: 100dvh;
+    max-height: 100dvh;
     min-height: 0;
     overflow: hidden;
   }
@@ -1079,6 +1081,7 @@
     flex: 1 1 auto;
     flex-direction: column;
     min-height: 0;
+    min-width: 0;
     overflow: hidden;
   }
 
@@ -1087,6 +1090,7 @@
     flex: 1 1 auto;
     flex-direction: column;
     min-height: 0;
+    min-width: 0;
     padding: 0.4rem 0.5rem 0.45rem;
     overflow: hidden;
     border-radius: 16px;
@@ -1097,6 +1101,7 @@
     flex: 1 1 auto;
     flex-direction: column;
     min-height: 0;
+    min-width: 0;
   }
 
   .portal-phone.admin-workspace-phone:has(.admin-shell) {
@@ -1104,6 +1109,7 @@
     flex: 1 1 auto;
     flex-direction: column;
     min-height: 0;
+    min-width: 0;
   }
 
   .admin-screen:has(.admin-shell) {
@@ -1111,6 +1117,7 @@
     flex: 1 1 auto;
     flex-direction: column;
     min-height: 0;
+    min-width: 0;
     overflow: hidden;
   }
 
@@ -1120,6 +1127,7 @@
     align-items: stretch;
     height: auto;
     min-height: 0;
+    min-width: 0;
     overflow: hidden;
     border-radius: 16px;
   }
@@ -1138,6 +1146,7 @@
     gap: 0;
     height: auto;
     min-height: 0;
+    min-width: 0;
     padding: 0.55rem 0.7rem 0.6rem;
     overflow-x: hidden;
     overflow-y: auto;
@@ -1599,5 +1608,266 @@
 
   .admin-action-classes {
     display: none;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Anti-overlap safety for tablets, phones, zoomed desktops, other systems
+   -------------------------------------------------------------------------- */
+
+.admin-shell,
+.admin-main,
+.admin-panel,
+.admin-table-wrap,
+.admin-topline,
+.admin-kpi-grid,
+.admin-table-toolbar {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.admin-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.admin-shell .admin-table {
+  width: max(100%, 48rem);
+}
+
+.admin-shell .admin-table tbody td {
+  height: auto;
+  min-height: 2.4rem;
+  vertical-align: middle;
+}
+
+.admin-action-cell {
+  white-space: normal;
+}
+
+.admin-action-stack {
+  flex-wrap: wrap;
+  max-width: 16rem;
+}
+
+@media (max-width: 1199px), (max-height: 819px) {
+  html:has(.page-fit--app .admin-shell),
+  body:has(.page-fit--app .admin-shell),
+  #root:has(.page-fit--app .admin-shell) {
+    height: auto !important;
+    max-height: none !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+  }
+
+  .site-shell.page-fit--app:has(.admin-shell),
+  .site-shell.page-fit--app:has(.admin-shell) > main,
+  .admin-portal-section:has(.admin-shell),
+  .admin-screen:has(.admin-shell),
+  .admin-shell {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  .site-shell.page-fit--app:has(.admin-shell) {
+    display: block;
+    min-height: 100dvh;
+    overflow-x: hidden !important;
+    overflow-y: visible !important;
+  }
+
+  .site-shell.page-fit--app:has(.admin-shell) > main,
+  .admin-portal-section:has(.admin-shell),
+  .admin-portal-section:has(.admin-shell) > .portal-layout,
+  .portal-phone.admin-workspace-phone:has(.admin-shell),
+  .admin-screen:has(.admin-shell) {
+    display: block;
+    flex: none;
+    min-height: 0;
+  }
+
+  .admin-portal-section {
+    padding: 0.65rem 0.7rem 1rem;
+    overflow: visible;
+  }
+
+  .admin-shell {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    overflow: visible;
+  }
+
+  .admin-sidebar {
+    position: static;
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+    width: 100%;
+    min-height: 0;
+    height: auto;
+    padding: 0.55rem 0.65rem;
+    overflow: visible;
+    border-right: 0;
+    border-bottom: 1px solid #1d3b4b;
+  }
+
+  .admin-sidebar-brand {
+    flex: 0 0 auto;
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+
+  .admin-sidebar-brand small,
+  .admin-sidebar-label,
+  .admin-sidebar-account {
+    display: none;
+  }
+
+  .admin-sidebar-nav {
+    display: flex;
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+    gap: 0.25rem;
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .admin-sidebar-item {
+    flex: 0 0 auto;
+    width: auto;
+    white-space: nowrap;
+  }
+
+  .admin-main {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    height: auto;
+    padding: 0.75rem;
+    overflow: visible;
+    border-radius: 0 0 16px 16px;
+  }
+
+  .admin-main > .admin-topline,
+  .admin-main > .admin-kpi-grid,
+  .admin-main > .admin-panel {
+    position: relative;
+    z-index: auto;
+    width: 100%;
+    margin-left: 0;
+    margin-right: 0;
+  }
+
+  .admin-topline {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.65rem;
+  }
+
+  .admin-topline-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    width: 100%;
+  }
+
+  .admin-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.55rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .admin-kpi-card,
+  .admin-portal-section .admin-kpi-card {
+    min-height: 0 !important;
+    height: auto;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .admin-panel,
+  .admin-panel--people {
+    display: block;
+    width: 100%;
+    min-height: 0;
+    height: auto;
+    overflow: visible;
+  }
+
+  .admin-panel--people > .admin-table-wrap {
+    flex: none;
+    width: 100%;
+    max-width: 100%;
+    min-height: 12rem;
+    max-height: none;
+    overflow: auto;
+  }
+
+  .admin-table-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    align-items: stretch;
+  }
+
+  .admin-filter-field,
+  .admin-filter-field--search {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .admin-shell .admin-table tbody td {
+    height: auto;
+  }
+
+  .admin-action-stack {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    max-width: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .admin-kpi-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-shell .admin-table {
+    width: max(100%, 36rem);
+  }
+
+  .admin-topline-actions .admin-btn {
+    flex: 1 1 auto;
+  }
+
+  .admin-action-stack {
+    max-width: 11rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .admin-portal-section {
+    padding: 0.45rem 0.4rem 0.8rem;
+  }
+
+  .admin-sidebar-item-icon {
+    display: none;
+  }
+
+  .admin-sidebar-item {
+    padding: 0.35rem 0.45rem;
+    font-size: 0.68rem;
+  }
+
+  .admin-kpi-card {
+    grid-template-columns: auto minmax(0, 1fr);
   }
 }
