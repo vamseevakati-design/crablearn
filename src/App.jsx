@@ -692,7 +692,9 @@ const signInRoutes = {
   student: "/Student portal",
   teacher: "/Teacher portal",
   engineer: "/Engineer portal",
-  accounts: "/Accounts"
+  accounts: "/Accounts",
+  admin: "/Admin portal",
+  supervisor: "/Supervisor portal"
 };
 
 const PORTAL_SESSION_KEY = "crablearn-portal-session";
@@ -774,6 +776,12 @@ function getRoleFromPathname(pathname) {
   if (normalizedPath.endsWith("teacher portal")) {
     return "teacher";
   }
+  if (normalizedPath.endsWith("admin portal")) {
+    return "admin";
+  }
+  if (normalizedPath.endsWith("supervisor portal")) {
+    return "supervisor";
+  }
   if (normalizedPath.endsWith("engineer portal")) {
     return "engineer";
   }
@@ -810,6 +818,10 @@ function getPortalViewScreen(search = "") {
 
 function getPortalPathForRole(role = "student") {
   return encodeURI(signInRoutes[role] || signInRoutes.student);
+}
+
+function getPrivilegedPortalRole(role) {
+  return String(role || "").trim().toLowerCase() === "supervisor" ? "supervisor" : "admin";
 }
 
 function getPortalSearchForScreen(screen, privileged = false) {
@@ -852,8 +864,11 @@ function getAdminTabFromSearch(search = "") {
   }
 }
 
-function getAdminTabUrl(tab, role = "teacher") {
-  return `${getPortalPathForRole(role)}${tab && tab !== "people" ? `?tab=${tab}` : ""}`;
+function getAdminTabUrl(tab, role = "admin") {
+  const portalRole = ["admin", "supervisor"].includes(String(role || "").toLowerCase())
+    ? String(role).toLowerCase()
+    : "admin";
+  return `${getPortalPathForRole(portalRole)}${tab && tab !== "people" ? `?tab=${tab}` : ""}`;
 }
 
 function lastAdminViewKey(userId) {
@@ -2085,8 +2100,9 @@ function App() {
   const isStudentWorkspaceView = ["student", "teacher"].includes(activePortalRole) && ["dashboard", "live", "schedule", "history", "security"].includes(portalScreen);
   const isEducatorWorkspace = Boolean(currentUser) && activePortalRole === "teacher" && isStudentWorkspaceView;
   const isSignedInWorkspace = Boolean(currentUser) && isStudentWorkspaceView;
+  const privilegedPortalLabel = currentUserRole === "supervisor" ? "Supervisor" : "Admin";
   const portalPreviewLabel = portalScreen === "admin-dashboard"
-    ? "Admin workspace"
+    ? `${privilegedPortalLabel} workspace`
     : isAccountsPortal
       ? "Accounts workspace"
       : `${formatPortalRoleLabel(activePortalRole)} portal`;
@@ -2101,7 +2117,7 @@ function App() {
       return "Accounts dashboard";
     }
     if (portalScreen === "admin-dashboard") {
-      return "Admin dashboard";
+      return `${privilegedPortalLabel} dashboard`;
     }
     if (portalScreen === "requests") {
       return "New requests";
@@ -2197,7 +2213,20 @@ function App() {
     if (!routeRole) {
       return;
     }
-    setSignInRole(routeRole);
+    if (["admin", "supervisor"].includes(routeRole)) {
+      if (!currentUser) {
+        setSignInRole("teacher");
+        setPortalScreen("login");
+        return;
+      }
+      if (isPrivilegedAccount(currentUser.role)) {
+        setPortalScreen((current) => (current === "requests" ? current : "admin-dashboard"));
+        return;
+      }
+    }
+    if (signInProfiles[routeRole]) {
+      setSignInRole(routeRole);
+    }
     if (!currentUser) {
       setPortalScreen("login");
       return;
@@ -2232,13 +2261,20 @@ function App() {
     if (!currentUser || !isAdmin || portalScreen !== "admin-dashboard") {
       return;
     }
-    const role = ["student", "teacher"].includes(routeRole) ? routeRole : (signInProfiles[activePortalRole] ? activePortalRole : "teacher");
+    const role = getPrivilegedPortalRole(currentUser.role);
     try {
       window.sessionStorage.setItem(lastAdminViewKey(currentUser.id), JSON.stringify({ tab: adminWorkspaceTab, role }));
     } catch (_error) {
       // Remembering the last admin tab is a convenience; URL/history navigation still works without storage.
     }
-  }, [adminWorkspaceTab, activePortalRole, currentUser, isAdmin, portalScreen, routeRole]);
+    const target = getAdminTabUrl(adminWorkspaceTab, role);
+    if (`${window.location.pathname}${window.location.search}` !== target) {
+      window.history.replaceState({}, "", target);
+    }
+    if (routeRole !== role) {
+      setRouteRole(role);
+    }
+  }, [adminWorkspaceTab, currentUser, isAdmin, portalScreen, routeRole]);
 
   useEffect(() => {
     const path = window.location.pathname;
@@ -2746,11 +2782,9 @@ function App() {
         if (activeAuthRole === "accounts") {
           goToSignInRoute("accounts");
           setPortalScreen("accounts-dashboard");
-        } else if (["student", "teacher"].includes(activeAuthRole)) {
-          goToSignInRoute(activeAuthRole);
-          setPortalScreen("admin-dashboard");
         } else {
-          goToSignInRoute("student");
+          goToSignInRoute(getPrivilegedPortalRole(signedInRole));
+          setAdminWorkspaceTab("people");
           setPortalScreen("admin-dashboard");
         }
       } else if (activeAuthRole === "accounts") {
@@ -3895,7 +3929,7 @@ function App() {
   }
 
   function goToSignInRoute(role = "student") {
-    const nextRole = signInProfiles[role] ? role : "student";
+    const nextRole = signInRoutes[role] ? role : "student";
     const nextPath = signInRoutes[nextRole];
     const currentPath = decodeURIComponent(window.location.pathname);
     const currentTab = new URLSearchParams(window.location.search).get("tab");
@@ -3905,7 +3939,7 @@ function App() {
       window.history.pushState({}, "", target);
     }
     setRouteRole(nextRole);
-    if (!currentUser) {
+    if (!currentUser && !["admin", "supervisor"].includes(nextRole)) {
       setPortalScreen("login");
     }
   }
@@ -3930,21 +3964,20 @@ function App() {
   }
 
   function getAdminPortalRoleForUrl() {
+    if (isPrivilegedAccount(currentUser?.role)) {
+      return getPrivilegedPortalRole(currentUser.role);
+    }
     const pathRole = getRoleFromPathname(window.location.pathname);
-    if (["student", "teacher"].includes(pathRole)) {
+    if (["admin", "supervisor"].includes(pathRole)) {
       return pathRole;
     }
-    if (signInProfiles[activePortalRole]) {
-      return activePortalRole;
-    }
-    if (signInProfiles[signInRole]) {
-      return signInRole;
-    }
-    return "teacher";
+    return "admin";
   }
 
   function syncAdminTabUrl(tab, options = {}) {
-    const role = ["student", "teacher"].includes(options.role) ? options.role : getAdminPortalRoleForUrl();
+    const role = ["admin", "supervisor"].includes(options.role)
+      ? options.role
+      : getAdminPortalRoleForUrl();
     const target = getAdminTabUrl(tab, role);
     if (`${window.location.pathname}${window.location.search}` !== target) {
       if (options.replace) {
@@ -3966,13 +3999,15 @@ function App() {
       return;
     }
     if (role === "admin") {
-      goToSignInRoute(activePortalRole === "teacher" ? "teacher" : "student");
+      const privilegedRole = getPrivilegedPortalRole(currentUser?.role);
+      goToSignInRoute(privilegedRole);
       setAdminWorkspaceTab("people");
       setPortalScreen("admin-dashboard");
       return;
     }
     if (role === "requests") {
-      goToSignInRoute(activePortalRole === "teacher" ? "teacher" : "student");
+      const privilegedRole = getPrivilegedPortalRole(currentUser?.role);
+      goToSignInRoute(privilegedRole);
       setAuditFilter("all");
       setPortalScreen("requests");
       return;
@@ -4033,13 +4068,12 @@ function App() {
       saved = null;
     }
     const tab = ADMIN_WORKSPACE_TAB_IDS.includes(saved?.tab) ? saved.tab : "people";
-    const role = ["student", "teacher"].includes(saved?.role) ? saved.role : (signInProfiles[activePortalRole] ? activePortalRole : "teacher");
+    const role = getPrivilegedPortalRole(currentUser.role);
     const target = getAdminTabUrl(tab, role);
     if (`${window.location.pathname}${window.location.search}` !== target) {
       window.history.pushState({}, "", target);
     }
     setRouteRole(role);
-    setSignInRole(role);
     setAdminWorkspaceTab(tab);
     setPortalScreen("admin-dashboard");
     window.scrollTo({ top: 0, left: 0, behavior: "auto" });
@@ -6407,10 +6441,10 @@ function App() {
                         <span className="admin-sidebar-mark" aria-hidden="true">CL</span>
                         <div>
                           <strong>crablearn</strong>
-                          <small>Admin workspace</small>
+                          <small>{privilegedPortalLabel} workspace</small>
                         </div>
                       </div>
-                      <nav className="admin-sidebar-nav" aria-label="Admin dashboard sections">
+                      <nav className="admin-sidebar-nav" aria-label={`${privilegedPortalLabel} dashboard sections`}>
                         {adminNavItems.map((item, index) => {
                           const Icon = item.Icon;
                           const showGroupLabel = index === 0 || adminNavItems[index - 1]?.group !== item.group;
@@ -6453,7 +6487,7 @@ function App() {
                         <div className="admin-topline-copy">
                           <span className="admin-topline-eyebrow">
                             <Sparkles size={13} aria-hidden="true" />
-                            Admin control center
+                            {privilegedPortalLabel} control center
                           </span>
                           <h3>{activeAdminNav.label}</h3>
                           <p>{activeAdminNav.description}</p>
