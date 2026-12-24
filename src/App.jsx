@@ -67,16 +67,17 @@ const workItems = [
 ];
 
 const proofStats = [
-  { value: "1-on-1", label: "live learning" },
-  { value: "LKG–12", label: "home tuition" },
-  { value: "JEE / NEET", label: "exam tracks" }
+  { value: "1 : 1", label: "live tutoring" },
+  { value: "1 : Many", label: "live classes" },
+  { value: "K–12+", label: "global academy" }
 ];
 
 const trustBadges = [
-  "Verified educators",
-  "Home tuition or live online",
-  "Money-back after first tutorial",
-  "CBSE, ICSE, State Boards"
+  "Global online academy",
+  "K–12 & beyond",
+  "Live 1-to-1 tutoring",
+  "Live 1-to-many classes",
+  "Verified educators worldwide"
 ];
 
 const focusCards = [
@@ -247,32 +248,272 @@ const studentAdvantages = [
   { icon: "♥", title: "Student-Centric Focus" }
 ];
 
-const heroPages = [
+const heroScholars = [
+  { name: "Dr. Padmaja Vakati", title: "PhD · Biology", image: "/hero/padmaja-murali.jpg", zone: "IST" },
+  { name: "Dr. Janani Indrakumar", title: "PhD · Biology", image: "/hero/janani-indrakumar.jpg", zone: "GMT" },
+  { name: "Dr. Chithra", title: "PhD · Chemistry", image: "/hero/educator-chithra.jpg", zone: "IST" },
+  { name: "Dr. Clement Vivian", title: "PhD · Physics", image: "/hero/educator-clement.jpg", zone: "EST" },
+  { name: "Dr. Della", title: "PhD · Mathematics", image: "/hero/educator-della.jpg", zone: "GMT" },
+  { name: "Dr. Gaurav Pratheek", title: "PhD · Computer Science", image: "/hero/educator-gaurav.jpg", zone: "PST" },
+  { name: "Dr. Jagan", title: "PhD · Mathematics", image: "/hero/educator-jagan.jpg", zone: "JST" },
+  { name: "Dr. Lakshmi Priya", title: "PhD · English", image: "/hero/educator-lakshmi.jpg", zone: "AEST" },
+  { name: "Dr. Mahalakshmi", title: "PhD · Commerce", image: "/hero/educator-mahalakshmi.jpg", zone: "IST" }
+];
+
+const worldTimeZones = [
+  { code: "PST", city: "San Francisco", offset: -8 },
+  { code: "EST", city: "New York", offset: -5 },
+  { code: "GMT", city: "London", offset: 0 },
+  { code: "IST", city: "Mumbai", offset: 5.5 },
+  { code: "JST", city: "Tokyo", offset: 9 },
+  { code: "AEST", city: "Sydney", offset: 10 }
+];
+
+const conceptPresentations = [
   {
-    theme: "quiz",
-    title: "Ready to Test Your Brain?",
-    kicker: "Master Every CBSE Subject with Fun Quizzes!",
-    linkLabel: "Start Your Quiz Now",
-    ctaLabel: "Start Quiz",
-    chips: ["CBSE", "Quiz", "Fun", "Boards"]
+    id: "brain",
+    subject: "Biology",
+    title: "How the brain works",
+    question: "How does your brain think, remember, and control your body?",
+    answer: "Different regions handle movement, memory, senses, and decision-making — and they work together every second.",
+    image: "/hero/learn-brain-clean.jpg"
   },
   {
-    theme: "educator",
-    title: "Become an Educator",
-    kicker: "Share knowledge with students at home or live 1-on-1.",
-    linkLabel: "Join Crab Learn",
-    ctaLabel: "Become Educator",
-    chips: ["Teach", "Home", "Online", "Earn"]
+    id: "algebra",
+    subject: "Mathematics",
+    title: "How algebra works",
+    question: "Why can we move numbers and letters across an equation?",
+    answer: "Algebra keeps both sides balanced. Whatever you do to one side, you do to the other — until x is clear.",
+    image: "/hero/learn-algebra-clean.jpg"
+  },
+  {
+    id: "chemistry",
+    subject: "Chemistry",
+    title: "How a chemical reaction happens",
+    question: "What really happens when substances change into something new?",
+    answer: "Atoms rearrange. Bonds break and form, turning reactants into products — often with heat, light, or gas clues.",
+    image: "/hero/learn-chemistry-clean.jpg"
+  },
+  {
+    id: "earth",
+    subject: "Geography",
+    title: "Why Earth is shaped like that",
+    question: "Why isn’t our planet flat — and why is it slightly squashed?",
+    answer: "Gravity pulls mass toward the center, making Earth nearly a sphere. Spinning slightly flattens the poles.",
+    image: "/hero/learn-earth-clean.jpg"
+  }
+];
+
+function formatZoneClock(offsetHours) {
+  const now = new Date();
+  const utc = now.getTime() + now.getTimezoneOffset() * 60000;
+  const local = new Date(utc + offsetHours * 3600000);
+  return local.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+const heroPages = [
+  {
+    theme: "concept",
+    scene: "concept",
+    title: "Live Concept Presentations",
+    kicker: "See how the brain, algebra, reactions, and Earth really work — then learn live with PhD educators.",
+    linkLabel: "Explore Concepts",
+    ctaLabel: "Start Learning",
+    image: "/hero/learn-earth-clean.jpg",
+    portrait: "/hero/padmaja-murali.jpg",
+    scholar: "Why is Earth shaped like that?"
   },
   {
     theme: "book",
-    title: "Educators on Call",
-    kicker: "Are you looking for an educator? Find educators on demand.",
+    scene: "one",
+    title: "Learn Live 1-to-1",
+    kicker: "Personal coaching with verified PhD scholars & educators — online, anywhere.",
     linkLabel: "Book Your Educator Now",
     ctaLabel: "Book Educator",
-    chips: ["1:1", "CBSE", "ICSE", "Boards"]
+    image: "/hero/session-one-practical.jpg",
+    portrait: "/hero/padmaja-murali.jpg",
+    scholar: "Dr. Padmaja Vakati · PhD Biology"
+  },
+  {
+    theme: "educator",
+    scene: "many",
+    title: "Teach Live 1-to-Many",
+    kicker: "PhD educators host live online classes for K–12 and beyond, worldwide.",
+    linkLabel: "Join Crab Learn",
+    ctaLabel: "Become Educator",
+    image: "/hero/session-many-practical.jpg",
+    portrait: "/hero/janani-indrakumar.jpg",
+    scholar: "Dr. Janani Indrakumar · PhD Biology"
   }
 ];
+
+function HeroEduScene({ page }) {
+  const scene = page.scene;
+
+  return (
+    <div className={`edu-scene edu-scene--photo edu-scene--${scene}`} aria-hidden="true">
+      <img className="edu-scene-photo" src={page.image} alt="" loading="eager" />
+      <div className="edu-scene-shade" />
+
+      {scene === "concept" ? (
+        <div className="edu-live-pill">Live presentation</div>
+      ) : null}
+
+      {scene === "one" ? (
+        <>
+          <div className="edu-photo-card edu-photo-card--main">
+            <img src={page.portrait} alt="" />
+            <div>
+              <strong>1 : 1 Live</strong>
+              <span>{page.scholar}</span>
+            </div>
+          </div>
+          <div className="edu-live-pill">Live session</div>
+          <span className="edu-pulse-ring" />
+        </>
+      ) : null}
+
+      {scene === "many" ? (
+        <>
+          <div className="edu-photo-card edu-photo-card--main">
+            <img src={page.portrait} alt="" />
+            <div>
+              <strong>1 : Many Live</strong>
+              <span>{page.scholar}</span>
+            </div>
+          </div>
+          <div className="edu-mini-grid">
+            {heroScholars.slice(0, 4).map((scholar) => (
+              <img key={scholar.name} src={scholar.image} alt="" />
+            ))}
+          </div>
+          <div className="edu-live-pill">Live classroom</div>
+        </>
+      ) : null}
+
+      {scene === "global" ? (
+        <>
+          <div className="edu-zone-rail">
+            {worldTimeZones.slice(0, 4).map((zone, index) => (
+              <span className={`edu-zone-chip edu-zone-chip--${index}`} key={zone.code}>
+                <strong>{zone.code}</strong>
+                <em>{formatZoneClock(zone.offset)}</em>
+              </span>
+            ))}
+          </div>
+          <div className="edu-photo-card edu-photo-card--main">
+            <img src={page.portrait} alt="" />
+            <div>
+              <strong>Globally connected</strong>
+              <span>{page.scholar}</span>
+            </div>
+          </div>
+          <div className="edu-link-nodes">
+            {heroScholars.slice(0, 5).map((scholar, index) => (
+              <span className={`edu-link-node edu-link-node--${index}`} key={scholar.name}>
+                <img src={scholar.image} alt="" />
+              </span>
+            ))}
+          </div>
+          <div className="edu-live-pill">Across all time zones</div>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+function ConceptPresentationDeck() {
+  const [activeId, setActiveId] = useState(conceptPresentations[0].id);
+  const active = conceptPresentations.find((item) => item.id === activeId) || conceptPresentations[0];
+  const activeIndex = conceptPresentations.findIndex((item) => item.id === active.id);
+
+  const goTo = (index) => {
+    const next = (index + conceptPresentations.length) % conceptPresentations.length;
+    setActiveId(conceptPresentations[next].id);
+  };
+
+  return (
+    <section className="concept-deck" id="concept-presentations" aria-label="Concept presentations">
+      <div className="concept-deck-head">
+        <p className="section-kicker">Live concept presentations</p>
+        <h2>See how ideas work — then ask why.</h2>
+        <p>PhD educators turn big questions into clear visuals: the brain, algebra, reactions, and the shape of Earth.</p>
+      </div>
+
+      <div className="concept-deck-stage">
+        <div className="concept-stage-visual">
+          <img key={active.id} src={active.image} alt={active.title} />
+        </div>
+        <div className="concept-stage-copy">
+          <span className="concept-stage-subject">{active.subject}</span>
+          <p className="concept-stage-question">{active.question}</p>
+          <h3>{active.title}</h3>
+          <p>{active.answer}</p>
+          <div className="concept-stage-controls">
+            <button type="button" className="concept-nav-btn" onClick={() => goTo(activeIndex - 1)} aria-label="Previous concept">‹</button>
+            <span>{activeIndex + 1} / {conceptPresentations.length}</span>
+            <button type="button" className="concept-nav-btn" onClick={() => goTo(activeIndex + 1)} aria-label="Next concept">›</button>
+          </div>
+        </div>
+      </div>
+
+      <div className="concept-topic-rail" role="tablist" aria-label="Concept topics">
+        {conceptPresentations.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            aria-selected={item.id === active.id}
+            className={`concept-topic${item.id === active.id ? " is-active" : ""}`}
+            onClick={() => setActiveId(item.id)}
+          >
+            <img src={item.image} alt="" />
+            <span>
+              <strong>{item.title}</strong>
+              <em>{item.subject}</em>
+            </span>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function GlobalTimezoneBand() {
+  const [clocks, setClocks] = useState(() => (
+    worldTimeZones.map((zone) => ({ ...zone, time: formatZoneClock(zone.offset) }))
+  ));
+
+  useEffect(() => {
+    const tick = () => {
+      setClocks(worldTimeZones.map((zone) => ({ ...zone, time: formatZoneClock(zone.offset) })));
+    };
+    const id = setInterval(tick, 30000);
+    return () => clearInterval(id);
+  }, []);
+
+  return (
+    <section className="timezone-band" aria-label="Global time zones">
+      <div className="timezone-band-copy">
+        <p className="section-kicker">Globally connected</p>
+        <h2>Live learning across every time zone.</h2>
+        <p>Book 1-to-1 or 1-to-many sessions with educators wherever you are — day or night.</p>
+      </div>
+      <div className="timezone-band-visual">
+        <img src="/hero/global-timezone-map.jpg" alt="World map showing Crab Learn connections across continents" />
+        <div className="timezone-clocks">
+          {clocks.map((zone) => (
+            <article className="timezone-clock" key={zone.code}>
+              <strong>{zone.code}</strong>
+              <span>{zone.time}</span>
+              <small>{zone.city}</small>
+            </article>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
 
 const featuredCourseCards = [
   { title: "Learn Anywhere", text: "Study on the go with our mobile-friendly platform." },
@@ -3883,6 +4124,13 @@ function App() {
   }
 
   function handleHeroCta(theme) {
+    if (theme === "concept") {
+      const target = document.getElementById("concept-presentations");
+      if (target) {
+        target.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+      return;
+    }
     if (theme === "quiz") {
       goToQuizPage();
       return;
@@ -4794,12 +5042,8 @@ function App() {
                 <div className="promo-track" style={{ transform: `translateX(-${homeSlide * (100 / heroPages.length)}%)` }}>
                   {heroPages.map((page) => (
                     <article className={`promo-page promo-page--${page.theme}`} key={page.theme} aria-label={page.title}>
-                      <div className="promo-visual" aria-hidden="true">
-                        <div className="promo-blob">
-                          {page.chips.map((chip) => (
-                            <span className="promo-chip" key={chip}>{chip}</span>
-                          ))}
-                        </div>
+                      <div className="promo-visual">
+                        <HeroEduScene page={page} />
                       </div>
                       <div className="promo-copy promo-copy--center">
                         <h1>{page.title}</h1>
@@ -4834,16 +5078,37 @@ function App() {
               </div>
             </section>
 
+            <ConceptPresentationDeck />
+
+            <section className="scholar-strip" aria-label="Educators and PhD scholars">
+              <div className="scholar-strip-head">
+                <p className="section-kicker">Verified educators & PhD scholars</p>
+                <h2>Learn from specialists who teach live worldwide.</h2>
+              </div>
+              <div className="scholar-marquee">
+                <div className="scholar-track">
+                  {heroScholars.map((scholar) => (
+                    <article className="scholar-card" key={scholar.name}>
+                      <img src={scholar.image} alt="" loading="lazy" />
+                      <div>
+                        <strong>{scholar.name}</strong>
+                        <span>{scholar.title} · {scholar.zone}</span>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </div>
+            </section>
+
+            <GlobalTimezoneBand />
+
             <p className="home-intro">
-              Crab Learn is a leading home tuition and online education platform in India, offering personalized one-on-one academic tutoring either at home or online, delivered by expert and verified educators.
+              Crab Learn is a global online education academy for K–12 and beyond — live 1-to-1 tutoring, 1-to-many classes, and practice pathways for learners and educators worldwide.
             </p>
             <p className="home-intro">
-              With experienced tutors, customized lesson plans, and coverage across major Indian boards (CBSE, ICSE, State Boards), we help students excel academically through both in-home and virtual classes on this Student Learning Platform.
+              From school boards to competitive tracks, verified educators deliver personalized lesson plans online or at home, so every learner can move at their own pace with real progress.
             </p>
-            <p className="home-intro">
-              Whether you're a student seeking private guidance or a teacher eager to share knowledge, we’ve got you covered!
-            </p>
-            <p className="home-hub-line">crablearn.in — Your Personalized Home Tuition Hub</p>
+            <p className="home-hub-line">crablearn.in — Global Online Academy for Every Learner</p>
 
             <section className="trust-ticker" aria-label="Trust badges">
               <div className="ticker-track">
