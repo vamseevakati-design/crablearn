@@ -3860,7 +3860,7 @@ img {
   font-size: 0.76rem;
 }
 
-.admin-table--people { min-width: 61rem; }
+.admin-table--people { min-width: 0; width: max-content; }
 .admin-table--classes { min-width: 56rem; }
 .admin-table--mappings { min-width: 38rem; }
 
@@ -5675,31 +5675,38 @@ img {
 }
 
 .admin-mapping-cell {
-  text-align: center;
+  text-align: left;
 }
 
 .admin-table--people {
-  min-width: 67rem;
+  table-layout: auto;
+  min-width: 0 !important;
+  width: max-content !important;
+  max-width: none;
 }
 
 .admin-action-cell {
-  width: 7rem;
-  white-space: normal;
+  width: 1%;
+  min-width: max-content;
+  white-space: nowrap;
 }
 
 .admin-action-stack {
-  display: flex;
-  flex-direction: column;
+  display: inline-flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
   align-items: center;
-  justify-content: center;
-  gap: 0.35rem;
+  justify-content: flex-end;
+  gap: 0.3rem;
+  max-width: none;
 }
 
 .admin-action-icon-row {
-  display: flex;
+  display: inline-flex;
+  flex-wrap: nowrap;
   align-items: center;
-  justify-content: center;
-  gap: 0.28rem;
+  justify-content: flex-end;
+  gap: 0.24rem;
 }
 
 .admin-action-classes,
@@ -5707,7 +5714,8 @@ img {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 5.7rem;
+  flex: 0 0 auto;
+  min-width: 0;
   min-height: 1.65rem;
   padding: 0.28rem 0.55rem;
   border: 0;
@@ -5717,6 +5725,7 @@ img {
   font-size: 0.68rem;
   font-weight: 700;
   line-height: 1.2;
+  white-space: nowrap;
   cursor: pointer;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.14);
   transition: transform 0.15s ease, filter 0.15s ease;
@@ -5775,8 +5784,10 @@ img {
 }
 
 .admin-table tbody td.admin-action-cell {
-  padding-top: 0.55rem;
-  padding-bottom: 0.55rem;
+  padding-top: 0.45rem;
+  padding-bottom: 0.45rem;
+  height: auto;
+  overflow: visible;
 }
 
 .admin-sidebar-divider {

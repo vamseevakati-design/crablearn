@@ -406,8 +406,13 @@
   font-size: 0.68rem;
 }
 
+.admin-shell .admin-table.admin-table--people {
+  width: max-content !important;
+  min-width: 0 !important;
+}
+
 .admin-shell .admin-table thead th {
-  padding: 0.5rem 0.55rem;
+  padding: 0.45rem 0.5rem;
   border-bottom: 1px solid #e5ecf4;
   background: #f4f7fb;
   color: #4c627a;
@@ -453,13 +458,91 @@
 }
 
 .admin-shell .admin-table tbody td {
-  padding: 0.5rem 0.55rem;
+  padding: 0.45rem 0.5rem;
   border-bottom: 1px solid #eef2f7;
   color: #33475f;
   font-size: 0.68rem;
   vertical-align: middle;
   text-align: left;
-  height: 2.9rem;
+  height: auto;
+  min-height: 2.75rem;
+}
+
+/* People directory: every visible col sizes to its value (no stretch gaps) */
+.admin-shell .admin-table--people thead th,
+.admin-shell .admin-table--people tbody tr.admin-data-row td {
+  width: 1%;
+  max-width: none;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+/* Name */
+.admin-shell .admin-table--people thead th:nth-child(2),
+.admin-shell .admin-table--people tbody tr.admin-data-row td:nth-child(2) {
+  max-width: 12.5rem;
+}
+
+/* Contact */
+.admin-shell .admin-table--people thead th:nth-child(5),
+.admin-shell .admin-table--people tbody tr.admin-data-row td:nth-child(5) {
+  max-width: 11rem;
+}
+
+/* Mapping (Classes/Records are display:none at 6–7) */
+.admin-shell .admin-table--people thead th:nth-child(8),
+.admin-shell .admin-table--people tbody tr.admin-data-row td:nth-child(8) {
+  max-width: 14rem;
+}
+
+.admin-shell .admin-table--people thead th.admin-action-head,
+.admin-shell .admin-table--people tbody tr.admin-data-row td.admin-action-cell {
+  width: 1%;
+  min-width: max-content;
+  white-space: nowrap;
+  padding-left: 0.65rem;
+}
+
+.admin-shell .admin-table--people .admin-name-cell.admin-row-trigger {
+  display: inline-flex;
+  width: auto;
+  max-width: 12.5rem;
+  gap: 0.35rem;
+}
+
+.admin-shell .admin-table--people .admin-row-title {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.admin-shell .admin-table--people .admin-row-title strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-shell .admin-table--people .admin-mapping-cell {
+  display: inline-block;
+  max-width: 14rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.admin-shell .admin-table--people .admin-contact-cell {
+  display: grid;
+  gap: 0.1rem;
+  max-width: 11rem;
+  width: max-content;
+}
+
+.admin-shell .admin-table--people .admin-contact-cell span,
+.admin-shell .admin-table--people .admin-contact-cell small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .admin-shell .admin-table tbody tr.admin-data-row:hover {
@@ -501,7 +584,9 @@
 
 .admin-table--people {
   table-layout: auto;
-  min-width: 62rem;
+  width: max-content !important;
+  min-width: 0 !important;
+  max-width: none;
 }
 
 /* Hide secondary metrics so the directory stays focused */
@@ -566,20 +651,25 @@
 }
 
 .admin-action-cell {
-  white-space: nowrap;
   width: 1%;
+  min-width: max-content;
+  white-space: nowrap;
+  vertical-align: middle;
 }
 
 .admin-action-stack {
-  display: flex !important;
+  display: inline-flex !important;
   flex-direction: row !important;
+  flex-wrap: nowrap !important;
   align-items: center;
   justify-content: flex-end;
   gap: 0.28rem;
-  flex-wrap: nowrap;
+  width: max-content;
+  max-width: none !important;
 }
 
 .admin-action-classes {
+  flex: 0 0 auto;
   min-height: 1.65rem;
   padding: 0.18rem 0.42rem;
   border-radius: 6px;
@@ -589,9 +679,16 @@
 }
 
 .admin-action-icon-row {
-  display: flex;
+  display: inline-flex;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 0.2rem;
+  flex: 0 0 auto;
+}
+
+.admin-action-edit {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .admin-icon-btn {
@@ -1320,9 +1417,15 @@
   }
 
   .admin-panel--people .admin-table tbody td {
-    height: 2.3rem;
-    padding: 0.3rem 0.45rem;
+    height: auto;
+    min-height: 2.3rem;
+    padding: 0.35rem 0.45rem;
     font-size: 0.64rem;
+  }
+
+  .admin-panel--people .admin-table tbody td.admin-action-cell {
+    height: auto;
+    overflow: visible;
   }
 
   .admin-panel--people .admin-table tbody td:first-child {
@@ -1634,7 +1737,13 @@
 }
 
 .admin-shell .admin-table {
-  width: max(100%, 48rem);
+  width: max-content;
+  min-width: 0;
+}
+
+.admin-shell .admin-table.admin-table--people {
+  width: max-content !important;
+  min-width: 0 !important;
 }
 
 .admin-shell .admin-table tbody td {
@@ -1643,13 +1752,19 @@
   vertical-align: middle;
 }
 
+.admin-shell .admin-table tbody td.admin-action-cell {
+  height: auto;
+  overflow: visible;
+  white-space: nowrap;
+}
+
 .admin-action-cell {
-  white-space: normal;
+  white-space: nowrap !important;
 }
 
 .admin-action-stack {
-  flex-wrap: wrap;
-  max-width: 16rem;
+  flex-wrap: nowrap !important;
+  max-width: none !important;
 }
 
 @media (max-width: 1199px), (max-height: 819px) {
@@ -1849,9 +1964,9 @@
   }
 
   .admin-action-stack {
-    flex-wrap: wrap;
-    justify-content: flex-start;
-    max-width: none;
+    flex-wrap: nowrap !important;
+    justify-content: flex-end;
+    max-width: none !important;
   }
 }
 
@@ -1860,8 +1975,10 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .admin-shell .admin-table {
-    width: max(100%, 36rem);
+  .admin-shell .admin-table,
+  .admin-shell .admin-table.admin-table--people {
+    width: max-content !important;
+    min-width: 0 !important;
   }
 
   .admin-topline-actions .admin-btn {
@@ -1869,7 +1986,7 @@
   }
 
   .admin-action-stack {
-    max-width: 11rem;
+    max-width: none !important;
   }
 }
 

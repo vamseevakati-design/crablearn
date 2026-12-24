@@ -1,5 +1,5 @@
 import { Fragment, Suspense, lazy, useMemo, useState, useEffect, useRef } from "react";
-import { Users, GraduationCap, CalendarDays, GitBranch, Inbox, ShieldCheck, Wallet, BellRing, Wrench, Sparkles, RefreshCw, LayoutDashboard, Video, CalendarPlus, History, LogOut, ArrowRight, ArrowUpRight, Globe, PlayCircle, Clock3, Presentation, Settings } from "lucide-react";
+import { Users, GraduationCap, CalendarDays, GitBranch, Inbox, ShieldCheck, Wallet, BellRing, Wrench, Sparkles, RefreshCw, LayoutDashboard, Video, CalendarPlus, History, LogOut, ArrowRight, ArrowUpRight, Globe, PlayCircle, Clock3, Presentation, Settings, Eye, EyeOff } from "lucide-react";
 import AccountsPage from "./AccountsPage";
 import ErrorBoundary from "./ErrorBoundary";
 import JunnuRoom from "./JunnuRoom";
@@ -666,6 +666,26 @@ const signInProfiles = {
     extraLabel: "Department / Desk (optional)",
     extraPlaceholder: "Example: Fee reports",
     welcomeTitle: "Enter your accounts credentials"
+  },
+  admin: {
+    label: "Admin",
+    badgeText: "admin",
+    identifierLabel: "Admin ID or Phone Number",
+    identifierPlaceholder: "Enter admin phone number",
+    passwordPlaceholder: "Enter admin password",
+    extraLabel: "Desk / Team (optional)",
+    extraPlaceholder: "Example: Operations",
+    welcomeTitle: "Admin sign in"
+  },
+  supervisor: {
+    label: "Supervisor",
+    badgeText: "supervisor",
+    identifierLabel: "Supervisor ID or Phone Number",
+    identifierPlaceholder: "Enter supervisor phone number",
+    passwordPlaceholder: "Enter supervisor password",
+    extraLabel: "Desk / Team (optional)",
+    extraPlaceholder: "Example: Review desk",
+    welcomeTitle: "Supervisor sign in"
   }
 };
 
@@ -1682,7 +1702,19 @@ function App() {
   const signInMenuRef = useRef(null);
   const showPortalSection = Boolean(routeRole); // Determine if the portal section should be shown
   const [authMode, setAuthMode] = useState("login");
-  const [loginMessage, setLoginMessage] = useState("Use your username or registered phone number with password to continue.");
+  const [loginMessage, setLoginMessage] = useState(() => {
+    const role = getRoleFromPathname(window.location.pathname);
+    if (role === "supervisor") {
+      return "Use your supervisor ID or registered phone number with password to continue.";
+    }
+    if (role === "admin") {
+      return "Use your admin ID or registered phone number with password to continue.";
+    }
+    if (role === "teacher") {
+      return "Use your username or registered phone number with password to continue.";
+    }
+    return "Use your username or registered phone number with password to continue.";
+  });
   const [callbackMessage, setCallbackMessage] = useState("Request a callback and we will match the learner with the right advisor.");
   const [taglineIndex, setTaglineIndex] = useState(0);
   const [homeSlide, setHomeSlide] = useState(0);
@@ -2092,7 +2124,9 @@ function App() {
   const showPortalPreviewSection = showPortalSection && !showAccountsDashboard;
   const showStudentPortalTabs = Boolean(currentUser) && ["student", "teacher"].includes(activePortalRole) && (currentUserRole === activePortalRole || isAdmin);
   const showPrivilegedWorkspaceTabs = Boolean(currentUser) && isAdmin;
-  const isPortalLoginView = portalScreen === "login" && ["student", "teacher"].includes(activePortalRole);
+  const isPrivilegedPortalRole = ["admin", "supervisor"].includes(activePortalRole);
+  const isPortalLoginView = portalScreen === "login" && ["student", "teacher", "admin", "supervisor"].includes(activePortalRole);
+  const isPrivilegedLoginView = portalScreen === "login" && isPrivilegedPortalRole;
   const isPrivilegedWorkspaceUser = ["admin", "supervisor"].includes(String(currentUser?.role || "").toLowerCase());
   const showWorkspaceV2 = Boolean(currentUser) && ["student", "teacher", "admin", "supervisor"].includes(String(currentUser.role || "").toLowerCase()) && ["student", "teacher"].includes(activePortalRole) && ["dashboard", "live", "schedule", "history", "security"].includes(portalScreen) && !(String(currentUser.role || "").toLowerCase() === "student" && portalScreen === "schedule");
   const showStudentSupportContent = !showAccountsDashboard && !isAdmin && portalScreen === "login" && !isPortalLoginView;
@@ -2100,7 +2134,7 @@ function App() {
   const isStudentWorkspaceView = ["student", "teacher"].includes(activePortalRole) && ["dashboard", "live", "schedule", "history", "security"].includes(portalScreen);
   const isEducatorWorkspace = Boolean(currentUser) && activePortalRole === "teacher" && isStudentWorkspaceView;
   const isSignedInWorkspace = Boolean(currentUser) && isStudentWorkspaceView;
-  const privilegedPortalLabel = currentUserRole === "supervisor" ? "Supervisor" : "Admin";
+  const privilegedPortalLabel = currentUserRole === "supervisor" || activePortalRole === "supervisor" ? "Supervisor" : "Admin";
   const portalPreviewLabel = portalScreen === "admin-dashboard"
     ? `${privilegedPortalLabel} workspace`
     : isAccountsPortal
@@ -2146,6 +2180,9 @@ function App() {
   const activeAuthRole = useMemo(() => {
     if (signInRole === "accounts") {
       return "accounts";
+    }
+    if (["admin", "supervisor"].includes(signInRole)) {
+      return signInRole;
     }
 
     const sanitizedPhone = String(loginIdentifier || "").replace(/\D/g, "");
@@ -2214,8 +2251,8 @@ function App() {
       return;
     }
     if (["admin", "supervisor"].includes(routeRole)) {
+      setSignInRole(routeRole);
       if (!currentUser) {
-        setSignInRole("teacher");
         setPortalScreen("login");
         return;
       }
@@ -2710,8 +2747,8 @@ function App() {
 
   function goToHomePage() {
     const fromPortalRole = getRoleFromPathname(window.location.pathname);
-    const fromPortal = ["student", "teacher"].includes(fromPortalRole);
-    const fromAdmin = fromPortal && isPrivilegedAccount(currentUser?.role) && portalScreen === "admin-dashboard";
+    const fromPortal = ["student", "teacher", "admin", "supervisor", "accounts"].includes(fromPortalRole);
+    const fromAdmin = ["admin", "supervisor"].includes(fromPortalRole) || (isPrivilegedAccount(currentUser?.role) && portalScreen === "admin-dashboard");
     setPortalScreen("home");
     setRouteRole(null);
     setSignInMenuOpen(false);
@@ -4213,6 +4250,7 @@ function App() {
     setRowResetPasswords({});
     setRowActionStatus({});
     setPortalScreen(showPortalSection ? "login" : "home");
+    setShowAuthPassword(false);
     setLoginMessage("Use your username or registered phone number with password to continue.");
     setAuthMessage("Signed out successfully.");
     try {
@@ -5898,7 +5936,7 @@ function App() {
         ) : showWorkspaceV2 ? (
           renderWorkspaceV2()
         ) : showPortalPreviewSection ? (
-        <section className={`section portal-section${isStudentLoginView ? " student-portal-section" : ""}${isAccountsPortal && portalScreen === "login" ? " accounts-login-section" : ""}${activePortalRole === "teacher" && portalScreen === "login" ? " educator-portal-section" : ""}${activePortalRole === "teacher" && isStudentWorkspaceView ? " educator-workspace-section" : ""}${isStudentWorkspaceView ? " student-workspace-section" : ""}${portalScreen === "admin-dashboard" ? " admin-portal-section" : ""}${isPortalLoginView ? " portal-login-section" : ""}`} id="portal">
+        <section className={`section portal-section${isStudentLoginView ? " student-portal-section" : ""}${isAccountsPortal && portalScreen === "login" ? " accounts-login-section" : ""}${(activePortalRole === "teacher" && portalScreen === "login") || isPrivilegedLoginView ? " educator-portal-section" : ""}${isPrivilegedLoginView ? ` privileged-portal-section privileged-portal-section--${activePortalRole}` : ""}${activePortalRole === "teacher" && isStudentWorkspaceView ? " educator-workspace-section" : ""}${isStudentWorkspaceView ? " student-workspace-section" : ""}${portalScreen === "admin-dashboard" ? " admin-portal-section" : ""}${isPortalLoginView ? " portal-login-section" : ""}`} id="portal">
           {isEducatorWorkspace || (isStudentWorkspaceView && activePortalRole === "student") ? (
             <div className="educator-workspace-toolbar">
               <button className="educator-workspace-brand" type="button" onClick={goToHomePage}>crablearn.in</button>
@@ -6006,14 +6044,52 @@ function App() {
                           </>
                         ) : null}
                         <label htmlFor="portalChangeNewPassword">New password</label>
-                        <input id="portalChangeNewPassword" name="newPassword" type="password" minLength="6" placeholder="At least 6 characters" autoComplete="new-password" required />
+                        <div className="portal-password-field">
+                          <input
+                            id="portalChangeNewPassword"
+                            name="newPassword"
+                            type={showAuthPassword ? "text" : "password"}
+                            minLength="6"
+                            placeholder="At least 6 characters"
+                            autoComplete="new-password"
+                            required
+                          />
+                          <button
+                            className="portal-password-toggle"
+                            type="button"
+                            onClick={() => setShowAuthPassword((open) => !open)}
+                            aria-label={showAuthPassword ? "Hide password" : "Show password"}
+                            aria-pressed={showAuthPassword}
+                          >
+                            {showAuthPassword ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
+                          </button>
+                        </div>
                         <label htmlFor="portalChangeConfirmPassword">Confirm Password</label>
-                        <input id="portalChangeConfirmPassword" name="confirmPassword" type="password" minLength="6" placeholder="Re-enter new password" autoComplete="new-password" required />
+                        <div className="portal-password-field">
+                          <input
+                            id="portalChangeConfirmPassword"
+                            name="confirmPassword"
+                            type={showAuthPassword ? "text" : "password"}
+                            minLength="6"
+                            placeholder="Re-enter new password"
+                            autoComplete="new-password"
+                            required
+                          />
+                          <button
+                            className="portal-password-toggle"
+                            type="button"
+                            onClick={() => setShowAuthPassword((open) => !open)}
+                            aria-label={showAuthPassword ? "Hide password" : "Show password"}
+                            aria-pressed={showAuthPassword}
+                          >
+                            {showAuthPassword ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
+                          </button>
+                        </div>
                         <button className="button portal-button blue" type="submit">{passwordRequestId ? "Update password" : "Send OTP"}</button>
                         {passwordRequestId ? (
                           <button className="button ghost" type="button" onClick={handleResendPasswordOtp} disabled={passwordOtpResending}>{passwordOtpResending ? "Sending new code..." : "Resend OTP"}</button>
                         ) : null}
-                        <button className="button ghost" type="button" onClick={() => { setPasswordOtpResending(false); setAuthMode("login"); }}>Back to login</button>
+                        <button className="button ghost" type="button" onClick={() => { setPasswordOtpResending(false); setShowAuthPassword(false); setAuthMode("login"); }}>Back to login</button>
                       </form>
                     ) : authMode === "login" ? (
                       <form key="portal-login-form" className="mobile-form" onSubmit={handleLoginSubmit}>
@@ -6028,7 +6104,25 @@ function App() {
                           required
                         />
                         <label htmlFor="password">Password</label>
-                        <input id="password" name="password" type="password" placeholder={activeSignInProfile.passwordPlaceholder} required />
+                        <div className="portal-password-field">
+                          <input
+                            id="password"
+                            name="password"
+                            type={showAuthPassword ? "text" : "password"}
+                            placeholder={activeSignInProfile.passwordPlaceholder}
+                            autoComplete="current-password"
+                            required
+                          />
+                          <button
+                            className="portal-password-toggle"
+                            type="button"
+                            onClick={() => setShowAuthPassword((open) => !open)}
+                            aria-label={showAuthPassword ? "Hide password" : "Show password"}
+                            aria-pressed={showAuthPassword}
+                          >
+                            {showAuthPassword ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
+                          </button>
+                        </div>
                         {loginTotpRequired ? (
                           <>
                             <label htmlFor="portalLoginTotp">Authenticator code</label>
@@ -6054,6 +6148,7 @@ function App() {
                             onClick={() => {
                               setLoginTotpRequired(false);
                               setLoginIdentifier("");
+                              setShowAuthPassword(false);
                               setLoginMessage("Create your account with your email, phone number, and a confirmed password. An admin or supervisor will review it before first sign-in.");
                               setAuthMode("register");
                             }}
@@ -6069,6 +6164,7 @@ function App() {
                               setPasswordRequestId("");
                               setPasswordOtpResending(false);
                               setLoginTotpRequired(false);
+                              setShowAuthPassword(false);
                               setLoginMessage("Enter your username or registered phone and choose a new password. A 6-digit OTP will be sent by email to your registered email address.");
                               setAuthMode("change-password");
                             }}

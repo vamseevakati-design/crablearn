@@ -24,8 +24,46 @@
 
 .portal-login-section .phone-browser,
 .portal-login-section .portal-brand-row,
-.portal-login-section .student-login-strip {
+.portal-login-section .student-login-strip,
+.portal-login-section .privileged-login-strip,
+.portal-login-section .portal-copy {
   display: none !important;
+}
+
+.portal-login-section .portal-password-field {
+  position: relative;
+}
+
+.portal-login-section .portal-password-field input {
+  width: 100%;
+  padding-right: 2.75rem;
+}
+
+.portal-login-section .portal-password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 0.35rem;
+  display: grid;
+  place-items: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #5f7a76;
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+
+.portal-login-section .portal-password-toggle:hover {
+  background: #eef6f3;
+  color: #0f766e;
+}
+
+.portal-login-section .portal-password-toggle:focus-visible {
+  outline: 2px solid #d9b55b;
+  outline-offset: 1px;
 }
 
 .portal-login-section .mobile-screen {

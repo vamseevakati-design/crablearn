@@ -3379,6 +3379,53 @@ h1 {
     linear-gradient(112deg, rgba(17, 94, 89, 0.98) 0 43%, rgba(25, 71, 91, 0.98) 43% 100%);
   box-shadow: 0 28px 70px rgba(13, 48, 49, 0.18);
   overflow: hidden;
+  position: relative;
+}
+
+/* Admin / Supervisor login matches educator sign-in styling */
+.privileged-portal-section.educator-portal-section,
+.privileged-portal-section--supervisor.educator-portal-section {
+  background:
+    linear-gradient(112deg, rgba(17, 94, 89, 0.98) 0 43%, rgba(25, 71, 91, 0.98) 43% 100%);
+}
+
+.privileged-portal-section .privileged-login-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(21rem, 31rem);
+  align-items: start;
+  gap: clamp(1.5rem, 5vw, 4rem);
+}
+
+.privileged-portal-section .privileged-login-phone {
+  order: 1;
+  position: relative;
+  z-index: 1;
+  justify-self: stretch;
+  max-width: none;
+  width: 100%;
+}
+
+.privileged-portal-section .privileged-login-copy {
+  order: 2;
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+}
+
+.privileged-portal-section .privileged-login-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin: 0 0 0.85rem;
+}
+
+.privileged-portal-section .privileged-login-strip span {
+  padding: 0.35rem 0.65rem;
+  border-radius: 999px;
+  background: rgba(217, 181, 91, 0.18);
+  color: #f6e7b8;
+  font-size: 0.72rem;
+  font-weight: 700;
 }
 
 .educator-portal-section::before {
@@ -3440,6 +3487,12 @@ h1 {
   grid-template-columns: minmax(0, 0.9fr) minmax(21rem, 31rem);
   align-items: center;
   gap: clamp(2rem, 7vw, 8rem);
+}
+
+.educator-portal-section.privileged-portal-section .portal-layout.privileged-login-layout {
+  grid-template-columns: minmax(0, 0.95fr) minmax(21rem, 31rem);
+  align-items: start;
+  gap: clamp(1.5rem, 5vw, 4rem);
 }
 
 .educator-portal-section .portal-phone {
@@ -3529,6 +3582,37 @@ h1 {
   border-radius: 4px;
   background: #f4f6f1;
   color: #163c3a;
+}
+
+.educator-portal-section .portal-password-field {
+  position: relative;
+}
+
+.educator-portal-section .portal-password-field input {
+  width: 100%;
+  padding-right: 2.75rem;
+}
+
+.educator-portal-section .portal-password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 0.3rem;
+  display: grid;
+  place-items: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #5f7a76;
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+
+.educator-portal-section .portal-password-toggle:hover {
+  background: #e7f2ee;
+  color: #0f766e;
 }
 
 .educator-portal-section .mobile-form input:focus {
@@ -3711,7 +3795,8 @@ h1 {
   }
 
   .educator-portal-section .section-heading-row,
-  .educator-portal-section .portal-layout {
+  .educator-portal-section .portal-layout,
+  .privileged-portal-section .privileged-login-layout {
     display: grid;
     grid-template-columns: 1fr;
   }
@@ -3722,7 +3807,9 @@ h1 {
   }
 
   .educator-portal-section .portal-phone,
-  .educator-portal-section .portal-copy {
+  .educator-portal-section .portal-copy,
+  .privileged-portal-section .privileged-login-phone,
+  .privileged-portal-section .privileged-login-copy {
     order: initial;
   }
 
