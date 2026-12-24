@@ -3860,7 +3860,7 @@ img {
   font-size: 0.76rem;
 }
 
-.admin-table--people { min-width: 0; width: max-content; }
+.admin-table--people { min-width: 100%; width: 100%; }
 .admin-table--classes { min-width: 56rem; }
 .admin-table--mappings { min-width: 38rem; }
 
@@ -5680,9 +5680,9 @@ img {
 
 .admin-table--people {
   table-layout: auto;
-  min-width: 0 !important;
-  width: max-content !important;
-  max-width: none;
+  min-width: 100% !important;
+  width: 100% !important;
+  max-width: 100%;
 }
 
 .admin-action-cell {

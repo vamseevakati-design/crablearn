@@ -407,8 +407,8 @@
 }
 
 .admin-shell .admin-table.admin-table--people {
-  width: max-content !important;
-  min-width: 0 !important;
+  width: 100% !important;
+  min-width: 100% !important;
 }
 
 .admin-shell .admin-table thead th {
@@ -468,31 +468,45 @@
   min-height: 2.75rem;
 }
 
-/* People directory: every visible col sizes to its value (no stretch gaps) */
+/*
+  People directory page fit:
+  - table fills the panel width
+  - compact cols (role, id, contact, status, actions) shrink to content
+  - Name + Mapping absorb leftover space so the right edge is not empty
+*/
 .admin-shell .admin-table--people thead th,
 .admin-shell .admin-table--people tbody tr.admin-data-row td {
-  width: 1%;
-  max-width: none;
   white-space: nowrap;
   vertical-align: middle;
 }
 
-/* Name */
+/* Compact columns: size to content */
+.admin-shell .admin-table--people thead th:nth-child(3),
+.admin-shell .admin-table--people tbody tr.admin-data-row td:nth-child(3),
+.admin-shell .admin-table--people thead th:nth-child(4),
+.admin-shell .admin-table--people tbody tr.admin-data-row td:nth-child(4),
+.admin-shell .admin-table--people thead th:nth-child(5),
+.admin-shell .admin-table--people tbody tr.admin-data-row td:nth-child(5),
+.admin-shell .admin-table--people thead th:nth-child(9),
+.admin-shell .admin-table--people tbody tr.admin-data-row td:nth-child(9) {
+  width: 1%;
+  white-space: nowrap;
+}
+
+/* Name + Mapping: fill remaining page width */
 .admin-shell .admin-table--people thead th:nth-child(2),
 .admin-shell .admin-table--people tbody tr.admin-data-row td:nth-child(2) {
-  max-width: 12.5rem;
+  width: 28%;
+  min-width: 10rem;
+  max-width: none;
 }
 
-/* Contact */
-.admin-shell .admin-table--people thead th:nth-child(5),
-.admin-shell .admin-table--people tbody tr.admin-data-row td:nth-child(5) {
-  max-width: 11rem;
-}
-
-/* Mapping (Classes/Records are display:none at 6–7) */
 .admin-shell .admin-table--people thead th:nth-child(8),
 .admin-shell .admin-table--people tbody tr.admin-data-row td:nth-child(8) {
-  max-width: 14rem;
+  width: 42%;
+  min-width: 12rem;
+  max-width: none;
+  white-space: normal;
 }
 
 .admin-shell .admin-table--people thead th.admin-action-head,
@@ -504,13 +518,14 @@
 }
 
 .admin-shell .admin-table--people .admin-name-cell.admin-row-trigger {
-  display: inline-flex;
-  width: auto;
-  max-width: 12.5rem;
+  display: flex;
+  width: 100%;
+  max-width: none;
   gap: 0.35rem;
 }
 
 .admin-shell .admin-table--people .admin-row-title {
+  flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
 }
@@ -523,8 +538,8 @@
 }
 
 .admin-shell .admin-table--people .admin-mapping-cell {
-  display: inline-block;
-  max-width: 14rem;
+  display: block;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -534,8 +549,8 @@
 .admin-shell .admin-table--people .admin-contact-cell {
   display: grid;
   gap: 0.1rem;
-  max-width: 11rem;
   width: max-content;
+  max-width: 14rem;
 }
 
 .admin-shell .admin-table--people .admin-contact-cell span,
@@ -584,9 +599,9 @@
 
 .admin-table--people {
   table-layout: auto;
-  width: max-content !important;
-  min-width: 0 !important;
-  max-width: none;
+  width: 100% !important;
+  min-width: 100% !important;
+  max-width: 100%;
 }
 
 /* Hide secondary metrics so the directory stays focused */
@@ -1737,13 +1752,13 @@
 }
 
 .admin-shell .admin-table {
-  width: max-content;
+  width: 100%;
   min-width: 0;
 }
 
 .admin-shell .admin-table.admin-table--people {
-  width: max-content !important;
-  min-width: 0 !important;
+  width: 100% !important;
+  min-width: 100% !important;
 }
 
 .admin-shell .admin-table tbody td {
@@ -1975,10 +1990,14 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .admin-shell .admin-table,
-  .admin-shell .admin-table.admin-table--people {
+  .admin-shell .admin-table {
     width: max-content !important;
     min-width: 0 !important;
+  }
+
+  .admin-shell .admin-table.admin-table--people {
+    width: 100% !important;
+    min-width: 36rem !important;
   }
 
   .admin-topline-actions .admin-btn {
