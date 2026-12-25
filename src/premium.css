@@ -458,6 +458,7 @@ img {
   font-size: clamp(2.3rem, 4.6vw, 3.9rem);
   line-height: 1.04;
   letter-spacing: -0.03em;
+  text-transform: none;
   text-wrap: balance;
 }
 
@@ -473,6 +474,44 @@ img {
 .page-fit--home .promo-copy--center h1 {
   margin-left: auto;
   margin-right: auto;
+}
+
+.page-fit--home .promo-audience {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  margin: 0 0 0.9rem;
+  padding: 0.34rem 0.72rem;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.94);
+  font-family: var(--font-body);
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  line-height: 1.15;
+  text-transform: uppercase;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+.page-fit--home .promo-copy--center .promo-audience {
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.page-fit--home .promo-page--concept .promo-audience,
+.page-fit--home .promo-page--quiz .promo-audience {
+  border-color: rgba(15, 118, 110, 0.16);
+  background: rgba(255, 255, 255, 0.72);
+  color: #0f5f56;
+}
+
+.page-fit--home .promo-page--educator .promo-audience {
+  border-color: rgba(180, 83, 9, 0.2);
+  background: rgba(255, 247, 237, 0.88);
+  color: #8a4b0b;
 }
 
 .page-fit--home .promo-kicker {
@@ -534,6 +573,12 @@ img {
 .page-fit--home .promo-copy--center .promo-kicker {
   margin-left: auto;
   margin-right: auto;
+  justify-content: center;
+  max-width: 34rem;
+  border-radius: 16px;
+  padding: 0.62rem 1.05rem;
+  text-align: center;
+  line-height: 1.48;
 }
 
 .page-fit--home .promo-page .button {
@@ -3065,6 +3110,7 @@ img {
   .page-fit--home .promo-copy--center h1,
   .page-fit--home .promo-copy--center .promo-kicker,
   .page-fit--home .promo-copy--center .promo-link,
+  .page-fit--home .promo-copy--center .promo-audience,
   .page-fit--home .promo-copy--center .button {
     margin-left: 0;
     margin-right: 0;
@@ -3082,7 +3128,7 @@ img {
   }
 
   .page-fit--home .promo-page {
-    padding: 1.75rem 2.6rem 2.75rem;
+    padding: 1.75rem 3.15rem 2.75rem;
   }
 
   .page-fit--home .edu-scene {
@@ -3319,7 +3365,7 @@ img {
   }
 
   .page-fit--home .promo-page {
-    padding: 1.9rem 2.6rem 2.5rem;
+    padding: 1.9rem 3.15rem 2.5rem;
   }
 
   .page-fit--home .promo-kicker {

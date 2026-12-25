@@ -315,10 +315,10 @@ const heroPages = [
   {
     theme: "concept",
     scene: "concept",
-    title: "Live Concept Presentations",
-    kicker: "See how the brain, algebra, reactions, and Earth really work — then learn live with PhD educators.",
-    linkLabel: "Explore Concepts",
-    ctaLabel: "Start Learning",
+    title: "Ideas that click",
+    audience: "For curious students",
+    kicker: "Watch the brain, algebra, reactions, and Earth come alive — then ask your educator anything.",
+    ctaLabel: "Explore concepts",
     image: "/hero/learn-earth-clean.jpg",
     portrait: "/hero/padmaja-murali.jpg",
     scholar: "Why is Earth shaped like that?"
@@ -326,10 +326,10 @@ const heroPages = [
   {
     theme: "book",
     scene: "one",
-    title: "Learn Live 1-to-1",
-    kicker: "Personal coaching with verified PhD scholars & educators — online, anywhere.",
-    linkLabel: "Book Your Educator Now",
-    ctaLabel: "Book Educator",
+    title: "Your own live class",
+    audience: "For students & parents",
+    kicker: "Calm 1-to-1 coaching with verified PhD educators — from home, anywhere in the world.",
+    ctaLabel: "Book an educator",
     image: "/hero/session-one-practical.jpg",
     portrait: "/hero/padmaja-murali.jpg",
     scholar: "Dr. Padmaja Vakati · PhD Biology"
@@ -337,10 +337,10 @@ const heroPages = [
   {
     theme: "educator",
     scene: "many",
-    title: "Teach Live 1-to-Many",
-    kicker: "PhD educators host live online classes for K–12 and beyond, worldwide.",
-    linkLabel: "Join Crab Learn",
-    ctaLabel: "Become Educator",
+    title: "Teach with heart",
+    audience: "For educators",
+    kicker: "Host warm live classes for K–12 learners worldwide — share what you love, on your schedule.",
+    ctaLabel: "Become an educator",
     image: "/hero/session-many-practical.jpg",
     portrait: "/hero/janani-indrakumar.jpg",
     scholar: "Dr. Janani Indrakumar · PhD Biology"
@@ -435,9 +435,9 @@ function ConceptPresentationDeck() {
   return (
     <section className="concept-deck" id="concept-presentations" aria-label="Concept presentations">
       <div className="concept-deck-head">
-        <p className="section-kicker">Live concept presentations</p>
-        <h2>See how ideas work — then ask why.</h2>
-        <p>PhD educators turn big questions into clear visuals: the brain, algebra, reactions, and the shape of Earth.</p>
+        <p className="section-kicker">Feel the spark of understanding</p>
+        <h2>Big ideas, made clear — so learning feels exciting.</h2>
+        <p>PhD educators turn curious questions into clear visuals: the brain, algebra, reactions, and the shape of Earth.</p>
       </div>
 
       <div className="concept-deck-stage">
@@ -5090,11 +5090,9 @@ function App() {
                         <HeroEduScene page={page} />
                       </div>
                       <div className="promo-copy promo-copy--center">
+                        <span className="promo-audience">{page.audience}</span>
                         <h1>{page.title}</h1>
                         <p className="promo-kicker">{page.kicker}</p>
-                        <button className="promo-link" type="button" onClick={() => handleHeroCta(page.theme)}>
-                          {page.linkLabel}
-                        </button>
                         <button
                           className="button coral"
                           type="button"
