@@ -1438,27 +1438,6 @@ function compareAdminClasses(left, right, sort, now, role) {
   return result * direction;
 }
 
-function compareAdminRosterMappings(left, right, sort) {
-  const direction = sort?.direction === "desc" ? -1 : 1;
-  const key = sort?.key || "student";
-  let result = 0;
-  if (key === "student") {
-    result = compareAdminText(left.student_name, right.student_name);
-  } else if (key === "student_id") {
-    result = compareAdminText(left.student_id, right.student_id);
-  } else if (key === "teacher") {
-    result = compareAdminText(left.teacher_name, right.teacher_name);
-  } else if (key === "clt_id") {
-    result = compareAdminText(left.clt_id, right.clt_id);
-  } else if (key === "records") {
-    result = (Number(left.records) || 0) - (Number(right.records) || 0);
-  }
-  if (result === 0) {
-    result = compareAdminText(left.student_name, right.student_name);
-  }
-  return result * direction;
-}
-
 function liveMappingClassCount(item, classes) {
   const studentIds = [item.student_id].map(Number);
   const teacherIds = [item.teacher_id].map(Number);
@@ -1808,8 +1787,6 @@ function App() {
   const [expandedAdminClassKey, setExpandedAdminClassKey] = useState("");
   const [adminLiveMappingSort, setAdminLiveMappingSort] = useState({ key: "student", direction: "asc" });
   const [adminRosterMappingSearch, setAdminRosterMappingSearch] = useState("");
-  const [adminRosterMappingPage, setAdminRosterMappingPage] = useState(1);
-  const [adminRosterMappingSort, setAdminRosterMappingSort] = useState({ key: "student", direction: "asc" });
   const [passwordChangeRequests, setPasswordChangeRequests] = useState([]);
   const [auditFilter, setAuditFilter] = useState("all");
   const [approvalContacts, setApprovalContacts] = useState({
@@ -2023,22 +2000,6 @@ function App() {
       mapping.mapped_by
     ].some((value) => String(value || "").toLowerCase().includes(adminRosterMappingQuery));
   });
-  const adminFilteredRosterMappings = adminRoster.mappings.filter((mapping) => {
-    if (!adminRosterMappingQuery) {
-      return true;
-    }
-    return [mapping.student_name, mapping.student_id, mapping.teacher_name, mapping.clt_id]
-      .some((value) => String(value || "").toLowerCase().includes(adminRosterMappingQuery));
-  });
-  const adminSortedRosterMappings = adminFilteredRosterMappings
-    .slice()
-    .sort((left, right) => compareAdminRosterMappings(left, right, adminRosterMappingSort));
-  const adminRosterMappingPageCount = Math.max(1, Math.ceil(adminSortedRosterMappings.length / ADMIN_TABLE_PAGE_SIZE));
-  const adminRosterMappingPageSafe = Math.min(Math.max(adminRosterMappingPage, 1), adminRosterMappingPageCount);
-  const adminVisibleRosterMappings = adminSortedRosterMappings.slice(
-    (adminRosterMappingPageSafe - 1) * ADMIN_TABLE_PAGE_SIZE,
-    adminRosterMappingPageSafe * ADMIN_TABLE_PAGE_SIZE
-  );
   const adminNavItems = [
     {
       id: "people",
@@ -2061,8 +2022,8 @@ function App() {
       group: "Workspace",
       label: "Mappings",
       Icon: GitBranch,
-      description: "Live-class assignments and read-only Accounts roster pairings.",
-      count: mappedRoster.length + adminRoster.mappings.length
+      description: "Manage live-class assignments between students and educators.",
+      count: mappedRoster.length
     },
     {
       id: "requests",
@@ -3555,10 +3516,6 @@ function App() {
     setAdminClassPage(1);
   }, [adminClassFilter, adminClassSearch, adminClassSort]);
 
-  useEffect(() => {
-    setAdminRosterMappingPage(1);
-  }, [adminRosterMappingSearch, adminRosterMappingSort]);
-
   function openAdminPeople(roleFilter = "all") {
     syncAdminTabUrl("people");
     setAdminWorkspaceTab("people");
@@ -3633,13 +3590,6 @@ function App() {
     }));
   }
 
-  function sortAdminRosterMappings(column) {
-    setAdminRosterMappingSort((current) => ({
-      key: column,
-      direction: current.key === column && current.direction === "asc" ? "desc" : "asc"
-    }));
-  }
-
   function toggleAdminPersonDetails(key) {
     setExpandedAdminPersonKey((current) => current === key ? "" : key);
   }
@@ -3659,8 +3609,6 @@ function App() {
   function openAdminPersonMappings(person) {
     openAdminTab("mappings");
     setAdminRosterMappingSearch(person.rosterEntry?.student_name || person.rosterEntry?.teacher_name || "");
-    setAdminRosterMappingSort({ key: "student", direction: "asc" });
-    setAdminRosterMappingPage(1);
   }
 
   async function handleMapAssignment(event) {
@@ -6613,8 +6561,8 @@ function App() {
                               <span className="admin-kpi-icon" aria-hidden="true"><GitBranch size={18} /></span>
                               <span className="admin-kpi-label">mappings</span>
                             </span>
-                            <strong>{mappedRoster.length + adminRoster.mappings.length}</strong>
-                            <small>{mappedRoster.length} live_class + {adminRoster.mappings.length} accounts_roster</small>
+                            <strong>{mappedRoster.length}</strong>
+                            <small>{mappedRoster.length} live-class mapping{mappedRoster.length === 1 ? "" : "s"}</small>
                           </button>
                         </div>
                       )}
@@ -7340,7 +7288,7 @@ function App() {
                               <div className="admin-panel-head">
                                 <div>
                                   <h4>Student ↔ educator mappings</h4>
-                                  <p>{mappedRoster.length} live-class and {adminRoster.mappings.length} Accounts roster pairings.</p>
+                                  <p>{mappedRoster.length} live-class mapping{mappedRoster.length === 1 ? "" : "s"}. Add or remove pairs below.</p>
                                 </div>
                               </div>
 
@@ -7351,14 +7299,14 @@ function App() {
                                     type="search"
                                     value={adminRosterMappingSearch}
                                     onChange={(event) => setAdminRosterMappingSearch(event.target.value)}
-                                    placeholder="Student, educator, Account ID, phone, or CLT ID..."
+                                    placeholder="Student, educator, phone, or email..."
                                     aria-label="Search mappings"
                                   />
                                 </label>
                                 {adminRosterMappingSearch ? (
                                   <button className="admin-btn admin-btn--ghost" type="button" onClick={() => setAdminRosterMappingSearch("")}>Clear search</button>
                                 ) : (
-                                  <span className="admin-mapping-search-hint">Search filters both lists as you type</span>
+                                  <span className="admin-mapping-search-hint">Search updates live-class mappings as you type</span>
                                 )}
                               </div>
 
@@ -7460,71 +7408,6 @@ function App() {
                                 <p className="admin-inline-message">{assignmentMessage}</p>
                               </div>
 
-                              <div className="admin-section-block">
-                                <div className="admin-block-head">
-                                  <h5>Accounts roster mappings</h5>
-                                  <span className="admin-count-pill">{adminRosterMappingQuery ? `${adminFilteredRosterMappings.length} of ${adminRoster.mappings.length}` : adminRoster.mappings.length}</span>
-                                </div>
-                                {adminVisibleRosterMappings.length ? (
-                                  <>
-                                    <div className="admin-table-wrap">
-                                      <table className="admin-table admin-table--mappings">
-                                        <thead>
-                                          <tr>
-                                            <th>S.No</th>
-                                            <AdminSortHeader label="Student" column="student" sort={adminRosterMappingSort} onSort={sortAdminRosterMappings} />
-                                            <AdminSortHeader label="Student ID" column="student_id" sort={adminRosterMappingSort} onSort={sortAdminRosterMappings} />
-                                            <AdminSortHeader label="Educator" column="teacher" sort={adminRosterMappingSort} onSort={sortAdminRosterMappings} />
-                                            <AdminSortHeader label="Educator ID" column="clt_id" sort={adminRosterMappingSort} onSort={sortAdminRosterMappings} />
-                                            <AdminSortHeader label="Accounts Records" column="records" sort={adminRosterMappingSort} onSort={sortAdminRosterMappings} align="number" />
-                                          </tr>
-                                        </thead>
-                                        <tbody>
-                                          {adminVisibleRosterMappings.map((mapping, index) => (
-                                            <tr key={`accounts-mapping-${mapping.student_id || mapping.student_name}-${mapping.clt_id || mapping.teacher_name}-${index}`}>
-                                              <td className="admin-table-index">{(adminRosterMappingPageSafe - 1) * ADMIN_TABLE_PAGE_SIZE + index + 1}</td>
-                                              <td className="admin-cell-strong">{mapping.student_name || "Unknown student"}</td>
-                                              <td>{mapping.student_id ? <code className="admin-code">{mapping.student_id}</code> : <span className="admin-cell-muted">—</span>}</td>
-                                              <td className="admin-cell-strong">{mapping.teacher_name || "Unknown educator"}</td>
-                                              <td>{mapping.clt_id ? <code className="admin-code">{mapping.clt_id}</code> : <span className="admin-cell-muted">—</span>}</td>
-                                              <td className="admin-table-number">{Number(mapping.records) || 0}</td>
-                                            </tr>
-                                          ))}
-                                        </tbody>
-                                      </table>
-                                    </div>
-                                    <div className="admin-table-footer">
-                                      <span>
-                                        Showing {(adminRosterMappingPageSafe - 1) * ADMIN_TABLE_PAGE_SIZE + 1}–{Math.min(adminRosterMappingPageSafe * ADMIN_TABLE_PAGE_SIZE, adminFilteredRosterMappings.length)} of {adminFilteredRosterMappings.length} roster mappings
-                                      </span>
-                                      {adminRosterMappingPageCount > 1 ? (
-                                        <div className="admin-pagination">
-                                          <button className="admin-page-btn" type="button" onClick={() => setAdminRosterMappingPage(adminRosterMappingPageSafe - 1)} disabled={adminRosterMappingPageSafe <= 1}>
-                                            Previous
-                                          </button>
-                                          {Array.from({ length: adminRosterMappingPageCount }, (_, pageIndex) => pageIndex + 1).map((pageNumber) => (
-                                            <button
-                                              key={pageNumber}
-                                              className={`admin-page-btn${adminRosterMappingPageSafe === pageNumber ? " active" : ""}`}
-                                              type="button"
-                                              aria-current={adminRosterMappingPageSafe === pageNumber ? "page" : undefined}
-                                              onClick={() => setAdminRosterMappingPage(pageNumber)}
-                                            >
-                                              {pageNumber}
-                                            </button>
-                                          ))}
-                                          <button className="admin-page-btn" type="button" onClick={() => setAdminRosterMappingPage(adminRosterMappingPageSafe + 1)} disabled={adminRosterMappingPageSafe >= adminRosterMappingPageCount}>
-                                            Next
-                                          </button>
-                                        </div>
-                                      ) : null}
-                                    </div>
-                                  </>
-                                ) : (
-                                  <div className="admin-empty admin-empty--small">{adminRoster.mappings.length ? "No Accounts roster mappings match this search." : "No Accounts roster mappings yet."}</div>
-                                )}
-                                <p className="admin-mapping-note">Read-only pairings imported in the Accounts workbook. Use live-class mappings above for scheduling access.</p>
-                              </div>
                             </section>
                           ) : null}
 
