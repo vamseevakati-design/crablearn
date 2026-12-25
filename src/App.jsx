@@ -1759,9 +1759,6 @@ function App() {
   const [mapStudentId, setMapStudentId] = useState("");
   const [mapTeacherId, setMapTeacherId] = useState("");
   const [mapNewPassword, setMapNewPassword] = useState("");
-  const [rosterSyncPassword, setRosterSyncPassword] = useState("");
-  const [rosterSyncMessage, setRosterSyncMessage] = useState("");
-  const [adminRosterSyncing, setAdminRosterSyncing] = useState(false);
   const [assignmentMessage, setAssignmentMessage] = useState("Load users, then map a student with an educator.");
   const [authMessage, setAuthMessage] = useState("");
   const [loginBusy, setLoginBusy] = useState(false);
@@ -3719,31 +3716,6 @@ function App() {
     }
   }
 
-  async function handleSyncRosterMappings(event) {
-    event.preventDefault();
-    if (rosterSyncPassword.length < 6) {
-      setRosterSyncMessage("Set a temporary password of at least 6 characters before importing roster mappings.");
-      return;
-    }
-    setAdminRosterSyncing(true);
-    try {
-      const result = await runAdminAction("/api/admin/assignments/sync-roster", {
-        newPassword: rosterSyncPassword
-      });
-      if (result?.ok) {
-        setRosterSyncMessage(result.message || "Roster mappings imported.");
-        if (Array.isArray(result.assignments)) {
-          setMappedRoster(result.assignments);
-        }
-        setRosterSyncPassword("");
-      } else {
-        setRosterSyncMessage(result?.message || "Could not import Accounts roster mappings.");
-      }
-    } finally {
-      setAdminRosterSyncing(false);
-    }
-  }
-
   function toggleMeetingPerson(list, setter, id) {
     const value = Number(id);
     setter(list.includes(value) ? list.filter((item) => item !== value) : [...list, value]);
@@ -4504,7 +4476,7 @@ function App() {
           {currentUserRole === "student" && !teacherOptions.length ? (
             <p className="schedule-empty">Ask your educator to map your account before scheduling.</p>
           ) : currentUserRole !== "student" && !studentOptions.length ? (
-            <p className="schedule-empty">{isAdmin ? "No mapped students are available yet. Import roster mappings or add a mapping first." : "Map a student with this educator first, then return here to set the class time."}</p>
+            <p className="schedule-empty">{isAdmin ? "No mapped students are available yet. Add a mapping in Mappings first." : "Map a student with this educator first, then return here to set the class time."}</p>
           ) : null}
         </div>
         <button className="button portal-button blue" type="submit" disabled={saveDisabled}>Save class</button>
@@ -6689,7 +6661,7 @@ function App() {
                                   <span className="admin-guide-step">3</span>
                                   <div>
                                     <strong>Connect student and educator</strong>
-                                    <p>After adding someone, open <b>Mappings</b> to link the pair so classes can be scheduled. Use <b>Import roster mappings</b> to bring in Accounts workbook people in bulk.</p>
+                                    <p>After adding someone, open <b>Mappings</b> to link the pair so classes can be scheduled.</p>
                                   </div>
                                 </div>
                                 <div className="admin-people-guide-item">
@@ -7488,36 +7460,6 @@ function App() {
                                   <button className="admin-btn admin-btn--primary" type="submit">Add mapping</button>
                                 </form>
                                 <p className="admin-inline-message">{assignmentMessage}</p>
-                              </div>
-
-                              <div className="admin-section-block">
-                                <div className="admin-block-head">
-                                  <h5>Import Accounts roster mappings</h5>
-                                  <span className="admin-count-pill">{adminRoster.mappings.length}</span>
-                                </div>
-                                <p className="admin-inline-message">
-                                  Accounts already links roster students to educators (for example, Padmaja&apos;s CLT-0001 students). Import them here to make those students selectable in Classes, Schedule, and Classroom. New logins use each person&apos;s Account ID (CLS-… / CLT-…) and the temporary password below.
-                                </p>
-                                <form className="admin-inline-form" onSubmit={handleSyncRosterMappings}>
-                                  <label htmlFor="rosterSyncPassword">
-                                    <span>Temporary password for new logins</span>
-                                    <input
-                                      id="rosterSyncPassword"
-                                      type="password"
-                                      value={rosterSyncPassword}
-                                      onChange={(event) => setRosterSyncPassword(event.target.value)}
-                                      minLength={6}
-                                      maxLength={200}
-                                      placeholder="At least 6 characters"
-                                      autoComplete="new-password"
-                                      required
-                                    />
-                                  </label>
-                                  <button className="admin-btn admin-btn--primary" type="submit" disabled={adminRosterSyncing}>
-                                    {adminRosterSyncing ? "Importing..." : "Import roster mappings"}
-                                  </button>
-                                </form>
-                                {rosterSyncMessage ? <p className="admin-inline-message" role="status">{rosterSyncMessage}</p> : null}
                               </div>
 
                               <div className="admin-section-block">
